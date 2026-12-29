@@ -1239,6 +1239,7 @@ uint32_t player_layers(const sf_inv *inv, int panim, uint32_t fallback_wep,
                               int16_t layer_tint[PLAYER_NLAYERS][3]);
 void trim_name(char *dst, size_t dst_sz, const char *src);
 void scs_text_to_ascii(char *dst, size_t sz, const char *src);
+void dlg_place(const sf_dlg *d, const sf_ui_layout *ui, sf_ui_rect *pan);
 int dlg_walk(sf_surface *s, const sf_dlg *d, const sf_ui_layout *ui, const sf_i18n *i18n,
                     int mx, int my, int hot);
 void draw_dialogue_ui(sf_surface *s, const sf_dlg *d, const sf_ui_layout *ui,

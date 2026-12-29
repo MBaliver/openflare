@@ -20,6 +20,8 @@ void gpu_forget(void);
 /* Shows what was drawn since the last call: that rectangle of the picture on the top screen, without the windows and
  * texts when `world_only`. */
 void gpu_present(int view_x, int view_y, int view_w, int view_h, int world_only);
+/* The rectangle of the picture on the bottom screen, from the next gpu_present on. */
+void gpu_bottom(int x, int y, int w, int h);
 void gpu_get_stats(gpu_stats *out);
 
 #endif

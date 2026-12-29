@@ -134,10 +134,25 @@ static void tap(SDL_Keycode k) {
 /* The world takes the pad (pad.h): A acts on the nearest thing, X picks up, Y casts. Otherwise A is a click at the arrow. */
 static int g_world, g_act;
 
-int pad_world(int world) {
+/* The bottom screen: the whole picture at half size, or a 320 x 240 piece of it as it is, for a window's small letters. */
+static struct { int close, x, y, from_x, from_y, map; } g_view;
+
+int pad_world(int world, int x, int y, int map) {
+    if (world) {
+        g_view.close = 0;
+    } else if (g_world || abs(x - g_view.from_x) > 32 || abs(y - g_view.from_y) > 32) { /* another window: go there */
+        g_view.close = 1;
+        g_view.x = x < 0 ? 0 : x > 320 ? 320 : x;
+        g_view.y = y < 0 ? 0 : y > 240 ? 240 : y;
+    }
+    g_view.from_x = x;
+    g_view.from_y = y;
+    g_view.map = map;
     g_world = world;
     return world ? g_act : 0;
 }
+
+void pad_away(void) { g_world = g_view.close = g_view.map = 0; }
 
 void pad_click(int x, int y, int button) {
     send_motion((float)x, (float)y);
@@ -161,13 +176,23 @@ static void scan(void) {
     hidScanInput();
     u32 held = hidKeysHeld(), down = hidKeysDown();
     const bool r = held & KEY_R;
-    for (size_t i = 0; i < sizeof WALK / sizeof *WALK; i++) send_key(WALK[i].key, WALK[i].sc, (held & WALK[i].pad) != 0);
+    const bool pan = g_view.close && !g_view.map; /* the map scrolls by itself */
+    for (size_t i = 0; i < sizeof WALK / sizeof *WALK; i++) send_key(WALK[i].key, WALK[i].sc, !pan && (held & WALK[i].pad) != 0);
+    if (pan) {
+        circlePosition c;
+        hidCircleRead(&c);
+        if (abs(c.dx) > 20) g_view.x += c.dx / 14;
+        if (abs(c.dy) > 20) g_view.y -= c.dy / 14;
+        g_view.x = g_view.x < 0 ? 0 : g_view.x > 320 ? 320 : g_view.x;
+        g_view.y = g_view.y < 0 ? 0 : g_view.y > 240 ? 240 : g_view.y;
+    }
     for (size_t i = 0; i < sizeof TAPS / sizeof *TAPS; i++) {
         SDL_Keycode k = r ? TAPS[i].with_r : TAPS[i].key;
         if (down & TAPS[i].pad && k) tap(k);
     }
     if (!r && down & KEY_B) tap(g_world ? SDLK_R : SDLK_ESCAPE); /* run or walk; back */
-    if (!r && down & KEY_L) { /* the next spell */
+    if (!r && down & KEY_L && !g_world) g_view.close ^= 1;
+    if (!r && down & KEY_L && g_world) { /* the next spell */
         SDL_Event ev;
         SDL_zero(ev);
         ev.type = SDL_EVENT_MOUSE_WHEEL;
@@ -181,7 +206,8 @@ static void scan(void) {
     if (held & KEY_TOUCH) {
         touchPosition t;
         hidTouchRead(&t);
-        send_motion((float)t.px * 2.0f, (float)t.py * 2.0f);
+        if (g_view.close) send_motion((float)(g_view.x + t.px), (float)(g_view.y + t.py));
+        else send_motion((float)t.px * 2.0f, (float)t.py * 2.0f);
         if (!touch_btn) touch_btn = r ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
         send_button(touch_btn, true);
         return;
@@ -347,6 +373,8 @@ static void note_cost(void) {
 
 bool SDL_RenderPresent(SDL_Renderer *r) {
     /* the player stands at (320, 240): the top screen shows the 640 x 384 around it */
+    if (g_view.close) gpu_bottom(g_view.x, g_view.y, 320, 240);
+    else gpu_bottom(0, 0, 640, 480);
     gpu_present(0, 48, 640, 384, 1);
     note_cost();
     sf_upd_trim();

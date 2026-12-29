@@ -753,6 +753,13 @@ static int dlg_layout(const sf_dlg *d, const sf_ui_layout *ui, char lines[][DLG_
     return n;
 }
 
+/* Where the open box is. */
+void dlg_place(const sf_dlg *d, const sf_ui_layout *ui, sf_ui_rect *pan) {
+    static char lines[DLG_MAX_LINES][DLG_COLS + 1];
+    int rows;
+    dlg_layout(d, ui, lines, pan, &rows);
+}
+
 /* Draws the box when `s` is given. Returns the menu item under (mx, my), or -1. */
 int dlg_walk(sf_surface *s, const sf_dlg *d, const sf_ui_layout *ui, const sf_i18n *i18n,
                     int mx, int my, int hot) {

@@ -433,6 +433,11 @@ static void show(C3D_RenderTarget *to, float x, float y, float w, float h, int t
     }
 }
 
+static float g_bot[4] = { 0.0f, 0.0f, SCR_W, SCR_H };
+void gpu_bottom(int x, int y, int w, int h) {
+    g_bot[0] = (float)x; g_bot[1] = (float)y; g_bot[2] = (float)w; g_bot[3] = (float)h;
+}
+
 void gpu_present(int view_x, int view_y, int view_w, int view_h, int world_seen) {
     if (g_stopped) { g_open_picture = 0; return; }
     picture_open();
@@ -456,7 +461,7 @@ void gpu_present(int view_x, int view_y, int view_w, int view_h, int world_seen)
     for (int i = 2; i < 6; i++) C3D_TexEnvInit(C3D_GetTexEnv(i));
 
     show(g_top, (float)view_x, (float)view_y, (float)view_w, (float)view_h, world_seen ? SF_LAYER_WORLD : SF_LAYER_UI);
-    if (g_bottom) show(g_bottom, 0.0f, 0.0f, SCR_W, SCR_H, SF_LAYER_UI);
+    if (g_bottom) show(g_bottom, g_bot[0], g_bot[1], g_bot[2], g_bot[3], SF_LAYER_UI);
     C3D_FrameEnd(0);
     g_open_picture = 0;
     g_layer = SF_LAYER_WORLD;

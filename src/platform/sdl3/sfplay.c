@@ -1070,7 +1070,7 @@ title_session:
         g_hud = NULL;
 
 #ifdef __3DS__
-        pad_world(0);
+        pad_away();
         gpu_forget(); /* the last session's pictures are gone */
 #endif
         int menu_done = 0;
@@ -4002,7 +4002,15 @@ title_session:
                                        !inv.special_open && !inv.sheet_open && !inv.magic_open && !inv.store_open &&
                                        !inv.gprompt.open && !game.card_on && !game.identify_pick && !game.map_open &&
                                        !g_win.missions && !g_win.help && !g_win.dye && !g_win.warp && !au.vol_open && game.vis_len < 0;
-                const int act = pad_world(world_free);
+                const int lw = inv.sheet_open || inv.magic_open || inv.store_open || inv.shop || game.map_open;
+                int vx = lw ? 0 : inv.open || inv.special_open ? 320 : 160, vy = lw || inv.open || inv.special_open ? 0 : 60;
+                if (dlg.open) {
+                    sf_ui_rect box;
+                    dlg_place(&dlg, &cfg.ui, &box);
+                    vx = box.x + box.w / 2 - 160;
+                    vy = box.y + box.h / 2 - 120;
+                }
+                const int act = pad_world(world_free, vx, vy, game.map_open);
                 if (pad_wait > 0) pad_wait--;
                 if (!act) pad_wait = 0;
                 else if (!pad_wait) {
