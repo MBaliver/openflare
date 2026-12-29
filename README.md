@@ -132,7 +132,7 @@ build/sfplay --female "$SF"                          # a new game as the female 
 - [x] Network play with the original, both ways: a host and up to three guests (`docs/net-design.md`)
 - [x] Chapters 2 to 4: all 209 maps load and play, compared with the original in 314 scenes, boss fights, scripted objects and chests among them
 - [ ] Nobody has played the whole campaign from end to end yet
-- [ ] 3DS front-end: stage 2 done, `sf3ds` (a map viewer on the real core, drawn by the GPU, within the first model's memory); the game itself is next
+- [ ] 3DS front-end: the game runs in the emulator; the console's speed, sound and comfort are next
 
 ## Ground rules
 
@@ -144,18 +144,39 @@ original engine's behaviour. Decompiler output is studied, never pasted.
 Copyright (C) 2026 [MBaliver](https://github.com/MBaliver). GPL-3.0, see `LICENSE`. The releases carry SDL3, under its own zlib licence. *ShadowFlare* and its data belong to their
 owners; this project is not affiliated with them.
 
-## 3DS (second stage)
+## 3DS (in development)
 
-With devkitPro installed (devkitARM, libctru, citro3d):
+The game itself runs: the same source as on the PC, over a small stand-in for SDL (`src/platform/3ds/sdl3ds.c`), drawn by the GPU
+(`gpu.c`), with the pictures read from the card as they are needed. The target is the first model (268 MHz, 64 MB); a New one
+gets a faster clock and larger caches.
+
+Needs devkitPro with `3ds-dev`, and the SDL3 headers of the PC:
 
 ```
 cmake -B build3ds -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/3DS.cmake -DCMAKE_BUILD_TYPE=Release
-cmake --build build3ds        # build3ds/sf3ds.3dsx
+cmake --build build3ds                  # openflare.3dsx (the game), sf3ds.3dsx (a map viewer that shows costs)
+TOOLS_3DS=DIR sh tools/3ds-cia.sh       # openflare.cia, with makerom and bannertool from DIR
 ```
 
-Copy the game folder to `sdmc:/3ds/openflare/ShadowFlare` (only `Map/` is
-read so far) and start `sf3ds.3dsx` from the Homebrew Launcher. It shows the
-maps on the top screen and what they cost on the bottom one. Circle pad or
-D-pad pans (hold B to go faster), L/R changes the map, Y toggles objects, A
-changes how much of the map fits on the screen, X switches a New model between
-804 and 268 MHz (the first model's speed) and START quits.
+Copy your game's folder to `sdmc:/3ds/openflare/ShadowFlare`. Sound needs `sdmc:/3ds/dspfirm.cdc`. What a picture costs goes to
+`sdmc:/3ds/openflare/log.txt`. An `args.txt` beside it is a command line for tests; `--first-model` in it gives a New model the
+clock and the caches of the first one.
+
+The top screen shows the world. The bottom one shows the whole picture at half size, or, with a window open, 320 x 240 of it at its own size.
+
+| | In the world | With a window open |
+|---|---|---|
+| Circle pad | walk | move over the window (the map: scroll it) |
+| A | act on the nearest thing: attack, talk, use, pick up | click at the arrow |
+| X | pick up the nearest item | |
+| Y | the chosen spell (or attack) at the nearest enemy | right click at the arrow |
+| B | run / walk | back |
+| L | next spell | magnifier on / off |
+| D-pad (R held) | belt 1 to 4 (5 to 8) | the same |
+| Touch (R held) | left (right) click there | the same |
+| START (R held) | menu (help) | |
+| SELECT (R held) | map (missions) | |
+| R + X, Y, B | items, magic, status | |
+| R + A, L | companion active / inactive, plain attack | |
+| ZL, ZR (R held) | items, status (special items, magic) | |
+| C stick | move the arrow | the same |
