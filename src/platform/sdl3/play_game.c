@@ -2703,7 +2703,7 @@ static void enemy_cry(sf_game *g, const enemy_t *e) {
 static void game_enemy_throw(sf_game *g, enemy_t *e, int32_t px, int32_t py);
 static void game_enemy_cast(sf_game *g, enemy_t *e, int32_t px, int32_t py);
 
-static void enemy_cell_sounds(sf_game *g, const enemy_t *e, const sf_caf *caf, float t0, float t1,
+static void enemy_cell_sounds(sf_game *g, const enemy_t *e, const sf_caf *caf, int row, float t0, float t1,
                               sf_audio *au);
 static void enemy_anim(enemy_t *e, actor_state state, int anim) {
     if (e->state != state || e->anim != anim) {
@@ -2722,7 +2722,7 @@ static void enemy_cycle(sf_game *g, enemy_t *e, const sf_caf *caf, sf_audio *au,
     static const double walk_speed[10] = { 0.2, 0.4, 0.6, 0.8, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0 };
     int len = caf_len(caf, e->anim, e->dir);
     int f = e->ctr % len;
-    enemy_cell_sounds(g, e, caf, (float)(f - 1), (float)f, au);
+    enemy_cell_sounds(g, e, caf, walking ? E_ANIM_WALK : E_ANIM_IDLE, (float)(f - 1), (float)f, au);
     if (walking) {
         int i = speed_idx >= 0 && speed_idx < 10 ? speed_idx : 4;
         e->anim_t = (float)(int)((double)e->ctr * walk_speed[i]);
@@ -2856,8 +2856,9 @@ static int enemy_step(sf_game *g, enemy_t *e, int32_t gx, int32_t gy, int32_t ax
  * Returns the damage it deals to the player on this tick. */
 /* The sounds the enemy's own animation asks for: layer-0 cells with status
  * bit 0x400, 0x800 or 0x1000 play the clip its character's table names for
- * (animation, bit) (0x45a2a0). Looping charts pass their cells once a turn. */
-static void enemy_cell_sounds(sf_game *g, const enemy_t *e, const sf_caf *caf, float t0, float t1,
+ * (animation, bit) (0x45a2a0). Looping charts pass their cells once a turn. `row` is the table's
+ * animation: the state's own, so a run (chart 9) asks for the walk's (0x45b7c0 passes 1 for both). */
+static void enemy_cell_sounds(sf_game *g, const enemy_t *e, const sf_caf *caf, int row, float t0, float t1,
                               sf_audio *au) {
     if (!au || e->asset_idx < 0) return;
     int bits = caf_cell_bits(caf, e->anim, e->dir, t0, t1);
@@ -2865,7 +2866,7 @@ static void enemy_cell_sounds(sf_game *g, const enemy_t *e, const sf_caf *caf, f
     int ch = g->w->enemy_cache[e->asset_idx].char_id;
     for (int b = 0; b < 3; b++) {
         if (!(bits & (0x400 << b))) continue;
-        int clip = sf_sfx_enemy_cell(ch, e->anim, b);
+        int clip = sf_sfx_enemy_cell(ch, row, b);
         if (clip < 0) continue;
         audio_why(au, "enemy animation cell");
         audio_play_sfx_at(au, clip, 1.0f, g->px, g->py, e->x, e->y, 0);
@@ -3190,7 +3191,7 @@ int enemy_tick(sf_game *g, enemy_t *e, const sf_caf *caf, int32_t px, int32_t py
     if (e->state == ST_ATK) {
         int len = caf_len(caf, e->anim, e->dir), dmg = 0;
         int sp = e->casting ? e->es.spell_speed[e->slot] : e->es.attack_speed[e->slot];
-        float t0 = e->ctr == 0 ? -1.0f : e->anim_t; /* the entry tick's cell 0 is scanned with the first step */
+        float t0 = e->ctr == 0 ? -1.0f : e->anim_t, s0 = e->anim_t; /* cell 0: its sound played on the entry tick, its blow is scanned with the first step */
         /* 0x45a2f0 / 0x45ac90: the frame is ftol(ticks * speed) with the speed a double of the
          * table (no running float sum). Cells are scanned only while the frame is inside the
          * chart; the frame is then held at the last one, and reaching it ends the state. */
@@ -3198,7 +3199,7 @@ int enemy_tick(sf_game *g, enemy_t *e, const sf_caf *caf, int32_t px, int32_t py
         int frame = (int)((double)e->ctr * ((double)sf_anim_speed_permille[sp >= 0 && sp < 10 ? sp : 4] / 1000.0));
         int scan = frame < len && frame != (int)t0; /* a frame is scanned once */
         e->anim_t = (float)(frame < len ? frame : len - 1); /* a speed below 1 shows a frame twice */
-        if (scan) enemy_cell_sounds(g, e, caf, t0, e->anim_t, au);
+        if (scan) enemy_cell_sounds(g, e, caf, e->anim, s0, e->anim_t, au);
         if (scan && caf_blow(caf, e->anim, e->dir, t0, e->anim_t, len / 2.0f)) {
             e->hit_done = 1;
             if (e->casting) {
@@ -3291,6 +3292,7 @@ int enemy_tick(sf_game *g, enemy_t *e, const sf_caf *caf, int32_t px, int32_t py
             e->anim = anim;
             e->anim_t = 0.0f;
             e->hit_done = 0;
+            enemy_cell_sounds(g, e, caf, anim, -1.0f, 0.0f, au);
             return 0;
         }
     } else if (a && a->action >= SF_AI_MELEE0 && a->action < SF_AI_MELEE0 + SF_ENEMY_NATTACKS) {
@@ -3317,6 +3319,7 @@ int enemy_tick(sf_game *g, enemy_t *e, const sf_caf *caf, int32_t px, int32_t py
             e->anim = anim;
             e->anim_t = 0.0f;
             e->hit_done = 0;
+            enemy_cell_sounds(g, e, caf, anim, -1.0f, 0.0f, au);
             return 0;
         }
     } else if (a && a->action == SF_AI_APPROACH) {
@@ -3525,7 +3528,7 @@ int game_corpse_tick(sf_game *g, enemy_t *e, const sf_caf *caf) {
     /* 0x45bec0 / 0x45c0a7: each tick of the dying state the layer-0 cell at the counter asks for its
      * sounds as any other animation does (0x45a2a0 with animation 3); every shipped dying chart
      * carries bit 0x400 cells, so the fallback clip 86 plays. */
-    if (e->death_t < len) enemy_cell_sounds(g, e, caf, (float)e->death_t - 0.5f, (float)e->death_t, g->au);
+    if (e->death_t < len) enemy_cell_sounds(g, e, caf, e->anim, (float)e->death_t - 0.5f, (float)e->death_t, g->au);
     e->death_t++;
     return 0;
 }
