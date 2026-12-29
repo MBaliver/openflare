@@ -124,6 +124,16 @@ if(SDL3_FOUND)
   target_link_libraries(sfplay sfcore SDL3::SDL3 $<$<PLATFORM_ID:Linux>:m>)
   if(WIN32)
     target_sources(sfplay PRIVATE src/platform/sdl3/sfplay.rc)
+    # the version in the program's properties: the release's tag, or the last one and the commits since
+    execute_process(COMMAND git -c safe.directory=* describe --tags WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+                    OUTPUT_VARIABLE OF_VERSION OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    if(NOT OF_VERSION MATCHES "^v([0-9]+)\\.([0-9]+)\\.([0-9]+)")
+      set(OF_VERSION "v0.0.0")
+      string(REGEX MATCH "^v([0-9]+)\\.([0-9]+)\\.([0-9]+)" _ "${OF_VERSION}")
+    endif()
+    set(OF_VERSION_NUM "${CMAKE_MATCH_1},${CMAKE_MATCH_2},${CMAKE_MATCH_3},0")
+    configure_file(src/platform/sdl3/version.h.in ${CMAKE_BINARY_DIR}/gen/of_version.h)
+    target_include_directories(sfplay PRIVATE ${CMAKE_BINARY_DIR}/gen)
     set_target_properties(sfplay PROPERTIES WIN32_EXECUTABLE ON) # no console behind the game
     target_link_libraries(sfplay ws2_32)
     target_link_libraries(net_io_test ws2_32)

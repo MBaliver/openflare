@@ -272,6 +272,7 @@ ui.tt_bowgun_cut = Redução do Ataque (exceto Hunters):-%d%%
 ui.o_sec_general = Geral
 ui.o_sec_interface = Interface
 ui.o_sec_items = Itens
+ui.o_by = OpenFlare, por MBaliver
 ui.o_sec_companion = Companheiro
 ui.o_sec_camera = Câmera
 ui.o_soft = soft

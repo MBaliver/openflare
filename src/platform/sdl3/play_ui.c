@@ -6685,6 +6685,10 @@ int osf_walk(sf_surface *s, const sf_i18n *i18n, const video_cfg *v, int mx, int
             x += w + gap;
         }
     }
+    if (s && tab == OSF_SEC_GENERAL) { /* who made it; the game's own credits stay as they are */
+        const char *by = sf_tr(i18n, "ui.o_by", "OpenFlare by MBaliver");
+        win_text(s, (x0 + x1 - text_px_width(by)) / 2, PAGE_FOOT - 24, by, UI_GREY);
+    }
     for (int j = 0; j < n; j++) {
         int r = list[j], y = PAGE_TOP + 28 + j * MENU_ROW;
         int over = my >= y && my < y + MENU_ROW && mx >= x0 && mx < x1;
