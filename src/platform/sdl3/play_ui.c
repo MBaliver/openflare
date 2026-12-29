@@ -4913,7 +4913,7 @@ void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
      * player's spot (320, 240) lands at (195, 75). Wider views keep it there. */
     if (g_world_shot_want) {
         int x0 = ws->w / 2 - 195, y0 = 165;
-        for (int y = 0; y < SAVE_SHOT_H; y++)
+        for (int y = 0; y < SAVE_SHOT_H && !sf_blit_read(ws, g_world_shot, x0, y0, SAVE_SHOT_W, SAVE_SHOT_H); y++)
             for (int x = 0; x < SAVE_SHOT_W; x++) {
                 int sx = x0 + x, sy = y0 + y;
                 g_world_shot[y * SAVE_SHOT_W + x] = sx >= 0 && sy >= 0 && sx < ws->w && sy < ws->h

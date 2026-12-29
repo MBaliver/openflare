@@ -4004,6 +4004,7 @@ title_session:
                                        !g_win.missions && !g_win.help && !g_win.dye && !g_win.warp && !au.vol_open && game.vis_len < 0;
                 const int lw = inv.sheet_open || inv.magic_open || inv.store_open || inv.shop || game.map_open;
                 int vx = lw ? 0 : inv.open || inv.special_open ? 320 : 160, vy = lw || inv.open || inv.special_open ? 0 : 60;
+                if (menu_open && confirm_mode != CONFIRM_NONE) vy = 100; /* the question in the menu's place */
                 if (dlg.open) {
                     sf_ui_rect box;
                     dlg_place(&dlg, &cfg.ui, &box);

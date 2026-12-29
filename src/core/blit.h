@@ -46,6 +46,7 @@ typedef struct {
     /* what is there times v / 255, a value for each n x n pixels */
     void (*shade)(const sf_box *clip, const uint8_t *v, int w, int h, int x, int y, int n);
     void (*layer)(int layer); /* SF_LAYER_*: what is drawn from now on belongs to */
+    void (*read)(uint32_t *out, int x, int y, int w, int h); /* the world's pixels so far, at most 400 x 240 */
 } sf_backend;
 enum { SF_LAYER_WORLD = 0, SF_LAYER_UI = 1 };
 void sf_blit_backend(const sf_backend *b); /* NULL = paint (the default) */
@@ -58,6 +59,7 @@ int sf_blit_glyph(const sf_surface *s, const sf_part *sheet, int sx, int sy, int
 int sf_blit_image(const sf_surface *s, const uint32_t *px, int w, int h, int x, int y, int alpha);
 int sf_blit_shade(const sf_surface *s, const uint8_t *v, int w, int h, int x, int y, int n);
 void sf_blit_layer(int layer);
+int sf_blit_read(const sf_surface *s, uint32_t *out, int x, int y, int w, int h);
 
 /* Draws pattern `index` with its anchor at (ax, ay). palette < 0 uses the
  * pattern's own default. Index 0 is transparent. Shadow (1bpp) patterns are

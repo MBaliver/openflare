@@ -98,6 +98,13 @@ int sf_blit_shade(const sf_surface *s, const uint8_t *v, int w, int h, int x, in
     return 1;
 }
 
+int sf_blit_read(const sf_surface *s, uint32_t *out, int x, int y, int w, int h) {
+    sf_box c;
+    if (!on_screen(s, &c)) return 0;
+    g_be->read(out, c.x + x, c.y + y, w, h);
+    return 1;
+}
+
 void sf_blit_layer(int layer) {
     if (g_be) g_be->layer(layer);
 }

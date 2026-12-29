@@ -386,7 +386,8 @@ static void be_shade(const sf_box *clip, const uint8_t *v, int w, int h, int x, 
 
 static void be_layer(int layer) { g_layer = layer; }
 
-static const sf_backend BACKEND = { be_quad, be_fill, be_glyph, be_image, be_shade, be_layer };
+static void be_read(uint32_t *out, int x, int y, int w, int h);
+static const sf_backend BACKEND = { be_quad, be_fill, be_glyph, be_image, be_shade, be_layer, be_read };
 
 /* ---- The picture ---- */
 
@@ -453,14 +454,7 @@ static void show(C3D_RenderTarget *to, float x, float y, float w, float h, int t
     }
 }
 
-static float g_bot[4] = { 0.0f, 0.0f, SCR_W, SCR_H };
-void gpu_bottom(int x, int y, int w, int h) {
-    g_bot[0] = (float)x; g_bot[1] = (float)y; g_bot[2] = (float)w; g_bot[3] = (float)h;
-}
-
-void gpu_present(int view_x, int view_y, int view_w, int view_h, int world_seen) {
-    if (g_stopped) { g_open_picture = 0; return; }
-    picture_open();
+static void ready(void) {
     pages_flush();
     GSPGPU_FlushDataCache(g_vbuf[g_vcur], (u32)g_nverts * sizeof(vertex));
     C3D_BindProgram(&g_prog);
@@ -480,7 +474,36 @@ void gpu_present(int view_x, int view_y, int view_w, int view_h, int world_seen)
     C3D_TexEnvOpRgb(env, GPU_TEVOP_RGB_SRC_COLOR, GPU_TEVOP_RGB_SRC_ALPHA, GPU_TEVOP_RGB_SRC_COLOR);
     C3D_TexEnvFunc(env, C3D_RGB, GPU_MULTIPLY_ADD);
     for (int i = 2; i < 6; i++) C3D_TexEnvInit(C3D_GetTexEnv(i));
+}
 
+/* A third target, 400 x 240 as the top screen: the GPU's part of the picture is finished, read, and the picture goes on. */
+static void be_read(uint32_t *out, int x, int y, int w, int h) {
+    static C3D_RenderTarget *to;
+    for (int i = 0; i < w * h; i++) out[i] = 0xFF000000u;
+    if (g_stopped || w > 400 || h > 240) return;
+    if (!to && !(to = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, -1))) return;
+    picture_open();
+    ready();
+    show(to, (float)x, (float)y, 400.0f, 240.0f, SF_LAYER_WORLD);
+    C3D_FrameEnd(0);
+    C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+    const uint32_t *px = to->frameBuf.colorBuf; /* RGBA in tiles, turned as the screen is */
+    for (int j = 0; j < h; j++)
+        for (int i = 0; i < w; i++) {
+            const uint32_t X = (uint32_t)(239 - j), Y = (uint32_t)i;
+            out[j * w + i] = 0xFF000000u | px[((Y >> 3) * (240 / 8) + (X >> 3)) * 64 + morton(X, Y)] >> 8;
+        }
+}
+
+static float g_bot[4] = { 0.0f, 0.0f, SCR_W, SCR_H };
+void gpu_bottom(int x, int y, int w, int h) {
+    g_bot[0] = (float)x; g_bot[1] = (float)y; g_bot[2] = (float)w; g_bot[3] = (float)h;
+}
+
+void gpu_present(int view_x, int view_y, int view_w, int view_h, int world_seen) {
+    if (g_stopped) { g_open_picture = 0; return; }
+    picture_open();
+    ready();
     show(g_top, (float)view_x, (float)view_y, (float)view_w, (float)view_h, world_seen ? SF_LAYER_WORLD : SF_LAYER_UI);
     if (g_bottom) show(g_bottom, g_bot[0], g_bot[1], g_bot[2], g_bot[3], SF_LAYER_UI);
     C3D_FrameEnd(0);
