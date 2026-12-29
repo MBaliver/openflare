@@ -4,7 +4,7 @@
 One row per function of ShadowFlare.exe and of the engine DLLs, from the Ghidra
 export (decomp/<binary>.c, "// ===== NAME @ ADDR" headers). Measured columns are
 recomputed on every run; the hand-written columns (subsystem, name, status,
-opensf, summary) are kept from the existing catalog.
+openflare, summary) are kept from the existing catalog.
 
     tools/re_catalog.py DECOMP_DIR            # writes docs/re/catalog.csv
     tools/re_catalog.py DECOMP_DIR --stats    # also prints the progress per binary
@@ -21,7 +21,7 @@ Columns
   subsystem  hand-written: combat, spells, items, ui, ai, partner, world, save, audio, script, net, boot, util, crt
   name       hand-written: a readable name (applied to Ghidra by ApplyCatalog.java)
   status     library | unread | read | documented | implemented | verified
-  opensf     hand-written: the OpenSF function(s) that reproduce it
+  openflare     hand-written: the OpenFlare function(s) that reproduce it
   summary    hand-written: one line on what it does
 
 Status meaning
@@ -29,8 +29,8 @@ Status meaning
   unread       nobody has read it yet
   read         read and understood; notes not yet in docs/formats.md
   documented   its behaviour is written in docs/formats.md (seeded: its address is cited there)
-  implemented  OpenSF reproduces it (opensf column filled)
-  verified     OpenSF checked against it (headless test or side-by-side)
+  implemented  OpenFlare reproduces it (openflare column filled)
+  verified     OpenFlare checked against it (headless test or side-by-side)
 The seeding only ever raises a status from unread to read/documented; a hand-set
 status is never lowered.
 """
@@ -44,8 +44,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'docs', 're', 'catalog.csv')
 COLS = ['bin', 'addr', 'ghidra', 'lines', 'bytes', 'callers', 'callees', 'depth',
-        'subsystem', 'name', 'status', 'opensf', 'summary']
-HAND = ['subsystem', 'name', 'status', 'opensf', 'summary']
+        'subsystem', 'name', 'status', 'openflare', 'summary']
+HAND = ['subsystem', 'name', 'status', 'openflare', 'summary']
 RANK = {s: i for i, s in enumerate(['unread', 'read', 'documented', 'implemented', 'verified'])}
 LIB = re.compile(r'^(_|Unwind@|Catch@|FID_|entry$|operator|Rtl|Imm|RK_[A-Z]|`|\$)')
 EXE_CODE_END = 0x467830          # import thunks and the C runtime start here

@@ -1,9 +1,9 @@
-/* sfplay: simplified gameplay mockup over OpenSF's map, scenario, nav, audio, and sprite core.
+/* sfplay: simplified gameplay mockup over OpenFlare's map, scenario, nav, audio, and sprite core.
  *
  *   sfplay                                       the title screen; finds or asks for the game folder (play_gamedir.c)
  *   sfplay [OPTIONS] GAMEDIR [SCENARIO_OR_MAP]   (default: 00000001 = Near the Remote Town)
  *   Options:
- *     --config FILE     load config file (default: ./opensf.cfg if present)
+ *     --config FILE     load config file (default: ./openflare.cfg if present)
  *     --lang FILE       load localization file (overrides config lang.file)
  *     --fps N           0 = VSync (default), >0 = explicit FPS cap (e.g. 120, 144)
  *     --save FILE       start from an original save (Save/NNNN.Ssv): its scenario and
@@ -27,10 +27,10 @@
  *     --crop-epilogue OUT.png headless render of the epilogue screen
  *     --crop-endgame OUT.png  headless render of the final photo and credits
  *     --replay FILE     scripted input at game-time ms (tools/difftest/README.md); its `shot` pictures go to
- *                       $OPENSF_REPLAY_OUT; the same file drives the original (tools/difftest/run_original.sh)
- *     --crop-osf OUT.png      headless render of the ESC menu's OpenSF Options page
+ *                       $OPENFLARE_REPLAY_OUT; the same file drives the original (tools/difftest/run_original.sh)
+ *     --crop-osf OUT.png      headless render of the ESC menu's OpenFlare Options page
  *     --crop-osf-tab N        with --crop-osf: its section N (0 General, 1 Interface, 2 Items, 3 Companion, 4 Camera)
- *     --test-extras     headless check of opensf-extras.cfg (written in the working folder) and the network override
+ *     --test-extras     headless check of openflare-extras.cfg (written in the working folder) and the network override
  *     --crop-x NAME     with a crop: the OSF_EXTRAS switch NAME on (play.h; repeat for more)
  *     --crop-alt        with a crop: the "show drops" key held (needs --crop-x alt_tags); prints the tag under --crop-mx/my
  *     --crop-ctrl N     with a crop: a Ctrl+click (N = 2: Ctrl+Shift) at --crop-mx/my (needs --crop-x ctrl_move)
@@ -45,7 +45,7 @@
  *     --hud-extras      with a crop: the five Interface switches hud_* ON (as --crop-x for each)
  *     --test-pick       with a crop: the mouse pick swept over the screen (sprite pixels in the Click Range box)
  *     --crop-range N    with a crop: the Click Range 0 (none) .. 4 (max)
- *     --crop-orig       with a crop: every OpenSF switch OFF (as the original)
+ *     --crop-orig       with a crop: every OpenFlare switch OFF (as the original)
  *     --test-flow F     test hook, no input needed: one second into the game
  *                       runs F = title (Save and Return to Title, YES),
  *                       exit (Save and Exit, YES), endgame (the finale) or esc (the ESC window holds
@@ -61,7 +61,7 @@
  *     --test-pet        with a crop and --save: headless check of the companion's bag, its trip and the sidecar (writes
  *                       pet-test.Ssv and .osx in the working folder)
  *     --test-script     headless checks of the script and AI rules on the shipped files (no window)
- *     --test-levelup    test hook: one second into the game the player levels up once (OPENSF_SFX_LOG=1 lists the sounds)
+ *     --test-levelup    test hook: one second into the game the player levels up once (OPENFLARE_SFX_LOG=1 lists the sounds)
  *     --test-clock FPS  test hook: the game runs on a virtual clock of FPS frames a second for 10 s, the
  *                       player walking one way, and prints the ticks the world ran and the way walked
  *     --test-fall       with --test-clock: the player falls on tick 30 (the world must go on without him)
@@ -92,8 +92,8 @@
  *     --crop-bowgun     with a crop: wield the item bank's first bowgun
  *     --crop-keys OUT.png N  headless render of the ESC menu's Key Bindings page N (from 0)
  *     --crop-keys-cap ACTION with --crop-keys: that action's first cell waiting for an input
- *     --crop-bind ACTION INPUT  with a crop: bind INPUT (opensf-keys.cfg's syntax) to ACTION
- *     --crop-keys-file F with a crop: read the bindings from F (opensf-keys.cfg is not read)
+ *     --crop-bind ACTION INPUT  with a crop: bind INPUT (openflare-keys.cfg's syntax) to ACTION
+ *     --crop-keys-file F with a crop: read the bindings from F (openflare-keys.cfg is not read)
  *     --crop-keys-save F with a crop: write the bindings, after --crop-bind, to F
  *     --crop-input LIST with a crop: feed these inputs (comma separated, the file's syntax,
  *                       e.g. "wheel_down,ctrl+wheel_up,key:F9") through the bindings first;
@@ -101,10 +101,10 @@
  *                       with --crop-keys-cap: the inputs go to that action's cells instead
  *
  * Controls: every hotkey is an action of play_keys.c, rebound on the ESC
- * menu's Key Bindings page and kept in opensf-keys.cfg; the defaults are the
+ * menu's Key Bindings page and kept in openflare-keys.cfg; the defaults are the
  * original's keys (I S M X N Q H V P B, 1..8 belt, F1..F8 spells, F9 attack,
  * CapsLock, Space, TAB/Ctrl/Shift held, PrintScreen, Pause, ScrollLock),
- * the wheel for the previous/next spell and OpenSF's extras (arrows, F10..F12,
+ * the wheel for the previous/next spell and OpenFlare's extras (arrows, F10..F12,
  * - and =, PageUp/PageDown, Home, J, O). Fixed: left click (move, take, talk,
  * use the bar), right click (cast or attack), ESC (close a window, the menu)
  * and the keys inside dialogues and windows. */
@@ -142,7 +142,7 @@ const char *__asan_default_options(void) { return "detect_leaks=0"; }
 /* What the player does in one tick (SF_TICK_S = 33 ms). By default the engine's walk: trunc(W[r] * 20)
  * units a tick (run: twice that), the animation at floor(ticks * W[r]) frames, r from the walking
  * speed (0x450080, 0x4351f0; sf_pstat_walk_units / sf_pstat_walk_frame). "Fixed Walk Speed" on the
- * OpenSF Options page (g_opt.fixed_walk) brings back OpenSF's old walk and run strides (420 and 720
+ * OpenFlare Options page (g_opt.fixed_walk) brings back OpenFlare's old walk and run strides (420 and 720
  * units a second) and animation paces (22, 24 and 20 frames a second), measured on elapsed time and
  * the same for every character; Increased-Power Mode then counts as the ratio of the two steps. */
 #define PLAYER_WALK_STEP (420.0 * SF_TICK_S)
@@ -326,7 +326,7 @@ static void prehud_draw(sf_surface *s, void *arg) {
 }
 
 /* The camera. Default: the engine's scroll, the player's pixel minus the screen point he stands on (cam.h),
- * no clamp and no easing. "Smooth Camera" on: OpenSF's own, eased and kept inside the map. */
+ * no clamp and no easing. "Smooth Camera" on: OpenFlare's own, eased and kept inside the map. */
 static void cam_snap_px(sf_camera *c, double px_f, double py_f, int map_w, int map_h) {
     if (g_opt.smooth_cam) sf_cam_snap(c, (px_f - py_f) * 0.15, (px_f + py_f) * 0.10, map_w, map_h);
     else sf_cam_orig_aim(c, (int32_t)llround(px_f), (int32_t)llround(py_f));
@@ -421,7 +421,7 @@ static int hv_tab_right_takes(void *u, const in_hover *h) {
     return h->kind == 1 && h->idx >= 0;
 }
 
-/* OPENSF_RNG_TRACE=FILE (tools/difftest, with OPENSF_REPLAY): one line `tick draw-index offset offset ...` per draw of sf_crt,
+/* OPENFLARE_RNG_TRACE=FILE (tools/difftest, with OPENFLARE_REPLAY): one line `tick draw-index offset offset ...` per draw of sf_crt,
  * the numbers are the callers' return addresses minus the address of main (add main's symbol, `nm sfplay`, then addr2line -f -e sfplay). */
 int main(int argc, char **argv);
 static FILE *rng_trace_file;
@@ -514,7 +514,7 @@ int main(int argc, char **argv) {
         } else if (!strcmp(argv[i], "--test-input")) {
             return in_selftest() ? 1 : 0; /* timed input into hold-fire, the Warrior's two-button blow and the hover walk; no game folder */
         } else if (!strcmp(argv[i], "--test-extras")) {
-            return extras_selftest(); /* writes opensf-extras.cfg in the working folder; no game folder */
+            return extras_selftest(); /* writes openflare-extras.cfg in the working folder; no game folder */
         } else if (!strcmp(argv[i], "--test-camera")) {
             return sf_cam_selftest() ? 1 : 0; /* the engine's scroll on made-up positions; no game folder */
         } else if (!strcmp(argv[i], "--crop-pose") && i + 2 < argc) { /* chart, frame of the player */
@@ -545,7 +545,7 @@ int main(int argc, char **argv) {
             g_opt.usable_hint = 0;
             g_opt.belt_press = 0;
             g_opt.smooth_cam = 0;
-        } else if (!strcmp(argv[i], "--hud-extras")) { /* with a crop: every OpenSF HUD extra ON */
+        } else if (!strcmp(argv[i], "--hud-extras")) { /* with a crop: every OpenFlare HUD extra ON */
             g_x.hud_belt_count = g_x.hud_class_progress = g_x.hud_enemy_info = g_x.hud_quest = g_x.hud_warnings = 1;
         } else if (!strcmp(argv[i], "--crop-smooth")) { /* with a crop: "Smooth Camera" ON */
             g_opt.smooth_cam = 1;
@@ -635,7 +635,7 @@ int main(int argc, char **argv) {
             crop_hold = 1;
         } else if (!strcmp(argv[i], "--crop-dbl")) {
             crop_dbl = 1;
-            g_opt.dbl_click = 1; /* the test needs the OpenSF switch on */
+            g_opt.dbl_click = 1; /* the test needs the OpenFlare switch on */
         } else if (!strcmp(argv[i], "--crop-cast") && i + 1 < argc) {
             crop_cast = atoi(argv[++i]);
         } else if (!strcmp(argv[i], "--spawn") && i + 1 < argc) {
@@ -760,7 +760,7 @@ int main(int argc, char **argv) {
         } else if (!strcmp(argv[i], "--test-walkstep")) {
             test_walkstep = 1; /* with --crop: the engine's walk step and animation per speed row, as numbers */
         } else if (!strcmp(argv[i], "--fixed-walk")) {
-            force_fixed_walk = 1; /* OpenSF's old fixed walk and run strides (the "Fixed Walk Speed" option), over the saved options */
+            force_fixed_walk = 1; /* OpenFlare's old fixed walk and run strides (the "Fixed Walk Speed" option), over the saved options */
         } else if (!strcmp(argv[i], "--test-foes")) {
             test_foes = 1; /* with --crop: the enemy missile kinds, the target search, the body sparks on the player */
         } else if (!strcmp(argv[i], "--test-sector")) {
@@ -778,7 +778,7 @@ int main(int argc, char **argv) {
             const char *colon = strchr(argv[i], ':');
             if (colon) crop_lvup_levels = atoi(colon + 1);
         } else if (!strcmp(argv[i], "--test-levelup")) {
-            test_levelup = 1; /* one second in: levels the player up once (the kill path's flags); OPENSF_SFX_LOG shows 0x3f / 0x40 */
+            test_levelup = 1; /* one second in: levels the player up once (the kill path's flags); OPENFLARE_SFX_LOG shows 0x3f / 0x40 */
         } else if (!strcmp(argv[i], "--test-drug")) {
             test_drug = 1; /* with --save: MP drugs on the belt and in the pack must raise MP (0x44a240); rc 0 = PASS */
         } else if (!strcmp(argv[i], "--test-regen")) {
@@ -873,8 +873,9 @@ int main(int argc, char **argv) {
 
     sf_cfg cfg;
     sf_cfg_defaults(&cfg);
+    if (!crop_mode) oldname_adopt_files();
     if (cfg_path) sf_cfg_load(&cfg, cfg_path);
-    else sf_cfg_load(&cfg, "opensf.cfg");
+    else sf_cfg_load(&cfg, "openflare.cfg");
     if (lang_override) snprintf(cfg.lang_file, sizeof cfg.lang_file, "%s", lang_override);
     if (fps_override >= 0) cfg.target_fps = fps_override;
 
@@ -933,12 +934,12 @@ int main(int argc, char **argv) {
     sf_audio au;
     audio_init(&au, cfg.bgm_vol, cfg.sfx_vol);
     video_cfg video = { 0, 0, 2, 0 };
-    { /* the original's own settings first; OpenSF's file, when there, overrides them */
+    { /* the original's own settings first; OpenFlare's file, when there, overrides them */
         char cfgp[1024];
         sf_sfcfg sc;
         if (sf_path_ci(cfgp, sizeof cfgp, gamedir, "SFlare.Cfg") && sf_sfcfg_load(&sc, cfgp) == 0) {
             sfcfg_loaded(&sc);
-            video.full = video.start_full = !sc.windowed; /* "Screen Mode at Start"; opensf-video.cfg overrides */
+            video.full = video.start_full = !sc.windowed; /* "Screen Mode at Start"; openflare-video.cfg overrides */
             g_opt.objects = sc.fade_occluders;
             g_opt.shadow = sc.shadow_trans;
             g_opt.darkness = sc.darkness;
@@ -956,7 +957,7 @@ int main(int argc, char **argv) {
     if (!crop_mode) video_load(&video, &au.sfx_vol, &au.bgm_vol);
     if (cmd_mode) video.full = video.start_full = cmd_mode == 2;
     if (force_fixed_walk) g_opt.fixed_walk = 1;
-    keys_defaults(); /* the original's keys; OpenSF's file, when there, overrides them */
+    keys_defaults(); /* the original's keys; OpenFlare's file, when there, overrides them */
     if (!crop_mode) keys_load(KEYS_FILE);
     else if (crop_keys_file && keys_load(crop_keys_file) != 0)
         fprintf(stderr, "cannot read %s\n", crop_keys_file);
@@ -970,7 +971,7 @@ int main(int argc, char **argv) {
             char pa[1100], pb[1200];
             long la = 0, lb = 0;
             snprintf(pa, sizeof pa, "%s/SFlare.Cfg", test_sfcfg_dir);
-            snprintf(pb, sizeof pb, "%s/SFlare.Cfg.opensf-bak", test_sfcfg_dir);
+            snprintf(pb, sizeof pb, "%s/SFlare.Cfg.openflare-bak", test_sfcfg_dir);
             uint8_t *da = sf_read_file(pa, &la), *db = sf_read_file(pb, &lb);
             fprintf(stderr, "sfcfg: round trip rc %d, the file %s the backup\n", r0,
                     da && db && la == lb && !memcmp(da, db, (size_t)la) ? "equals" : "DIFFERS from");
@@ -1158,7 +1159,7 @@ title_session:
     g_hud = &game;
     if (save_path) { /* the game's own saves bring their explored maps along */
         const char *b = strrchr(save_path, '/');
-        game.vanilla_masks = strncmp(b ? b + 1 : save_path, "opensf", 6) != 0;
+        game.vanilla_masks = !oldname_own_save(b ? b + 1 : save_path);
         game.write_vanilla_masks = game.vanilla_masks && save_path == title_save_buf; /* a slot written back to */
     }
     game.level = 1;
@@ -2608,7 +2609,7 @@ title_session:
         base = base ? base + 1 : save_path;
         /* ours, or a slot picked (or just created) on the Title Screen: that one is
          * written back, as the original does; a save given with --save never is */
-        if (!strncmp(base, "opensf", 6) || save_path == title_save_buf)
+        if (oldname_own_save(base) || save_path == title_save_buf)
             snprintf(own_save, sizeof own_save, "%s", save_path);
     }
 
@@ -3195,9 +3196,9 @@ title_session:
     enum { TICK_NS = SF_TICK_MS * 1000000 };
     /* The first frame already ticked: the engine steps its logic (0x41e4f0, entry scripts included) before it draws, so a
      * session never shows the world as the loader left it (an object an entry script hides was drawn raw on frame 0). */
-    /* OPENSF_REPLAY_VCLOCK=1 (tools/difftest): a replay on virtual time, a frame every 1/fps s with no waiting, so a run
+    /* OPENFLARE_REPLAY_VCLOCK=1 (tools/difftest): a replay on virtual time, a frame every 1/fps s with no waiting, so a run
      * takes as long as the CPU needs and never depends on the machine's load */
-    const int vclock_fps = replay_path && getenv("OPENSF_REPLAY_VCLOCK") && cfg.target_fps > 0 ? cfg.target_fps : 0;
+    const int vclock_fps = replay_path && getenv("OPENFLARE_REPLAY_VCLOCK") && cfg.target_fps > 0 ? cfg.target_fps : 0;
     const int clock_fps = test_clock_fps > 0 ? test_clock_fps : vclock_fps;
     uint64_t prev_ns = clock_fps > 0 ? 0 : SDL_GetTicksNS(), tick_ns = TICK_NS, fake_ns = 0;
     /* The original draws a tick on one of two screen buffers in turn and never clears it: where the map has no ground, what
@@ -3258,7 +3259,7 @@ title_session:
         /* 0x41e4f0 (0x41e825): a warp asked for in an earlier frame (a gate, a script, the respawn) is loaded by the
          * next tick as all it does */
         const int warp_waiting = game.warp_pending || respawn;
-        if (clock_fps > 0) { /* --test-clock or OPENSF_REPLAY_VCLOCK: virtual time, a frame every 1/FPS s */
+        if (clock_fps > 0) { /* --test-clock or OPENFLARE_REPLAY_VCLOCK: virtual time, a frame every 1/FPS s */
             fake_ns += 1000000000ull / (uint64_t)clock_fps;
             now_ns = fake_ns;
         } else {
@@ -3297,7 +3298,7 @@ title_session:
         int cam_x = sf_cam_ix(&cam), cam_y = sf_cam_iy(&cam);
         if (!g_opt.smooth_cam && cam_view_mode(&game) != SF_VIEW_NONE) {
             /* the engine's input reads the scroll the last paint left, the player's pixel at the end of the last tick;
-             * OpenSF's camera follows the draw position between two ticks, which lags that by a fraction of a step */
+             * OpenFlare's camera follows the draw position between two ticks, which lags that by a fraction of a step */
             sf_camera t = cam;
             sf_cam_set_view(&t, cam_view_mode(&game), 320);
             sf_cam_orig_aim(&t, px, py);
@@ -3313,38 +3314,38 @@ title_session:
         if (replay) {
             if (ticked) {
                 replay_ticks++;
-                static FILE *rng_log; /* OPENSF_RNG_LOG=FILE: `tick draws` of sf_crt every tick (tools/difftest) */
-                if (!rng_log && getenv("OPENSF_RNG_LOG")) rng_log = fopen(getenv("OPENSF_RNG_LOG"), "w");
+                static FILE *rng_log; /* OPENFLARE_RNG_LOG=FILE: `tick draws` of sf_crt every tick (tools/difftest) */
+                if (!rng_log && getenv("OPENFLARE_RNG_LOG")) rng_log = fopen(getenv("OPENFLARE_RNG_LOG"), "w");
                 if (rng_log) fprintf(rng_log, "%ld %llu\n", replay_ticks, (unsigned long long)sf_crt.draws);
-                if (replay_ticks == 1 && getenv("OPENSF_KILLS")) game.power_charge = atoi(getenv("OPENSF_KILLS")); /* `# kills: N` (tools/difftest) */
-                if (replay_ticks == 4 && getenv("OPENSF_PSTAT_LOG")) { /* OPENSF_PSTAT_LOG=FILE: the derived stats (eff) once, for tools/difftest */
-                    FILE *pf = fopen(getenv("OPENSF_PSTAT_LOG"), "w");
+                if (replay_ticks == 1 && getenv("OPENFLARE_KILLS")) game.power_charge = atoi(getenv("OPENFLARE_KILLS")); /* `# kills: N` (tools/difftest) */
+                if (replay_ticks == 4 && getenv("OPENFLARE_PSTAT_LOG")) { /* OPENFLARE_PSTAT_LOG=FILE: the derived stats (eff) once, for tools/difftest */
+                    FILE *pf = fopen(getenv("OPENFLARE_PSTAT_LOG"), "w");
                     if (pf) { for (int k = 0; k < SF_PSTAT_NSTATS; k++) fprintf(pf, "%d ", (int)game.eff[k]); fputc('\n', pf); fclose(pf); }
                 }
-                static FILE *pos_log; /* OPENSF_POS_LOG=FILE: `tick x y` of the player at the start of each tick */
-                if (!pos_log && getenv("OPENSF_POS_LOG")) pos_log = fopen(getenv("OPENSF_POS_LOG"), "w");
+                static FILE *pos_log; /* OPENFLARE_POS_LOG=FILE: `tick x y` of the player at the start of each tick */
+                if (!pos_log && getenv("OPENFLARE_POS_LOG")) pos_log = fopen(getenv("OPENFLARE_POS_LOG"), "w");
                 if (pos_log) fprintf(pos_log, "%ld %.4f %.4f cam %d %d\n", replay_ticks, px_f, py_f, sf_cam_ix(&cam), sf_cam_iy(&cam));
-                static FILE *pa_log; /* OPENSF_PANIM_LOG=FILE: `tick chart t atk_n kind dir hp mp` of the player at the start of each tick (tools/difftest) */
-                if (!pa_log && getenv("OPENSF_PANIM_LOG")) pa_log = fopen(getenv("OPENSF_PANIM_LOG"), "w");
+                static FILE *pa_log; /* OPENFLARE_PANIM_LOG=FILE: `tick chart t atk_n kind dir hp mp` of the player at the start of each tick (tools/difftest) */
+                if (!pa_log && getenv("OPENFLARE_PANIM_LOG")) pa_log = fopen(getenv("OPENFLARE_PANIM_LOG"), "w");
                 if (pa_log) fprintf(pa_log, "%ld %d %.2f %d %d %d %d %d\n", replay_ticks, (int)panim, (double)panim_t, patk_n, (int)patk_kind, pdir, php,
                                     (int)game.eff[SF_PS_MP]);
-                static FILE *pt_log; /* OPENSF_PARTNER_LOG=FILE: `tick x,y,state,hp` of the companion at the start of each tick */
-                if (!pt_log && getenv("OPENSF_PARTNER_LOG")) pt_log = fopen(getenv("OPENSF_PARTNER_LOG"), "w");
+                static FILE *pt_log; /* OPENFLARE_PARTNER_LOG=FILE: `tick x,y,state,hp` of the companion at the start of each tick */
+                if (!pt_log && getenv("OPENFLARE_PARTNER_LOG")) pt_log = fopen(getenv("OPENFLARE_PARTNER_LOG"), "w");
                 if (pt_log) fprintf(pt_log, "%ld %d,%d,%d,%d,%d,%d\n", replay_ticks, (int)game.partner.x, (int)game.partner.y,
                                     (int)game.partner.ai.state, (int)game.partner.hp, (int)game.partner.st.attack, (int)game.partner.st.hit);
-                static FILE *ene_log; /* OPENSF_ENEMY_LOG=FILE: `tick x,y ...` of every enemy slot at the start of each tick */
-                if (!ene_log && getenv("OPENSF_ENEMY_LOG")) ene_log = fopen(getenv("OPENSF_ENEMY_LOG"), "w");
+                static FILE *ene_log; /* OPENFLARE_ENEMY_LOG=FILE: `tick x,y ...` of every enemy slot at the start of each tick */
+                if (!ene_log && getenv("OPENFLARE_ENEMY_LOG")) ene_log = fopen(getenv("OPENFLARE_ENEMY_LOG"), "w");
                 if (ene_log) {
                     fprintf(ene_log, "%ld", replay_ticks);
                     for (int k = 0; k < MAX_ENEMIES; k++) if (world.enemies[k].active) fprintf(ene_log, " %d,%d", world.enemies[k].x, world.enemies[k].y);
                     fputc('\n', ene_log);
                     if (replay_ticks == 1) {
-                        FILE *rf = fopen(getenv("OPENSF_ENEMY_LOG") ? "enemies.rect" : "/dev/null", "w");
+                        FILE *rf = fopen(getenv("OPENFLARE_ENEMY_LOG") ? "enemies.rect" : "/dev/null", "w");
                         if (rf) { for (int k = 0; k < MAX_ENEMIES; k++) if (world.enemies[k].active) fprintf(rf, "%d %d %d %d %d,%d\n", world.enemies[k].rect[0], world.enemies[k].rect[1], world.enemies[k].rect[2], world.enemies[k].rect[3], world.enemies[k].x, world.enemies[k].y); fclose(rf); }
                     }
                 }
-                static FILE *npc_log; /* OPENSF_NPC_LOG=FILE: `tick name:x,y,dir,state,req,busy,timer,frame,movable ...` of every NPC (tools/difftest) */
-                if (!npc_log && getenv("OPENSF_NPC_LOG")) npc_log = fopen(getenv("OPENSF_NPC_LOG"), "w");
+                static FILE *npc_log; /* OPENFLARE_NPC_LOG=FILE: `tick name:x,y,dir,state,req,busy,timer,frame,movable ...` of every NPC (tools/difftest) */
+                if (!npc_log && getenv("OPENFLARE_NPC_LOG")) npc_log = fopen(getenv("OPENFLARE_NPC_LOG"), "w");
                 if (npc_log) {
                     fprintf(npc_log, "%ld", replay_ticks);
                     for (int k = 0; k < MAX_NPCS; k++) {
@@ -3353,15 +3354,15 @@ title_session:
                     }
                     fputc('\n', npc_log);
                 }
-                static FILE *ehp_log; /* OPENSF_EHP_LOG=FILE: `tick hp ...` of every enemy slot at the start of each tick */
-                if (!ehp_log && getenv("OPENSF_EHP_LOG")) ehp_log = fopen(getenv("OPENSF_EHP_LOG"), "w");
+                static FILE *ehp_log; /* OPENFLARE_EHP_LOG=FILE: `tick hp ...` of every enemy slot at the start of each tick */
+                if (!ehp_log && getenv("OPENFLARE_EHP_LOG")) ehp_log = fopen(getenv("OPENFLARE_EHP_LOG"), "w");
                 if (ehp_log) {
                     fprintf(ehp_log, "%ld", replay_ticks);
                     for (int k = 0; k < MAX_ENEMIES && world.enemies[k].active; k++) fprintf(ehp_log, " %d", (int)world.enemies[k].hp);
                     fputc('\n', ehp_log);
                 }
-                static FILE *ai_log; /* OPENSF_AI_LOG=FILE: `tick cur_action,action,event,ticks ...` of every enemy slot (tools/difftest) */
-                if (!ai_log && getenv("OPENSF_AI_LOG")) ai_log = fopen(getenv("OPENSF_AI_LOG"), "w");
+                static FILE *ai_log; /* OPENFLARE_AI_LOG=FILE: `tick cur_action,action,event,ticks ...` of every enemy slot (tools/difftest) */
+                if (!ai_log && getenv("OPENFLARE_AI_LOG")) ai_log = fopen(getenv("OPENFLARE_AI_LOG"), "w");
                 if (ai_log) {
                     fprintf(ai_log, "%ld", replay_ticks);
                     for (int k = 0; k < MAX_ENEMIES; k++) { /* the holes stand in the last slots */
@@ -3372,18 +3373,18 @@ title_session:
                     fputc('\n', ai_log);
                 }
                 rng_trace_tick = audio_log_tick = replay_ticks;
-                if (!sf_crt_trace_hook && getenv("OPENSF_RNG_TRACE")) {
-                    rng_trace_file = fopen(getenv("OPENSF_RNG_TRACE"), "w");
+                if (!sf_crt_trace_hook && getenv("OPENFLARE_RNG_TRACE")) {
+                    rng_trace_file = fopen(getenv("OPENFLARE_RNG_TRACE"), "w");
                     if (rng_trace_file) sf_crt_trace_hook = rng_trace_hook;
                 }
             }
             /* The original's script clock starts when its HUD shows, at engine tick T0 (events.log); an event of
-             * script time t fires there at tick T0 + (t + 16) / 33, and OpenSF's tick k is the original's frame k (the
-             * same draws, the same enemy and player states; an event fired at tick k acts in tick k): OPENSF_REPLAY_T0=T0 fires it at the same state.
-             * Without it t = 0 is OpenSF's first frame. */
-            static long replay_t0 = -2, replay_lag = 0; /* OPENSF_REPLAY_LAG=1: the events act a tick later (the original takes an event in the frame it fires in or the next, run to run) */
-            if (replay_t0 == -2 && getenv("OPENSF_REPLAY_LAG")) replay_lag = atol(getenv("OPENSF_REPLAY_LAG"));
-            if (replay_t0 == -2) replay_t0 = getenv("OPENSF_REPLAY_T0") ? atol(getenv("OPENSF_REPLAY_T0")) : -1;
+             * script time t fires there at tick T0 + (t + 16) / 33, and OpenFlare's tick k is the original's frame k (the
+             * same draws, the same enemy and player states; an event fired at tick k acts in tick k): OPENFLARE_REPLAY_T0=T0 fires it at the same state.
+             * Without it t = 0 is OpenFlare's first frame. */
+            static long replay_t0 = -2, replay_lag = 0; /* OPENFLARE_REPLAY_LAG=1: the events act a tick later (the original takes an event in the frame it fires in or the next, run to run) */
+            if (replay_t0 == -2 && getenv("OPENFLARE_REPLAY_LAG")) replay_lag = atol(getenv("OPENFLARE_REPLAY_LAG"));
+            if (replay_t0 == -2) replay_t0 = getenv("OPENFLARE_REPLAY_T0") ? atol(getenv("OPENFLARE_REPLAY_T0")) : -1;
             int64_t replay_ms = replay_t0 >= 0 ? (int64_t)(replay_ticks - replay_lag - replay_t0) * SF_TICK_MS + 16
                                                : (int64_t)replay_ticks * SF_TICK_MS;
             if (replay_step(replay, replay_ms, win, ren, (SCREEN_W - 640) / 2,
@@ -3637,7 +3638,7 @@ title_session:
                     }
                     continue;
                 }
-                if (osf_open) { /* the OpenSF Options page */
+                if (osf_open) { /* the OpenFlare Options page */
                     if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_ESCAPE) {
                         osf_open = 0;
                         continue;
@@ -3708,7 +3709,7 @@ title_session:
                 }
                 if (row == MR_RANGE) { g_opt.range = val; audio_play_sfx(&au, 0x37, 0.7f); }
                 if (row == MR_PRIO) { opt_prio_click(&g_opt, val); audio_play_sfx(&au, 0x37, 0.7f); }
-                if (row == MR_OPENSF) osf_open = 1;
+                if (row == MR_OPENFLARE) osf_open = 1;
                 if (row == MR_MISSIONS) { audio_play_sfx(&au, 0x38, 0.7f); menu_open = 0; missions_open(&game); }
                 if (row == MR_HELP) { audio_play_sfx(&au, 0x38, 0.7f); menu_open = 0; help_open(&game); }
                 if (row == MR_MAP) {
@@ -3856,17 +3857,17 @@ title_session:
                 if (game.map_open && hit[KA_MAP_CENTER])
                     game.map_sx = game.map_sy = 0; /* back over the player */
                 if (hit[KA_VOLUME] && !rep) { au.vol_open ^= 1; au.vol_drag = 0; }
-                if (hit[KA_MUTE] && !rep) audio_toggle_mute(&au); /* OpenSF extras: */
+                if (hit[KA_MUTE] && !rep) audio_toggle_mute(&au); /* OpenFlare extras: */
                 if (hit[KA_QUICK_SAVE] && !rep) want_save = 1;
                 /* F1..F8: the eight spell quick slots; F9: the plain attack. */
                 if (hit[KA_ATTACK_SLOT] && !rep) { sel_spell = -1; mag_none = 0; } /* 0x442b50: F9 chooses the plain attack */
                 for (int q = 0; q < SF_PSTAT_NQUICK && q < 8 && !rep; q++)
                     if (hit[KA_SPELL1 + q] && game_spell_ok(&game, game.ps.quick[q]))
                         sel_spell = game.ps.quick[q]; /* the bar's bigger icon is all the engine shows */
-                /* OpenSF: the wheel walks the bar (its slots, then the attack) */
+                /* OpenFlare: the wheel walks the bar (its slots, then the attack) */
                 if ((hit[KA_SPELL_NEXT] || hit[KA_SPELL_PREV]) && !rep)
                     sel_spell = keys_spell_cycle(&game, sel_spell, hit[KA_SPELL_NEXT] ? 1 : -1);
-                /* OpenSF's camera zoom (the "Camera Zoom" switch). Ctrl + wheel is its default: keys_hits takes the
+                /* OpenFlare's camera zoom (the "Camera Zoom" switch). Ctrl + wheel is its default: keys_hits takes the
                  * binding with the exact modifiers first, so the plain wheel's spell cycle does not fire with it; Ctrl
                  * is also "Run (hold)", so a walk while zooming runs */
                 if ((hit[KA_ZOOM_IN] || hit[KA_ZOOM_OUT]) && OSF_X(zoom) && !rep) zoom_step(hit[KA_ZOOM_IN] ? 1 : -1);
@@ -4037,7 +4038,7 @@ title_session:
                     continue;
                 }
                 if (items.has_hud && button == SDL_BUTTON_RIGHT && OSF_X(pet_bag) && game.partner.present &&
-                    pt_in(bar_x, bar_y, 0, 393, 112, 16)) { /* OpenSF: the right click opens its bag */
+                    pt_in(bar_x, bar_y, 0, 393, 112, 16)) { /* OpenFlare: the right click opens its bag */
                     pet_window(&game);
                     chain_took = 1;
                     continue;
@@ -4172,7 +4173,7 @@ title_session:
                  * kept from an earlier tick does not outlive the button (confirmed: a bowgun click fires once) */
                 if (!in_hold_fire(&ins, &in_s, tab, wstate)) hold_req = 0;
                 /* 0x441c00 leaves before the carried item, the two buttons, TAB's orders and the clicks while the player is busy
-                 * (+0x2dc: a blow, a spell, a stagger): the bow's request below is OpenSF's way to take the next tick's */
+                 * (+0x2dc: a blow, a spell, a stagger): the bow's request below is OpenFlare's way to take the next tick's */
                 const int pl_busy = PL_BUSY() || panim == P_ANIM_CAST;
                 if (inv.held) { /* the carried item (DAT_0048ce34): a left press drops it, 200 units out in the click's octant;
                                  * silent, its sound is the one of the landing (no caller asks 0x466110 for kind 2) */
@@ -4543,8 +4544,8 @@ title_session:
             const char *out = save_out ? save_out : own_save;
             if (!out[0]) {
                 for (int n = 1; n < 100; n++) {
-                    if (n == 1) snprintf(own_save, sizeof own_save, "opensf.Ssv");
-                    else snprintf(own_save, sizeof own_save, "opensf-%d.Ssv", n);
+                    if (n == 1) snprintf(own_save, sizeof own_save, "openflare.Ssv");
+                    else snprintf(own_save, sizeof own_save, "openflare-%d.Ssv", n);
                     FILE *f = fopen(own_save, "rb");
                     if (!f) break;
                     fclose(f);
@@ -4609,7 +4610,7 @@ title_session:
         /* The pictures and cards, and the world waiting behind them. */
         if (ticked && game.vis_len >= 0) game_visual_tick(&game); /* the world keeps running (0x41e4f0 has no gate) */
         /* The original's ESC window (0x48ce5c) is a window like the status window: the object tick 0x4274f0 and the frame
-         * 0x41e4f0 have no gate on it, so the world keeps running under it (only the input is gated). Only OpenSF's own
+         * 0x41e4f0 have no gate on it, so the world keeps running under it (only the input is gated). Only OpenFlare's own
          * pages (Options, Key Bindings), which the engine does not have, hold the world. */
         if (menu_open && (osf_open || g_kui.open)) {
             wtick = 0;
@@ -4696,7 +4697,7 @@ title_session:
             }
         }
         if (!au.vol_open && !dlg.open && !dead && !game.map_open) {
-            sx_in = keys_held(KA_MOVE_RIGHT) - keys_held(KA_MOVE_LEFT); /* OpenSF extra */
+            sx_in = keys_held(KA_MOVE_RIGHT) - keys_held(KA_MOVE_LEFT); /* OpenFlare extra */
             sy_in = keys_held(KA_MOVE_DOWN) - keys_held(KA_MOVE_UP);
         }
         if (test_clock_fps > 0) { /* --test-clock: walk the way with the most room, the first frame picks it */
@@ -4716,7 +4717,7 @@ title_session:
             sy_in = test_dir_y;
         }
 
-        /* Increased-Power Mode puts walking on its top speed step. OpenSF
+        /* Increased-Power Mode puts walking on its top speed step. OpenFlare
          * walks at one pace whatever the character's own step is, so the mode
          * counts as the ratio between the two. Swings and casts follow the
          * engine: frames per tick from the steps (game_swing_rate/cast_rate). */
@@ -5757,7 +5758,7 @@ title_session:
                 snprintf(msg, sizeof msg, "%s", sf_tr(&i18n, "ui.save_failed", "COULD NOT SAVE"));
             /* The engine's only word on saving is "Now saving the data" while
              * it writes on the way out: bare text over its shadow, centred at
-             * y 170 in (128, 128, 224). Ours goes there; red is OpenSF's own. */
+             * y 170 in (128, 128, 224). Ours goes there; red is OpenFlare's own. */
             win_text(&s, (SCREEN_W - text_px_width(msg)) / 2, 170, msg,
                      saved_ok ? 0xFF8080E0u : 0xFFE05050u);
         }

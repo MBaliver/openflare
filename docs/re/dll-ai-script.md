@@ -3,7 +3,7 @@
 Scope: every non-library function of the two DLLs (139 + 201 rows of `catalog.csv`). Nothing here is
 copied from the decompiler; "unverified" marks what was not read or not traced. Addresses
 `0x1000xxxx` are DLL addresses, `0x4xxxxx` are `ShadowFlare.exe` (the callers). Differences with
-OpenSF are in `dll-ai-script-divergences.md`.
+OpenFlare are in `dll-ai-script-divergences.md`.
 
 Headline results.
 
@@ -109,13 +109,13 @@ fallback to event 0 (below), which is why the fallback rule matters.
   bound ignored at -1.
 * **Action 8** (`0x45c5e0`): resets the action timer and sets `+0x1fc = 8`, raises no event and
   starts no state. Chosen once it would freeze the enemy's AI until a stagger; no data uses it.
-  Nothing to implement; OpenSF correctly never chooses it.
+  Nothing to implement; OpenFlare correctly never chooses it.
 * **Cell bits** `0x400 / 0x800 / 0x1000` of an animation cell crossed this tick: sound slot 0 / 1 /
-  2 (`0x45a2a0`), bit `0x40` is the strike. OpenSF already reproduces this
+  2 (`0x45a2a0`), bit `0x40` is the strike. OpenFlare already reproduces this
   (`enemy_cell_sounds`); the "not reproduced yet" text in `formats.md` is stale.
 * **Params 6, 7, 8:** `param[6]` non-zero = the walk state draws animation 9 (run) instead of 1;
   `param[7]` = approach/retreat jitter interval in ticks (0 = 1); `param[8]` = its chance in
-  percent. Implemented in OpenSF (`SF_AIP_RUN`, `SF_AIP_JITTER_*`); `formats.md` still lists them
+  percent. Implemented in OpenFlare (`SF_AIP_RUN`, `SF_AIP_JITTER_*`); `formats.md` still lists them
   as unknown.
 
 ---------------------------------------------------------------------------

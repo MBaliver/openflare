@@ -2,7 +2,7 @@
 
 Source: `ShadowFlare.exe` (Ghidra decomp), read 2026-12-10. Everything here is
 written from the code. `confirmed` means read in the function, `guess` means
-inferred. Struct offsets are collected in `r2-structs.md`; places where OpenSF
+inferred. Struct offsets are collected in `r2-structs.md`; places where OpenFlare
 differs are in `r2-divergences.md`. Network branches (`DAT_00482db0`: 0 single,
 1 server, 2 client) are described only where they change single-player play.
 

@@ -1,7 +1,7 @@
 # Residuals round 10 (resid10): volley target order, en_bat, warp, death
 
 Branch `worktree-agent-a5e041e79f782c2a4` (off master e501d0f). Sandbox `~/.cache/opensf-work/resid10` (display base 1200;
-`w2/` is a second work dir for OpenSF-only reruns, `before/` is e501d0f built for the before scores).
+`w2/` is a second work dir for OpenFlare-only reruns, `before/` is e501d0f built for the before scores).
 
 ## Commits
 - `3b1b0eb` Hunter volley gathers its targets in Scenario.Mct file order (SetJudgementObject answer order); `--test-order`
@@ -17,12 +17,12 @@ Branch `worktree-agent-a5e041e79f782c2a4` (off master e501d0f). Sandbox `~/.cach
    build (`0x453aa0`), on entering a map (`0x429a40`, character list sorted by number, `0x4299e0`), the player (`0x434bb0`);
    removed when a character is freed (`0x4297e0`, `0x429b20`) or a map is left (`0x429ab0`, `0x434c10`). Enemies are built in
    Scenario.Mct file order (14000000 + n) and never rebuilt (RESSURECT reuses the object), so the gather is **file order**.
-   OpenSF walked slots (bodiless enemies sit in the last slots, reversed) and tested the centre; now it sorts by `mct_idx`
+   OpenFlare walked slots (bodiless enemies sit in the last slots, reversed) and tested the centre; now it sorts by `mct_idx`
    and tests the body box. The combat8 run's reversed fourth volley (frame 158) did not come back: a new original run of
-   `hunter_volley2` agrees in all five volleys, up to OpenSF's Save and Exit (629 draws; the original takes the YES later and
+   `hunter_volley2` agrees in all five volleys, up to OpenFlare's Save and Exit (629 draws; the original takes the YES later and
    goes on). Other callers of the same query on the same block: `0x4145b0` (free area), `0x414990` (swept move) — any hit
    blocks, order does not matter; `0x45e1e0` (option objects: missile hits), `0x460420` / `0x460a00` / `0x461c40` (companion
-   leap, dash, Explosion), `0x41f4d0` (debug overlay, second pass). OpenSF still walks slots in those; it only matters on maps
+   leap, dash, Explosion), `0x41f4d0` (debug overlay, second pass). OpenFlare still walks slots in those; it only matters on maps
    with bodiless enemies or with more than one candidate per hit.
 2. **en_bat.** A new original run (with `input.log`, so `OSF_EVENTS`) agrees in all 2327 non-spark draws, before and after.
    The 13 draws of the old run were not reproduced (that run had no `input.log`; its end is the Save and Exit).
@@ -31,7 +31,7 @@ Branch `worktree-agent-a5e041e79f782c2a4` (off master e501d0f). Sandbox `~/.cach
    lag for the whole run, and the walk click needs lag 1, which puts the save one frame of sparks late. A hand-made replay
    (walk click lag 1, YES lag 0) gives 475/475. Harness, not game; noted in `tools/difftest/README.md`.
 4. **death.in / death_w5.in.** With female9's `DEATH_WAIT - 1`, `death` agrees in all 675 non-spark draws, the save included
-   (the extra draw at tick 495 is gone). `death_w5` agrees in all 1071 draws OpenSF makes up to the script's `end` (the
+   (the extra draw at tick 495 is gone). `death_w5` agrees in all 1071 draws OpenFlare makes up to the script's `end` (the
    original goes on past it; `OSF_END_EXTRA` would extend it).
 
 ## Scores (non-spark draws agreeing, same stored original run before (e501d0f) and after)
@@ -44,7 +44,7 @@ Branch `worktree-agent-a5e041e79f782c2a4` (off master e501d0f). Sandbox `~/.cach
 | hunter_fan1 | baseline-1214 | 416 | 416 |
 | hunter_fan3 | baseline-1214 | 433 | 433 |
 | hunter_volley | resid10 | 428/428 | 428/428 |
-| hunter_volley2 | resid10 | 629 | 629 (to OpenSF's save) |
+| hunter_volley2 | resid10 | 629 | 629 (to OpenFlare's save) |
 | en_ranged | resid10 | 450/571 | 450/571 |
 | en_hole | resid10 | 1620/1620 | 1620/1620 |
 | en_bat | resid10 | 2327/2327 | 2327/2327 |
@@ -58,8 +58,8 @@ The fixture scenarios have no bodiless enemies, so the order fix changes no scor
   hit `0x444868`); enemy-ai round 2 had 579/579 on its own run. Not looked into.
 - The event-lag convention (finding 3): a per-event lag (menu presses lag 0, world presses lag 1) would close warp and
   similar ends; it needs to know which presses hit a window.
-- The other users of the box query (finding 1) still walk OpenSF slots.
-- The machine was loaded (load average up to 27): `run_osf.sh`'s 60 s limit cut OpenSF runs short; use `OSF_SECONDS=400`.
+- The other users of the box query (finding 1) still walk OpenFlare slots.
+- The machine was loaded (load average up to 27): `run_osf.sh`'s 60 s limit cut OpenFlare runs short; use `OSF_SECONDS=400`.
 
 ## Checks
 Zero warnings (fresh build `resid10/wcheck`, ASan/UBSan build `resid10/asan`); ctest 2/2; `timeout 6` on 00000000,

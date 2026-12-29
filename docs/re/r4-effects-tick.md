@@ -2,7 +2,7 @@
 
 Source: `ShadowFlare.exe` (Ghidra decomp; `.orig.bak` disassembly for 0x427b50 and the float
 constants), read 2026-12-10. `confirmed` = read in the function; `guess` = inferred. Struct
-fields are in `r4-structs.md`; where OpenSF differs: `r4-divergences.md`. Earlier rounds:
+fields are in `r4-structs.md`; where OpenFlare differs: `r4-divergences.md`. Earlier rounds:
 `r3b-world-effects.md` section 6 (dispatcher `0x429ec0` and the kinds table),
 `docs/formats.md` "Spell objects and their hits" (what each spell does to the player's eyes).
 This file adds what those left out: exact ticks, constants, the sounds, and the rows that had

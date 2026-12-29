@@ -4,7 +4,7 @@ Source: Ghidra decomp `decomp/RKC_RPGSCRN.dll.c` and `RK_FUNCTION.dll.c`, with `
 for the call that builds the actor position in `CHARANIMBLOCK::SetPacket` (0x10002440..0x1000255f). Read
 2026-12-10. `confirmed` = read in the function; `guess` = inferred; `not traced` = named from its shape only.
 The shipped data was scanned where a claim depends on it (229,900 `.Obl` objects, all 170 `.Caf` files).
-Where OpenSF differs: `dll-rpgscrn-function-divergences.md` (same folder). The exe side of the draw (the
+Where OpenFlare differs: `dll-rpgscrn-function-divergences.md` (same folder). The exe side of the draw (the
 frame function at `0x403..`, the camera, the darkness) is in `r3b-world-effects.md` and `r4-effects-tick.md`.
 
 Addresses are the DLL's image addresses (`0x1000xxxx`). Class names are the decompiler's.

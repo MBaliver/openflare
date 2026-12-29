@@ -1,7 +1,7 @@
 # Network play (phase 5): design and status after milestone 3
 
-Goal: wire compatibility with the original (an OpenSF client can join an original host and the other way
-round) while every OpenSF option off = the original's single player. Protocol facts live in
+Goal: wire compatibility with the original (an OpenFlare client can join an original host and the other way
+round) while every OpenFlare option off = the original's single player. Protocol facts live in
 `docs/re/dll-network.md`, `docs/re/dll-network-protocol.md`, `docs/re/exe-netmsg.md`; this file is the
 implementation design and what is done.
 
@@ -69,7 +69,7 @@ select; CREATE GAME, JOIN GAME with the IP box). The session starts after the wo
 start the title shows the error page (section 7).
 
 
-## 6. OpenSF-side hardening (not visible on the wire)
+## 6. OpenFlare-side hardening (not visible on the wire)
 
 Frame bound 1 MiB, record size validation, the host refuses a stale connection id or a non-zero index with id
 -1, a client may only speak for its own slot (the original trusts any slot), SO_REUSEADDR on listen,
@@ -104,7 +104,7 @@ are parsed but not drawn; the cast spell index is guessed from the selected spel
 remote idle/walk stance charts are approximated; the quest jingle on 0x21 with who < 0 is missing; the error page
 background and the text fade (darken instead of alpha) are approximations; the enemy wire id
 (14000000 + enemy id) is an assumption; Windows sockets untested; the milestone 2 behaviours were verified
-OpenSF-to-OpenSF (net_test, net_io_test, two offscreen sfplay processes on localhost, ASan/UBSan clean) but not
+OpenFlare-to-OpenFlare (net_test, net_io_test, two offscreen sfplay processes on localhost, ASan/UBSan clean) but not
 yet re-run against the original through the interop scripts of section 9.
 
 ## 8. Tests
@@ -119,15 +119,15 @@ the client's walk shows on the host (netlog, screenshot). All of it also clean u
 The original's server binds 0.0.0.0, so both runs happen inside `unshare -Urn` (only `lo`), with a small TCP
 proxy that logs every byte. Scripts used are in the session scratch only (not committed).
 
-* Original host (ONLINE MODE > CREATE GAME driven with xdotool) + OpenSF client: the six-socket handshake, info
+* Original host (ONLINE MODE > CREATE GAME driven with xdotool) + OpenFlare client: the six-socket handshake, info
   0/2/6, the 13-part snapshot and the join all completed. The client logged `login to this world` for the
   host's player, the host's HUD showed `Player [Player] login to this world.` and later the logout; position
   (7) and walk (8) packets of both sides flowed (the original's host relayed its own walking at ~1 packet a
   second). Our client left cleanly, the original kept running.
-* OpenSF host + original client (ONLINE MODE > JOIN GAME > 127.0.0.1): the original connected through all six
+* OpenFlare host + original client (ONLINE MODE > JOIN GAME > 127.0.0.1): the original connected through all six
   sockets, sent info 1 (0x8c4 bytes, accepted), received list/portals/snapshot, entered the game, and for 26 s
-  exchanged 7/8/0xa packets with the host. The OpenSF host saw the original's player (spawned at the entry
-  position) and logged `Player [Matt] login to this world.`. The session ended when the OpenSF host process
+  exchanged 7/8/0xa packets with the host. The OpenFlare host saw the original's player (spawned at the entry
+  position) and logged `Player [Matt] login to this world.`. The session ended when the OpenFlare host process
   was stopped by its test timeout, and the original then showed its own "Network Communication Error" page,
   as expected.
 
@@ -137,37 +137,37 @@ malformed packet.
 ## 9b. Milestone 3 interop results (both directions, same method as section 9)
 
 Environment: a sandbox copy of the game with its own Wine prefix, a private Xvfb, `unshare -Urn`, a logging TCP
-proxy, xdotool for the original's menus and `--replay` scripts for OpenSF (new replay op `text STR` types chat).
+proxy, xdotool for the original's menus and `--replay` scripts for OpenFlare (new replay op `text STR` types chat).
 Verified byte for byte on the wire against the original:
 
 * Chat, both channels (say / log), both directions.
 * Hurt (0x12) and death (0x13): layouts match; the enemy wire id is confirmed as 14000000 + the enemy's Scenario.Mct
-  id (a hit on 14000101 is accepted by the original host and by the OpenSF host). An OpenSF host arbitrates the
+  id (a hit on 14000101 is accepted by the original host and by the OpenFlare host). An OpenFlare host arbitrates the
   original client's hits, kills, sends 0x13 and the loot.
 * Drops and pickups (0xb / 0xc): the original's 0xb is 0x20 + the item export (the export is written at 0x1c with
   4 bytes of slack at the end), ids count per scenario from 40000000 (a drop sent with id -1 is echoed with its
-  number). OpenSF's encoder was 4 bytes short and its decoder too strict; both fixed, both directions work.
-* Equipment (0xd): unequip gives 0xd with item -1 plus a 0xb drop; the remote picture updates. OpenSF re-sent 0xd
+  number). OpenFlare's encoder was 4 bytes short and its decoder too strict; both fixed, both directions work.
+* Equipment (0xd): unequip gives 0xd with item -1 plus a 0xb drop; the remote picture updates. OpenFlare re-sent 0xd
   whenever durability changed; it now re-sends on item id changes only.
-* Map change (0xe + snapshot 0x14..0x23 + barrier 0xf): OpenSF client through a door into the original host's
-  map works. An original client joining on another map than the OpenSF host receives a snapshot byte-identical
+* Map change (0xe + snapshot 0x14..0x23 + barrier 0xf): OpenFlare client through a door into the original host's
+  map works. An original client joining on another map than the OpenFlare host receives a snapshot byte-identical
   to the original's for the same map (0x15, 0x16, 0x1f, others empty); for the host's own map everything but the
   live enemy positions is identical. The original orders enemy lists by object id (boss last): the snapshot parts
   0x15/0x16/0x1c/0x23 are now sorted so. The NET flag table has 529 entries on the original, so
   `SF_NP_SNAP_MAX` is 2048.
 * Companions (0xa): the original client sends one for its companion at join (id 16000000 + slot); the original
-  host sends its wandering NPCs (12000000 + n) every 150 ticks. OpenSF applies both (NPC position and direction,
+  host sends its wandering NPCs (12000000 + n) every 150 ticks. OpenFlare applies both (NPC position and direction,
   remote companions drawn with their own partner assets) and sends the same.
 * Error page: the original draws Title.njp pattern 5 (stone frame over the (41,4,0) fill, opaque, alpha 1000 all
-  along) and the text in E0E0E0 over a black +1,+1 shadow; OpenSF now draws the same page (the last differences,
+  along) and the text in E0E0E0 over a black +1,+1 shadow; OpenFlare now draws the same page (the last differences,
   font and line pitch, went on 2026-12-22, section 9f).
 * Quest jingle: a 0x21 with who < 0 (host script SETQUESTFLAG 2 with net != 0, first time) makes the client
-  turn its quest state 1 into 2 and play clip 0x42 (global); OpenSF sends and receives it.
+  turn its quest state 1 into 2 and play clip 0x42 (global); OpenFlare sends and receives it.
 
 Not exercised against the original: NET flag packets with the real scripts of a town with CHECKNET characters
-(OpenSF-to-OpenSF and unit tests only), 0x24 revive, real Transport portals and mines (the available save is a
-warrior without spells; checked OpenSF-to-OpenSF and by layout), a door taken by the original client into the
-OpenSF host's map.
+(OpenFlare-to-OpenFlare and unit tests only), 0x24 revive, real Transport portals and mines (the available save is a
+warrior without spells; checked OpenFlare-to-OpenFlare and by layout), a door taken by the original client into the
+OpenFlare host's map.
 
 ### What milestone 3 added
 
@@ -196,7 +196,7 @@ Read from `0x443490`, `0x451f00`, `0x452da0`, `0x44e960`, `0x44e9e0`; `play_net.
   (kind 1, a record, a map change) always places him.
 * Players (character numbers 0 to 3) block each other, the enemies and the people (`0x4145b0`, kind bit 1).
 
-Checked with two OpenSF on localhost: the client's picture of the host ends every walk on the host's own spot.
+Checked with two OpenFlare on localhost: the client's picture of the host ends every walk on the host's own spot.
 
 ## 9d. Every map with a player lives, and the enemies see everybody (2026-12-22)
 
@@ -213,7 +213,7 @@ Checked with two OpenSF on localhost: the client's picture of the host ends ever
 
 Not kept: the shots in flight on a map at the very tick the host leaves it to its clients.
 
-Checked with two OpenSF on localhost: host in Remote Town and a client fighting in 00000001 (the enemies' walks agree on both sides, the kill
+Checked with two OpenFlare on localhost: host in Remote Town and a client fighting in 00000001 (the enemies' walks agree on both sides, the kill
 comes back as info 0x13 and two 0xb), both on one map (each enemy takes the nearer of the two), and the host leaving that map and coming back.
 
 ## 9e. The other players act on every machine (2026-12-22)
@@ -231,22 +231,22 @@ comes back as info 0x13 and two 0xb), both on one map (each enemy takes the near
   facing, the aim angle, the target's id, the cast's point and the spot. A stagger and a fall are not told as states: the stagger is
   rolled on each machine, the fall is info 0x13 kind 0, a companion's knock-out 0x13 kind 1 with id 16000000 + slot.
 * The Warrior's first two blows go on into the next by themselves on every machine (`0x4364e0`), and every machine rolls the Hunter's special for
-  itself (`0x437fe0`), as in the original. OpenSF only drops the word for a chained blow that has just begun here (it would play twice).
+  itself (`0x437fe0`), as in the original. OpenFlare only drops the word for a chained blow that has just begun here (it would play twice).
 * 0x2c a mine laid, 0x2d blown (another human's mine lies and beeps, and blows only on his word), 0x2e an order to the companion
   (`[4]` = 1 fetch, 3 leap, 5 dash, 6 explosion; 0 and 2 the INACTIVE key), 0x30 Increased-Power.
 * A companion of another human plays its own AI here; the place told in info 0xa moves it only when it is 300 or more away (`0x45f670`).
 
-Checked with two OpenSF on localhost (also under the address and undefined-behaviour sanitizers): mage with eight spells, Elemental Strike and
+Checked with two OpenFlare on localhost (also under the address and undefined-behaviour sanitizers): mage with eight spells, Elemental Strike and
 Mud Javelin, bowgun, mines, Explosion, Warrior's chain, companion orders, and a change of maps.
 
-## 9f. The original and OpenSF in one game again (2026-12-22)
+## 9f. The original and OpenFlare in one game again (2026-12-22)
 
 Method of section 9, now kept as `tools/difftest/interop.sh` (and `interop_proxy.py`). Both directions, saves from `mksave.c`:
 
 * The state codes with spell, aim angle, point and spot; Transport and its portal; mines (0x2c / 0x2d with their numbers); bowgun bolts;
   companion orders; kills and drops; a client through a door out of the host's map and back; info 0x24 with its count. The bytes agree,
   apart from fields the original leaves unset. Each side's pictures show the other's spells, mines, companion and the same enemies.
-* **The host streams places** (info 0xa), which OpenSF did not do: every living enemy on its own tick of every 120 (`+0x298`, the number
+* **The host streams places** (info 0xa), which OpenFlare did not do: every living enemy on its own tick of every 120 (`+0x298`, the number
   rolled when it is built) with HP and revive count (`0x45cd80`), every person each 150 ticks (`0x45dbc0`), its own companion when it moved or
   its INACTIVE flag changed (`0x462870`).
 * **What a client does with them**: an enemy (`0x45cd20`, `0x45907b`) with another revive count is ignored; else it takes the HP and, by
@@ -257,20 +257,20 @@ Method of section 9, now kept as `tools/difftest/interop.sh` (and `interop_proxy
 * These senders and receivers are reached through object vtables only, so the decompiler's function list missed them, with 27 others; the
   whole executable was searched for code outside the list and `catalog.csv` now has them.
 * **Revive, falls, knock-outs**, both ways: 0x24 with the count and the same place; a player's fall (0x13 kind 0) and his return in the tower
-  town; a companion's knock-out (0x13 kind 1, relayed by the host; seen with OpenSF as the client only).
+  town; a companion's knock-out (0x13 kind 1, relayed by the host; seen with OpenFlare as the client only).
 * **The error page** (`0x420f75`) is the whole tick: nothing else is drawn or counted for its 150 ticks and no key or click is read. Pattern 5
-  is keyed (flag 4) over the cleared screen, the text is `Font00` at a pitch of 13. OpenSF's picture is now equal to the original's, pixel by
+  is keyed (flag 4) over the cleared screen, the text is `Font00` at a pitch of 13. OpenFlare's picture is now equal to the original's, pixel by
   pixel (error 2; the texts of 1 and 3 come from the exe's table).
-* Three OpenSF players on localhost, in and out of each other's maps, under the address and undefined-behaviour sanitizers: no reports.
+* Three OpenFlare players on localhost, in and out of each other's maps, under the address and undefined-behaviour sanitizers: no reports.
 
-* **An item the host cannot take** (2026-12-29, a full bag): 0xc for the old number, then 0xb with the next number and the same place. OpenSF as the
+* **An item the host cannot take** (2026-12-29, a full bag): 0xc for the old number, then 0xb with the next number and the same place. OpenFlare as the
   host sent nothing before; now both hosts' messages agree, numbers included.
 
-Not seen against the original: info 0x30 (Increased-Power) and the town scripts' 0x21 / 0x22 (OpenSF-to-OpenSF and by layout only).
+Not seen against the original: info 0x30 (Increased-Power) and the town scripts' 0x21 / 0x22 (OpenFlare-to-OpenFlare and by layout only).
 
-## 9g. Soft and hard mods (OpenSF's own)
+## 9g. Soft and hard mods (OpenFlare's own)
 
-Every OpenSF switch has a class (`OSF_EXTRAS` in `play.h`; the older ones in `osf_walk`'s table, `play_ui.c`), shown on the OpenSF
+Every OpenFlare switch has a class (`OSF_EXTRAS` in `play.h`; the older ones in `osf_walk`'s table, `play_ui.c`), shown on the OpenFlare
 Options page:
 
 * **soft**: changes no message, random draw or thing another machine simulates or sees (drawing, windows, local input, the bag's own

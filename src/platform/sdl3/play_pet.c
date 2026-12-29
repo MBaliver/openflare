@@ -1,4 +1,4 @@
-/* OpenSF "Companion's Bag" (OSF_X(pet_bag); not in the original): the companion carries a 9 x 4 bag (list PET_LIST) and
+/* OpenFlare "Companion's Bag" (OSF_X(pet_bag); not in the original): the companion carries a 9 x 4 bag (list PET_LIST) and
  * takes it to town on its own to sell what is in it. The goods leave the bag as it sets off and their price, what a
  * shop pays, waits in g->pet.gold until it is back PET_TRIP_TICKS later; meanwhile there is no companion on the map.
  * The trip goes on whatever the switch says, so nothing is lost by turning it off. Bag and trip are kept in the

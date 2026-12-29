@@ -1,4 +1,4 @@
-# Roadmap do OpenSF
+# Roadmap do OpenFlare
 
 Meta: paridade com o motor original do ShadowFlare. Depois dela, os extras.
 
@@ -9,7 +9,7 @@ por área; os detalhes estão no `git log` e em `docs/formats.md`.
 
 ## Onde estamos (2026-12-29)
 
-Como se confere: `tools/difftest` roda o original e o OpenSF com o mesmo roteiro de
+Como se confere: `tools/difftest` roda o original e o OpenFlare com o mesmo roteiro de
 teclas e cliques, em 146 cenas (todos os 36 cenários, chefes, magias, golpes,
 janelas, loja, morte, epílogo), e compara tique a tique cada sorteio do
 `rand()` e quem o pediu, as imagens, os sons, o HP e o MP.
@@ -37,8 +37,8 @@ janelas, loja, morte, epílogo), e compara tique a tique cada sorteio do
 3. O cliente de lobby da comunidade ShadowFlare Brasil
 
 Regra dos mods (`docs/net-design.md` 9g): o motor tem paridade com o jogo. *Softmods* não atrapalham o crossplay com o
-original e ficam ligados em rede; *hardmods* só rodam entre OpenSF com o mesmo conjunto. Conferido com o jogo original
-em 2026-12-25: com todos os softmods ligados ele joga com o OpenSF nos dois sentidos; com um hardmod, ele recusa.
+original e ficam ligados em rede; *hardmods* só rodam entre OpenFlare com o mesmo conjunto. Conferido com o jogo original
+em 2026-12-25: com todos os softmods ligados ele joga com o OpenFlare nos dois sentidos; com um hardmod, ele recusa.
 
 Versões: `.github/workflows/build.yml` compila e testa Linux e Windows; uma tag `v*` publica as duas.
 
@@ -53,20 +53,20 @@ cor, fonte e balões originais, `SFlare.Cfg`, teclas configuráveis.
 - ✔ **Teclas configuráveis no menu ESC** (não existe no original):
   - página "Teclas" no menu ESC: uma linha por ação (55 ações, 3 páginas),
     até duas entradas cada; o padrão é o teclado do original e depois os
-    extras do OpenSF
+    extras do OpenFlare
   - teclas, roda para cima/baixo, roda lateral, botões 3, 4 e 5 do mouse, cada
     um com ou sem `Ctrl`, `Shift` e `Alt`
   - ações novas: magia anterior/seguinte na barra (padrão: roda para
     cima/baixo) e zoom da câmera (padrão: `Ctrl` + roda)
   - aviso em vermelho quando duas ações usam a mesma entrada; botão "Voltar ao
     padrão"
-  - gravado em `opensf-keys.cfg` (formato em `docs/formats.md`), nunca no
+  - gravado em `openflare-keys.cfg` (formato em `docs/formats.md`), nunca no
     `SFlare.Cfg`
   - fixos: clique esquerdo e direito, ESC e as teclas dentro de diálogos e
     janelas
-- ✔ Página "OpenSF Options" no menu ESC, com as opções que não existem no original: "Per-sound Volume" (desligada), "Steady Attack" (ligada: sem o tremor de ±10 unidades nos golpes do Warrior), "Double Click on Items" (desligada) e "Credits after the Last Epilogue" (desligada). Regra: com tudo desligado, o jogo é o original, só que na engine nova. Gravadas em `opensf-video.cfg` (`--crop-osf`, `--crop-orig`). A barra de magias só desliza quando uma janela aberta a cobriria: em 4:3 e 16:10 como no original, e de 16:9 para cima fica parada
-- ✔ Extras de HUD (OpenSF, cada um com sua chave em "OpenSF Options" > Interface, todos desligados e "soft": funcionam em rede;
-  gravados em `opensf-extras.cfg`): contagem no cinto (o bolso + os iguais na mochila, que o motor gasta
+- ✔ Página "OpenFlare Options" no menu ESC, com as opções que não existem no original: "Per-sound Volume" (desligada), "Steady Attack" (ligada: sem o tremor de ±10 unidades nos golpes do Warrior), "Double Click on Items" (desligada) e "Credits after the Last Epilogue" (desligada). Regra: com tudo desligado, o jogo é o original, só que na engine nova. Gravadas em `openflare-video.cfg` (`--crop-osf`, `--crop-orig`). A barra de magias só desliza quando uma janela aberta a cobriria: em 4:3 e 16:10 como no original, e de 16:9 para cima fica parada
+- ✔ Extras de HUD (OpenFlare, cada um com sua chave em "OpenFlare Options" > Interface, todos desligados e "soft": funcionam em rede;
+  gravados em `openflare-extras.cfg`): contagem no cinto (o bolso + os iguais na mochila, que o motor gasta
   primeiro), dica com as porcentagens de abates que decidem a classe oferecida (sobre o nome da classe no STATUS),
   nome do elemento colorido ao lado da etiqueta do inimigo (os inimigos não têm nível nos dados), missão ativa no canto
   de cima à direita (título e texto: a tabela 700+n não tem etapas) e avisos sobre a barra (HP do companheiro abaixo de
@@ -98,7 +98,7 @@ efeito de impacto no corpo, regeneração e itens especiais, Identify no armazé
 - ✔ Regeneração como o original (2026-12-10): não existe regeneração base de
   HP nem de MP; só equipamento (Life/Mental Recovery), os dois amuletos +5 e o
   dreno de Moon/Berserker, a cada 3 ticks (`0x44f2f0`). Removido o +1 HP e +1 MP
-  a cada 1,5 s que o OpenSF tinha inventado. `--test-regen` mostra os números.
+  a cada 1,5 s que o OpenFlare tinha inventado. `--test-regen` mostra os números.
 - ✔ Consumíveis como o original (`0x44a240`, 2026-12-10): Capsule e as fontes/frutas
   de MP restauram MP (antes davam 25 de HP), porcentagens do máximo, bônus de
   "Effect of Stamina/Mental Medicine", Meat cura o companheiro, e o item que não
@@ -113,9 +113,9 @@ efeito de impacto no corpo, regeneração e itens especiais, Identify no armazé
   bloqueiam a janela de itens (os cliques I/II são do original e ficam sempre ligados); preço de compra sem piso; CREATEOPTIONANGLE com todos os operandos
   mapeados (dano fixo, stagger, efeito no corpo). Testes: `--crop-ops v/x/h l n c f i L P T`
   e `--crop-cmd`.
-- ✔ Opção "Belt Press Effect" (OpenSF, ligada): o bolso do cinto usado desenha
+- ✔ Opção "Belt Press Effect" (OpenFlare, ligada): o bolso do cinto usado desenha
   o ícone 1 px para baixo e à direita, 35 % mais escuro, por ~150 ms; no lugar do
-  piscar. Mesmo 18º número do `opensf-video.cfg`.
+  piscar. Mesmo 18º número do `openflare-video.cfg`.
 - ✔ Magias: todas as que lançam algo seguem o seu objeto no original, para
   o jogador e os inimigos: velocidade da tabela 35 (o 200/250 era a altura
   do desenho), mísseis sem alcance máximo (até parede ou corpo), caixas,
@@ -169,13 +169,13 @@ efeito de impacto no corpo, regeneração e itens especiais, Identify no armazé
   descartado; música `BGM00..10` (o jogo só traz 00..06) e recomeça a cada
   troca de cenário. Conferido com `sfplay --audio-test` (driver `dummy`)
 - ✔ Áudio: todo efeito no mesmo volume, como o original; os volumes por som
-  do OpenSF (0,5 a 1,0) viraram opção do jogador no menu ESC ("Volume por
-  som (OpenSF)", desligada por padrão)
+  do OpenFlare (0,5 a 1,0) viraram opção do jogador no menu ESC ("Volume por
+  som (OpenFlare)", desligada por padrão)
 - ✔ `.Ssv`: os campos que faltavam têm nome. `unk_b` é o RUN/WALK da barra
   (`run`, 1 = correr), o antigo `unk_a` são as minas; `tail[5]` é o conjunto
   de armas em uso (0 = I, 1 = II) e quatro travas (arma I, arma II, escudo I,
   escudo II). Os slots 9..10 já eram gravados: o original guarda sempre o
-  conjunto em uso em 0/3 e o outro em 9/10, e o OpenSF agora grava e lê o
+  conjunto em uso em 0/3 e o outro em 9/10, e o OpenFlare agora grava e lê o
   conjunto e as travas, então trocar de conjunto (CapsLock, botões I/II)
   sobrevive a salvar e carregar. Reescrever um save sem mudanças dá o mesmo
   corpo byte a byte (`sfinfo` confere; `sfplay --crop-ops w0,r0` troca o
@@ -184,7 +184,7 @@ efeito de impacto no corpo, regeneração e itens especiais, Identify no armazé
   efeito da arma no corpo atingido (golpe ou virote); `tail[21..25]` são os
   virotes da besta: tipo (objeto e faíscas), padrão (0 um, 1 dois lado a
   lado, 3/5/7 leque; os pares acima de 0 teleguiados), dois parâmetros e
-  perfuração. O OpenSF toca as faíscas e o efeito da arma nos golpes e
+  perfuração. O OpenFlare toca as faíscas e o efeito da arma nos golpes e
   virotes que acertam, deixa o virote perfurante seguir, guia os
   teleguiados e mostra a linha "Orbit Efficiency" no tooltip
   (`sfplay --crop-weapon ID --crop-bolt N` testa sem janela)
@@ -200,14 +200,14 @@ efeito de impacto no corpo, regeneração e itens especiais, Identify no armazé
 - ✔ Criar personagem: nome e sexo (o original não tem aparência), `Select.njp`, `.Ssv` novo como o `0x440f70` (`--crop-select`)
 - ✔ Lista de saves (6 slots) com a imagem `.Bmp` de cada um; carregar e apagar save (`--crop-title`, `--crop-saves`)
 - ✔ "Salvar e voltar ao título", "Salvar e sair" e "Sair sem salvar" com a confirmação YES/NO do original (`0x4103c0`), "Now saving the data" e a foto do save (`.Bmp` 391×114) antes de sair; voltar ao título funciona mesmo com o jogo aberto direto num save (`--crop-confirm`, `--test-flow title|exit`)
-- ✔ Epílogo e créditos finais ligados ao fim da campanha: o `STARTVISUAL 0` do Capitão (`QUEST10`/`SAVE11 = 2`) salva, tira a foto final do mundo, mostra o epílogo (`Waiting.njp` 4, entrada de 120 ticks, clique liberado no 300) e depois a foto e o `SHADOW FLARE STAFF` sobre preto, e volta ao título. Os créditos no fim são do OpenSF: no original só abrem com `ScrollLock` (`--crop-epilogue`, `--crop-endgame`, `--test-flow endgame`)
+- ✔ Epílogo e créditos finais ligados ao fim da campanha: o `STARTVISUAL 0` do Capitão (`QUEST10`/`SAVE11 = 2`) salva, tira a foto final do mundo, mostra o epílogo (`Waiting.njp` 4, entrada de 120 ticks, clique liberado no 300) e depois a foto e o `SHADOW FLARE STAFF` sobre preto, e volta ao título. Os créditos no fim são do OpenFlare: no original só abrem com `ScrollLock` (`--crop-epilogue`, `--crop-endgame`, `--test-flow endgame`)
 ## Fase 5 — Multijogador
 
 Descrição em `docs/net-design.md`; mensagens em `docs/re/exe-netmsg.md`.
 
 - ✔ Mensagens do jogo original decifradas; anfitrião e até três clientes
 - ✔ Chat, equipamento e aparência, nomes, portais, itens no chão, ouro, troca de mapa, janela de entrada
-- ✔ Com o jogo original: OpenSF como cliente e como anfitrião
+- ✔ Com o jogo original: OpenFlare como cliente e como anfitrião
 - ✔ Marco 4: cada mapa com um jogador vive no anfitrião; inimigos perseguem todos; golpes, magias, minas e companheiros dos
   outros em cada máquina; Transport, reviver (`0x24`), quedas, portas nos dois sentidos com o original; a página de erro igual pixel a pixel
 - ☐ Conferir com o original: Increased-Power (`0x30`) e scripts da cidade (`0x21`/`0x22`)
@@ -224,7 +224,7 @@ Descrição em `docs/net-design.md`; mensagens em `docs/re/exe-netmsg.md`.
 
 Pedidos em 2026-12-10, nesta ordem:
 
-1. ✔ Zoom da câmera: chave "Camera Zoom (Ctrl + Wheel)" (desligada) em OpenSF Options > Camera (`opensf-extras.cfg`); `Ctrl` + roda
+1. ✔ Zoom da câmera: chave "Camera Zoom (Ctrl + Wheel)" (desligada) em OpenFlare Options > Camera (`openflare-extras.cfg`); `Ctrl` + roda
    passa por 1x, 1,5x, 2x e, afastando, 0,5x, 0,25x e 0,125x (2026-12-16; antes o passo de afastar parava na largura do 21:9). O mundo é
    desenhado menor e ampliado, o HUD fica 1:1; cliques, caixa de seleção, nomes e escuridão seguem o
    zoom. Desligada, o jogo é byte a byte o mesmo (`--test-zoom N`, `docs/formats.md` "Camera zoom")
@@ -235,9 +235,9 @@ Pedidos em 2026-12-10, nesta ordem:
 6. Inventário do companheiro
 7. Modo em que não se perdem magias ao trocar de classe
 
-Feito (2026-12-14): a página "OpenSF Options"
+Feito (2026-12-14): a página "OpenFlare Options"
 tem seções (Geral, Interface, Itens, Companheiro, Câmera) e os extras novos
-ficam em `opensf-extras.cfg` (`chave=valor`; uma linha de `OSF_EXTRAS` em
+ficam em `openflare-extras.cfg` (`chave=valor`; uma linha de `OSF_EXTRAS` em
 `play.h` declara cada um, com a classe). Em rede: os "soft" funcionam sempre, também
 com o original; os "hard" só com "Hard Mods in Network Games" ligada (desligada por
 padrão) e com os mesmos ligados em todos os jogadores; os "solo" ficam desligados
@@ -255,7 +255,7 @@ o formato não comporta fica num arquivo ao lado do save.
 
 ## Combate e áudio (conferido no executável)
 
-- ✔ Sons dos golpes: grunhido por golpe (combo do Warrior), som da arma no tick 6, clipe 6 quando o golpe acerta (jogador e inimigos), tabelas de sons por célula dos inimigos e grito de morte. `OPENSF_SFX_LOG=1` diz o motivo de cada som
+- ✔ Sons dos golpes: grunhido por golpe (combo do Warrior), som da arma no tick 6, clipe 6 quando o golpe acerta (jogador e inimigos), tabelas de sons por célula dos inimigos e grito de morte. `OPENFLARE_SFX_LOG=1` diz o motivo de cada som
 - ✔ Dano reconferido (0x412a40, 0x443cb0, 0x459690): fórmulas iguais às do executável; `--crop-fight N` imprime a tabela
 - ✔ Mina: desenhada (`Pattern.Njp` do 00001000, armada aos 40 ticks), bipe 0x36 e explosão 0x1d
 - ✔ Mina plantada, regra do executável (0x42bd40, objeto filho + relógio da mina): padrão 0 até o tick 40, padrão 1 (as pernas abertas) e bipe a cada 20 ticks; a caixa de gatilho ±150 só passa a valer no tick 45 e acerta o primeiro inimigo; a explosão sai um tick depois; depois dela o objeto segue até o tick 80 jogando destroços (1002/1003 de 2 em 2 ticks do 12 ao 40, cada vez 50 mais longe; 4 pedaços 1005..1008 com o rastro 1004 que sobem e quicam). A tecla da mina não toca som (só o botão da barra, 0x3a) e, segurada, planta uma a cada 10 ticks. `--crop-mine-show N [--mine-boom T]`

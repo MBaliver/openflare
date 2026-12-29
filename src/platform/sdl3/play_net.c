@@ -861,7 +861,7 @@ static void apply_companion_pos(play_net *n, const sf_np_companion *m) {
 
 static int nlog_on(void) {
     static int on = -1;
-    if (on < 0) on = getenv("OPENSF_NET_LOG") != NULL;
+    if (on < 0) on = getenv("OPENFLARE_NET_LOG") != NULL;
     return on;
 }
 #define NETLOG(...) do { if (nlog_on()) { fprintf(stderr, "netlog: " __VA_ARGS__); fputc('\n', stderr); } } while (0)
@@ -918,7 +918,7 @@ static void handle_msg(play_net *n, const sf_nsev *ev, const sf_ns_player *pl) {
         sf_np_pickup m;
         if (sf_np_dec_pickup(ev->data, ev->len, &m) != 0) break;
         if (host) { /* 0x41ab20: the host arbitrates by deleting the object */
-            if (m.picker != from) break; /* OpenSF: a client picks for itself */
+            if (m.picker != from) break; /* OpenFlare: a client picks for itself */
             sf_world *pw = world_of_map(n, m.map);
             drop_t *d = pw ? find_drop(pw, m.drop) : NULL;
             uint8_t b[SF_NP_PICKUP_SZ];
@@ -959,7 +959,7 @@ static void handle_msg(play_net *n, const sf_nsev *ev, const sf_ns_player *pl) {
         enemy_t *e = find_enemy_w(hg->w, m.enemy);
         if (!e || e->hp <= 0) { NETLOG("hurt: enemy %d not found or dead (map %d, local %d)", m.enemy, m.map, n->lmap); break; }
         if (host) { /* 0x41bfa0 */
-            if (m.attacker % 10 != from || m.damage <= 0) break; /* OpenSF: a client hits as itself */
+            if (m.attacker % 10 != from || m.damage <= 0) break; /* OpenFlare: a client hits as itself */
             int ix = m.attacker & 3;
             NETLOG("hurt: enemy %d hp %d damage %d attacker %d", m.enemy, e->hp, m.damage, m.attacker);
             e->net_dmg[ix] += m.damage < e->hp ? m.damage : e->hp;
@@ -991,7 +991,7 @@ static void handle_msg(play_net *n, const sf_nsev *ev, const sf_ns_player *pl) {
         sf_np_death m;
         if (sf_np_dec_death(ev->data, ev->len, &m) != 0) break;
         if (host) { /* 0x41c300: relayed (an enemy or companion to everyone, a player's fall to the others) */
-            if (m.d[2] != (m.d[1] == 0 ? from : 16000000 + from)) break; /* OpenSF: a client falls as itself, and its own companion */
+            if (m.d[2] != (m.d[1] == 0 ? from : 16000000 + from)) break; /* OpenFlare: a client falls as itself, and its own companion */
             fallen(n, &m);
             uint8_t b[SF_NP_DEATH_SZ];
             sf_np_enc_death(b, sizeof b, &m);
@@ -1079,7 +1079,7 @@ static void handle_msg(play_net *n, const sf_nsev *ev, const sf_ns_player *pl) {
     case SF_NI_COMPANION: { /* 0x41c6b0 (host: relays) / 0x418940 (client): a companion or a person moved */
         sf_np_companion m;
         if (sf_np_dec_companion(ev->data, ev->len, &m) != 0) break;
-        if (host && (m.id < 16000000 || m.id % 10 != from)) break; /* OpenSF: a client streams its own companion only */
+        if (host && (m.id < 16000000 || m.id % 10 != from)) break; /* OpenFlare: a client streams its own companion only */
         if (m.map == n->lmap || (host && m.id >= 16000000)) apply_companion_pos(n, &m);
         if (!host) break;
         sf_nsess *s = netio_lock(n->io);
@@ -1355,7 +1355,7 @@ int pnet_tick(play_net *n, const pnet_in *in) {
 
     static int net_log = -1;
     if (net_log < 0) { /* 1: every 30 ticks, 2: every tick */
-        const char *nl = getenv("OPENSF_NET_LOG");
+        const char *nl = getenv("OPENFLARE_NET_LOG");
         net_log = !nl ? 0 : atoi(nl) > 1 ? 1 : 30;
     }
     for (int i = 0; i < SF_NET_MAX_PLAYERS; i++) {

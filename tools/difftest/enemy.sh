@@ -4,7 +4,7 @@
 # (see mkfix.py); the sandbox copy of Scenario/00000001/Scenario.Mct is replaced (the pristine file is kept as .orig).
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
-WORK=${DIFFTEST_WORK:-/tmp/opensf-difftest}
+WORK=${DIFFTEST_WORK:-/tmp/openflare-difftest}
 IN=${1:?usage: enemy.sh SCENARIO.in}; shift
 "$HERE/setup.sh" >/dev/null
 SPECS=$(sed -n 's/^# fixture: //p' "$IN" | tr '\n' ' ')

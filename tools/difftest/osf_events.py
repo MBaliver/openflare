@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OpenSF's replay script from the original's run: osf_events.py INPUT.in ORIG_DIR > replay.in
+"""OpenFlare's replay script from the original's run: osf_events.py INPUT.in ORIG_DIR > replay.in
 Every event fires at the tick it fired at in the original (events.log `tick+N`, N ms = N * 33), not at its planned time.
 A mouse press or release is moved to the frame the game took it (input.log of tickrun.py: the held word of the button
 changed in frame F, so the event goes to tick F - t0 - 1, the usual one-frame step from firing to taking): the

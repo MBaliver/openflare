@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Run the original and OpenSF on the same save and input script, then compare.
+# Run the original and OpenFlare on the same save and input script, then compare.
 #   compare.sh INPUT [--no-run] [--only orig|osf]
 # Results: $DIFFTEST_WORK/results/<name>/{orig,osf}/ and results/<name>/report.md
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
-WORK=${DIFFTEST_WORK:-/tmp/opensf-difftest}
+WORK=${DIFFTEST_WORK:-/tmp/openflare-difftest}
 IN=${1:?usage: compare.sh INPUT [--no-run] [--only orig|osf]}; shift
 RUN=1; ONLY=""
 while [ $# -gt 0 ]; do
@@ -54,12 +54,12 @@ fi
 if [ $RUN = 1 ]; then
   [ "$ONLY" = osf ]  || "$HERE/run_original.sh" "$IN" "$RES/orig"
   if [ "$ONLY" != orig ]; then
-    # OpenSF's clock starts where the original's did: its engine tick at t0 (events.log)
+    # OpenFlare's clock starts where the original's did: its engine tick at t0 (events.log)
     T0=$(sed -n 's/^# t0 = .*engine tick at t0: \(-\?[0-9]*\).*/\1/p' "$RES/orig/events.log" 2>/dev/null | head -1)
-    # the original takes an event in the frame it fires in or in the next one, run to run (see README): OpenSF runs with
+    # the original takes an event in the frame it fires in or in the next one, run to run (see README): OpenFlare runs with
     # both and the run whose rand() stream agrees with the original's for longer is kept
     # the title loop before a --save start draws 10 or 11 times in the original, run to run (the original's first
-    # tick starts at 256 or 257 draws): OpenSF is run with both
+    # tick starts at 256 or 257 draws): OpenFlare is run with both
     # the events at the ticks they fired at in the original (run_osf.sh OSF_EVENTS; OSF_EVENTS= turns it off)
     export OSF_EVENTS=${OSF_EVENTS-$RES/orig/events.log}
     BEST=-1; BESTLAG=0; BESTTD=11
@@ -73,7 +73,7 @@ if [ $RUN = 1 ]; then
       LAG=${TRY%:*}
       OSF_TITLE_DRAWS=$TD OSF_LAG=$LAG OSF_EARLY=${TRY#*:} "$HERE/run_osf.sh" "$IN" "$RES/osf" ${T0:+--t0 "$T0"} >/dev/null
       SC=$(python3 -I "$HERE/sites.py" "$RES" "${SFPLAY:-$ROOT/build/sfplay}" --score 2>/dev/null || echo 0)
-      echo "compare: OpenSF title draws $TD, event lag $LAG, early press ${TRY#*:}: $SC non-spark draws agree" >&2
+      echo "compare: OpenFlare title draws $TD, event lag $LAG, early press ${TRY#*:}: $SC non-spark draws agree" >&2
       [ "$SC" -gt "$BEST" ] && { BEST=$SC; BESTLAG=$LAG; BESTTD=$TD; rm -rf "$RES/osf.best"; cp -a --reflink=auto "$RES/osf" "$RES/osf.best"; }
     done
     done

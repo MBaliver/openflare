@@ -285,7 +285,7 @@ static void test_chooser(const char *gamedir) {
 }
 
 /* Item 6 survey: does a shipped list name an attack or spell slot its enemy lacks? Counts, over
- * every enemy of every scenario, the entries that OpenSF's old `allowed` mask would have dropped. */
+ * every enemy of every scenario, the entries that OpenFlare's old `allowed` mask would have dropped. */
 static void survey_slots(const char *gamedir) {
     char path[1024];
     snprintf(path, sizeof path, "%s/System/Game/Parameter/Control.aid", gamedir);

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# interop.sh OUT ROLE(host|client = the ORIGINAL's) ORIGSAVE OSFSAVE ORIG.in OSF.in [secs]: the original and OpenSF in one game, no network but lo
+# interop.sh OUT ROLE(host|client = the ORIGINAL's) ORIGSAVE OSFSAVE ORIG.in OSF.in [secs]: the original and OpenFlare in one game, no network but lo
 #   INTEROP_WORK=DIR its sandbox copies (made on first use); DIFFTEST_BASE=DIR a setup.sh sandbox (game/, pfx/, seed/); BIN = sfplay;
-#   SG = OpenSF's game copy. The original's typed and clicked menus come first; t = 0 of ORIG.in is the instant its HUD appears.
-#   OUT/o the original's shots, OUT/s OpenSF's, OUT/wire.log every record of the protocol (interop_proxy.py).
+#   SG = OpenFlare's game copy. The original's typed and clicked menus come first; t = 0 of ORIG.in is the instant its HUD appears.
+#   OUT/o the original's shots, OUT/s OpenFlare's, OUT/wire.log every record of the protocol (interop_proxy.py).
 T=$(cd "$(dirname "$0")" && pwd); W=${INTEROP_WORK:?}; B=${DIFFTEST_BASE:?}; BIN=${BIN:-$T/../../build/sfplay}
 if [ -z "${IN_NS:-}" ]; then IN_NS=1 exec unshare -Urn --kill-child --fork --pid --mount-proc bash "$(realpath "$0")" "$@"; fi
 ip link set lo up
@@ -13,8 +13,8 @@ K=${SLOT:-}; G=$W/game$K; PFX=$W/pfx$K # SLOT=n: a copy of its own, so that seve
 [ -d "$W/sgame" ] || cp -a --reflink=auto "$G" "$W/sgame"
 rm -rf "$G/Save"; mkdir -p "$G/Save"; cp "$D/o.Ssv" "$G/Save/0000.Ssv"; cp $B/seed/0000.Bmp "$G/Save/"; cp $B/seed/SFlare.Cfg "$G/"
 if [ $ROLE = host ]; then python3 -I $T/interop_proxy.py 13000 12648 "$D/wire.log" & else python3 -I $T/interop_proxy.py 12648 13000 "$D/wire.log" & fi
-osf() { cd "$D/s"; env -u WAYLAND_DISPLAY -u DISPLAY SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy OPENSF_NET_LOG=2 OPENSF_REPLAY_OUT="$PWD/out" \
-  OPENSF_POS_LOG="$PWD/pos.log" timeout $SECS "$BIN" --save "$PWD/Save/0000.Ssv" --save-out "$PWD/out.Ssv" --net-port 13000 "$@" --replay "$D/s.in" "${SG:-$W/sgame}" >"$PWD/log" 2>&1; echo "opensf exit $?"; }
+osf() { cd "$D/s"; env -u WAYLAND_DISPLAY -u DISPLAY SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy OPENFLARE_NET_LOG=2 OPENFLARE_REPLAY_OUT="$PWD/out" \
+  OPENFLARE_POS_LOG="$PWD/pos.log" timeout $SECS "$BIN" --save "$PWD/Save/0000.Ssv" --save-out "$PWD/out.Ssv" --net-port 13000 "$@" --replay "$D/s.in" "${SG:-$W/sgame}" >"$PWD/log" 2>&1; echo "openflare exit $?"; }
 N=$((120 + ${SLOT:-0} * 10)); while [ -e "/tmp/.X11-unix/X$N" ] || [ -e "/tmp/.X$N-lock" ]; do N=$((N+1)); done
 export DISPLAY=:$N WINEPREFIX=$PFX WINEDEBUG=-all; unset WAYLAND_DISPLAY
 export WINEDLLOVERRIDES="mscoree,mshtml,winemenubuilder.exe=d;winealsa.drv,winepulse.drv,winejack.drv,wineoss.drv,winecoreaudio.drv=d"

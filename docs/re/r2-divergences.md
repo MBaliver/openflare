@@ -1,11 +1,11 @@
-# RE round 2: where OpenSF differs from the original (0x450000..0x467830)
+# RE round 2: where OpenFlare differs from the original (0x450000..0x467830)
 
 > Partly fixed on master after this list was written: **7. Mine arming** (`31a4c72`: touches count from the child's tick 45, blast one tick later, expiry at 300). Check its age window `[+0x15c, +0x160]` against that.
 
 Sorted by impact on play, highest first. Every entry: the original (address,
-function), what OpenSF does (file:line, worktree of 2026-12-10, master
+function), what OpenFlare does (file:line, worktree of 2026-12-10, master
 64b1a30), the impact. Details of the original are in `r2-enemies-objects.md`.
-"Not checked" is stated where OpenSF's behaviour was not traced.
+"Not checked" is stated where OpenFlare's behaviour was not traced.
 
 ## 1. `[ENEMYDEAD]` and ELIV fire at the hit, not after the corpse (0x459690 / 0x45bec0)
 
@@ -18,7 +18,7 @@ function), what OpenSF does (file:line, worktree of 2026-12-10, master
   loot and gold are rolled on the first tick of the state, the experience at the
   hit (`0x4134a0`), the death cry at counter 1, effect 21010 on the body on the
   first tick.
-* OpenSF: `game_strike_dmg_ex` (src/platform/sdl3/play_game.c:2234-2245) calls
+* OpenFlare: `game_strike_dmg_ex` (src/platform/sdl3/play_game.c:2234-2245) calls
   `game_enemy_killed` and `game_enemy_state(g, e, 1)` in the same tick as the
   hit; `game_enemy_state` (play_game.c:2205-2213) sets the dead flag and runs
   `[ENEMYDEAD]` at once. formats.md says "after the death animation plus 120
@@ -39,12 +39,12 @@ function), what OpenSF does (file:line, worktree of 2026-12-10, master
   target within `[0, range]`) and **does not follow the target during the
   animation**. No hit if nobody is in the sector. (Answers the open question:
   the facing is required.)
-* OpenSF: `enemy_tick` (play_game.c:2036-2053): `gap <= range[slot]` only;
+* OpenFlare: `enemy_tick` (play_game.c:2036-2053): `gap <= range[slot]` only;
   `e->dir` is set once at the start of the attack (play_game.c:2146, 2157-2158)
   but never tested at the blow.
 * Impact: high. A player who steps out of the 3-octant sector (about 135
   degrees) during the wind-up takes no damage; an attack on a target that
-  moved behind it misses completely. OpenSF is much more generous.
+  moved behind it misses completely. OpenFlare is much more generous.
 
 ## 3. Enemies prefer players over the companion (0x4593f0, 0x459500)
 
@@ -57,11 +57,11 @@ function), what OpenSF does (file:line, worktree of 2026-12-10, master
   companion is skipped. The companion is otherwise hit only incidentally: by the
   blow search when it stands in the exact facing octant and no player does, by
   area shots, spells and traps (`0x45e1e0`).
-* OpenSF: `enemy_tick` (play_game.c:1974-1983) swaps the target to the
+* OpenFlare: `enemy_tick` (play_game.c:1974-1983) swaps the target to the
   companion whenever it is nearer than the player, and then the enemy approaches
   and attacks the companion.
 * Impact: high on balance. In the original the dog does not draw aggro by
-  standing nearer; OpenSF's companion tanks the enemies it stands next to and
+  standing nearer; OpenFlare's companion tanks the enemies it stands next to and
   dies more often (900-tick KO).
 
 ## 4. Fixed-damage attacks (word 0x25 = 1) (0x412a40 via 0x459690)
@@ -70,7 +70,7 @@ function), what OpenSF does (file:line, worktree of 2026-12-10, master
 
 * Original: an attack record whose word `0x25` is 1 deals its word 4 (attack
   power) as damage, with no rand, no defense, no elemental factor.
-* OpenSF: not modelled (also noted in formats.md); all hits go through the
+* OpenFlare: not modelled (also noted in formats.md); all hits go through the
   normal roll.
 * Impact: none in this round (confirmed 2026-12-11): the only builder that sets the word is the player's reflect in `0x443cb0` (damage taken x reflect percent / 100 onto a melee attacker, see r2-enemies-objects.md); no spell, trap, mine or enemy sets it.
 
@@ -84,7 +84,7 @@ function), what OpenSF does (file:line, worktree of 2026-12-10, master
   Because the rect re-anchors on every new wander action, an enemy drifts away
   from its spawn point in a random walk; only the "player far away: walk home"
   rule (and action 11) brings it back.
-* OpenSF: `enemy_tick` (play_game.c:2128-2146) picks `home + rect` every cycle,
+* OpenFlare: `enemy_tick` (play_game.c:2128-2146) picks `home + rect` every cycle,
   so wandering enemies stay inside a fixed box around the spawn.
 * Impact: medium. Different patrol behaviour; enemies in the original wander
   farther and meet the player at odd places. Measured 2026-12-11: all 61 shipped `Control.aid` lists that contain wander also contain an approach entry, and the engine itself adds the walk-home action 11 (never in the data); the wander code has no bound of its own, so the drift is only cut by those interruptions.
@@ -97,7 +97,7 @@ function), what OpenSF does (file:line, worktree of 2026-12-10, master
   rolls `rand % 100 < param[8]` and then aims at a point rotated by a random
   angle in **-60..+60 degrees** from the straight line to the target; between
   rolls it keeps its last goal. This makes enemies zigzag and circle.
-* OpenSF: approach and retreat walk straight at/away from the target
+* OpenFlare: approach and retreat walk straight at/away from the target
   (play_game.c:2118-2127); `SF_AIP_*` (src/core/aid.h:46-51) names only params
   0..5.
 * Impact: medium (feel and difficulty: enemies are easier to hit and to kite).
@@ -109,7 +109,7 @@ function), what OpenSF does (file:line, worktree of 2026-12-10, master
 * Original: the walk state draws anim 1, **or anim 9 (run) when the current
   `Control.aid` entry's `param[6]` is non-zero**. The frame step uses the walk
   speed index, the facing comes from the walker's slide direction.
-* OpenSF: always `E_ANIM_WALK` (play_game.c:2162-2166, play.h:88-92).
+* OpenFlare: always `E_ANIM_WALK` (play_game.c:2162-2166, play.h:88-92).
 * Impact: low to medium; visual only, affects enemies whose list uses param 6.
 
 ## 8. The landmine's arming window and trigger (0x45e1e0; creator 0x42bd40 is outside this round)
@@ -125,10 +125,10 @@ function), what OpenSF does (file:line, worktree of 2026-12-10, master
   tick switches the pattern at the arming age. What kind of object `0x3e9` the
   blast is, and whether the end of life itself explodes, belongs to the creator
   (settled 2026-12-11: the creator `0x42bd40` builds the child with window 45..open and blasts when the child is gone; see the DONE note above).
-* OpenSF: `src/platform/sdl3/play_game.c:2837-2860`: the first enemy box inside
+* OpenFlare: `src/platform/sdl3/play_game.c:2837-2860`: the first enemy box inside
   +-150 triggers it **at any age** (only the beep waits for age 40), and it also
   blasts when its life runs out (`life <= 1`).
-* Impact: medium. A mine laid under an enemy detonates at once in OpenSF; in the
+* Impact: medium. A mine laid under an enemy detonates at once in OpenFlare; in the
   original it is inert until the window opens at age 45 (confirmed 2026-12-11, `0x42bd40`; the beep and the pattern change come at 40). The blast also happens when the child's 300-tick life runs out: the mine blasts whenever its child is gone, whatever ended it.
 
 ## 9. The companion's blow: facing octant, sound, reach (0x45fff0)
@@ -139,11 +139,11 @@ function), what OpenSF does (file:line, worktree of 2026-12-10, master
   nearest enemy within gap 159 **in exactly the companion's facing octant** and
   with bit 31 set; a miss plays the miss effect `0x417a60`; a hit plays clip
   **0x2c**; cell 0x400 plays clip 0x5f.
-* OpenSF: `src/platform/sdl3/play_game.c:3560-3582` hits `pt->ai.target` if the
+* OpenFlare: `src/platform/sdl3/play_game.c:3560-3582` hits `pt->ai.target` if the
   gap is within `SF_PT_ATK_REACH`, else the nearest enemy in reach; no facing
   test. `partner_strike_enemy` (play_game.c:3224-3237) plays `0x17` or `0x13`
   at the target, not `0x2c`; and no miss effect.
-* Impact: low-medium. The companion in OpenSF can hit enemies it is not looking
+* Impact: low-medium. The companion in OpenFlare can hit enemies it is not looking
   at; sounds differ. (The facing is set by the combat order, so most blows land
   anyway.)
 
@@ -155,7 +155,7 @@ function), what OpenSF does (file:line, worktree of 2026-12-10, master
   MEAN test: it is skipped only when both screen-object entries
   (`100000000 + id` and `300000000 + id`) exist and hold 0. (The helper returns
   -1 for a missing entry and callers test `!= 0`.)
-* OpenSF: `pt_host_find_nearest_enemy` (play_game.c:3192-3208): any active
+* OpenFlare: `pt_host_find_nearest_enemy` (play_game.c:3192-3208): any active
   non-dead enemy. The SHOW/MEAN state the scripts set (SETINACTIVE-like
   hiding) is not consulted.
 * Impact: low: the companion may attack scripted/hidden enemies (e.g. Enemy
@@ -164,25 +164,25 @@ function), what OpenSF does (file:line, worktree of 2026-12-10, master
 
 ## 11. Gold drop position and loot position (0x45a030, 0x45a000)
 
-**DONE** (`game_enemy_killed`: position `(x + box right, y + box bottom + 100)`; the bonus was a literal 0 in OpenSF and is now the worn items' option 26, as `0x44f8b0` sums it; the formula itself was right). Test `--test-loot`.
+**DONE** (`game_enemy_killed`: position `(x + box right, y + box bottom + 100)`; the bonus was a literal 0 in OpenFlare and is now the worn items' option 26, as `0x44f8b0` sums it; the formula itself was right). Test `--test-loot`.
 
 * Original: gold appears at `(x + box_right, y + box_bottom + 100)` of the
   enemy; the table loot at the corpse position (`0x417550`); gold amount
   `(rand % (max - min + 1) + min) * (100 + gold bonus) / 100`, min 1, and
   only if `rand % 100 < chance`.
-* OpenSF: gold at `(x + 60, y + 60)` (play_game.c:2194-2197); amount rule as
+* OpenFlare: gold at `(x + 60, y + 60)` (play_game.c:2194-2197); amount rule as
   `sf_combat_gold_drop` (not re-checked against the formula here).
 * Impact: low (placement of the coin).
 
 ## 12. Enemy ice/stone mark side effects and extra effects (0x459690)
 
-**PARTLY DONE**: the 20 % extra spark (`game_extra_spark`, word 0x48 per attack kind, test `--test-loot`) is in. **The 5x blood burst 20013 + sound 0x3d is not**: only attacks with word `0x27` != 0 trigger it, and the only builders that set it do so from `0x44f990`, the option 24/25 absorption roll of the player's weapon blows (`0x435e60`, `0x437fe0`, `0x438a90`, `0x439140`); no enemy, companion, mine or spell sets it. Absorption is not implemented in OpenSF (player/items round), so there is nothing to trigger it; when it is, call a blood burst from the hit (effect 20013 = `OPTION 11000012`, own handler `0x429ec0` case `0x4e2d`).
+**PARTLY DONE**: the 20 % extra spark (`game_extra_spark`, word 0x48 per attack kind, test `--test-loot`) is in. **The 5x blood burst 20013 + sound 0x3d is not**: only attacks with word `0x27` != 0 trigger it, and the only builders that set it do so from `0x44f990`, the option 24/25 absorption roll of the player's weapon blows (`0x435e60`, `0x437fe0`, `0x438a90`, `0x439140`); no enemy, companion, mine or spell sets it. Absorption is not implemented in OpenFlare (player/items round), so there is nothing to trigger it; when it is, call a blood burst from the hit (effect 20013 = `OPTION 11000012`, own handler `0x429ec0` case `0x4e2d`).
 
 * Original: on a staggering hit the attack's words add: five blood effects
   20013 around the body (word 0x27), 20 % extra spark 21011/21012 (word 0x48),
   second effect (word 0x4a), the weapon's on-hit effect (word 0x49); ice
   effects 21015..21018 for the stagger time and sound 0x77.
-* OpenSF: partial (`game_weapon_fx`, `game_chill`, play_game.c:2281...); the
+* OpenFlare: partial (`game_weapon_fx`, `game_chill`, play_game.c:2281...); the
   blood burst (20013 x5, sound 0x3d) and the 20 % spark were not found.
 * Impact: low (visual). Not checked line by line.
 
@@ -192,7 +192,7 @@ function), what OpenSF does (file:line, worktree of 2026-12-10, master
   timer is below `param[1]`; action 8 does nothing; the walk-home action (11)
   walks at `list.walk_speed` for 90 ticks then raises event 0. A new enemy
   starts with `+0x298 = rand % 120` (confirmed 2026-12-11: the phase of the 120-tick network position sync `0x45cd80`).
-* OpenSF: `sf_ai_think` (src/core/aid.c) already mirrors the event chain
+* OpenFlare: `sf_ai_think` (src/core/aid.c) already mirrors the event chain
   (docs); the `+0x298` phase is only used by the network sync (settled above; the `rand()` draw is kept).
 * Impact: negligible.
 

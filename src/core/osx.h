@@ -1,4 +1,4 @@
-/* <save>.osx: OpenSF's sidecar beside a save, for state the .Ssv cannot hold (OpenSF extras behind
+/* <save>.osx: OpenFlare's sidecar beside a save, for state the .Ssv cannot hold (OpenFlare extras behind
  * switches). The original never reads it. Written only together with the .Ssv, and only when it has
  * entries. Format and rules: docs/formats.md "`<save>.osx`". */
 #ifndef SF_OSX_H

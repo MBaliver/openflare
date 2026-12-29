@@ -3,7 +3,7 @@
 Source: `ShadowFlare.exe` (Ghidra decomp, with objdump of `ShadowFlare.exe.orig.bak`
 where the decomp was garbled: the player level-up 0x412fb0 and the blackjack hand
 value 0x4036d0), read 2026-12-10. `confirmed` = read in the function; `guess` =
-inferred. Offsets are in `r3a-structs.md`; differences with OpenSF are in
+inferred. Offsets are in `r3a-structs.md`; differences with OpenFlare are in
 `r3a-divergences.md`. Network branches are only mentioned where they change
 single-player play. Hex numbers are code addresses unless they are written
 `+0x..` (a field offset) or `T<n>` (a `Table.Tbd` table number).
@@ -79,7 +79,7 @@ DSOUND, `DAT_0048d4e4` the RPG_TABLE (`Table.Tbd`), `DAT_00482db0` the network m
   `0xd` Enter: if the title state `DAT_0048d8d4 == 2` and `DAT_0048d8d8 == 1` then state 3; `0x2c`
   PrintScreen sets `DAT_0048d71c = 1` unless `DAT_0048d8cc` (it is not allowed in a menu). Click
   `0x4028a0`: title state 2, click inside x 0x250..0x273, y 0x1c2..0x1d7 gives state 3.
-  OpenSF's key binding file replaces these hooks (not an original behaviour).
+  OpenFlare's key binding file replaces these hooks (not an original behaviour).
 * `0x401eb0` / `0x401d10` (`SFlare.Cfg`, 16 ints = 64 bytes, confirmed, `sf_sfcfg` implements the reader):
   order `+0xb148` (window flag; any non-zero is stored as 1), `+0xadc0` (semi-transparent shadow),
   `+0xadc4` (semi-transparent objects), `+0xadc8` (display darkness), `+0xadb8` (hud layout flag),
@@ -95,7 +95,7 @@ DSOUND, `DAT_0048d4e4` the RPG_TABLE (`Table.Tbd`), `DAT_00482db0` the network m
 * `0x401600`: copies CF_TEXT from the clipboard into a buffer (used by the text-input box for paste).
   Returns 1 ok, 0 if the buffer is too small (its size is written back), -1 / -2 / -4 on failures.
 * `0x401520(n)`: `n` decimal digits, each `rand() % 10` (first digit most significant). `0x417550` calls it with 9
-  to pick an index into a weighted list of candidates: it consumes 9 `rand()` calls (OpenSF `sf_loot_rand9`).
+  to pick an index into a weighted list of candidates: it consumes 9 `rand()` calls (OpenFlare `sf_loot_rand9`).
 * `0x4024e0`, `0x402510`, `0x4026c0`, `0x4026d0`, `0x403020`, `0x403040`, `0x403050`, `0x4030b0`, `0x4030d0`,
   `0x4032a0`, `0x403520/30/40/50`, `0x417ea0`, `0x417ec0`: trivial constructors, accessors and copiers (see the
   catalog). `0x403540(map_object)` returns the map object's ground block (+0x3c); `0x403520` +0x34,
@@ -165,7 +165,7 @@ ends). State block at `0x48d7f0` (the `this` of the helpers; the UI draw uses `D
   60 (player), each with clip **0x2c**; then the player's buttons, only on counters that are a multiple of 15: HIT x 0xe6..0x147, y 0x152..0x171; STAND x 0x150..0x1b1 same y.
   HIT: clip 0x2c and a card for A; a bust (-1) ends the hand with `DAT_0048d880 = 200`. STAND reveals B and lets the house draw one card per 15 ticks. When the result
   timer `DAT_0048d880` is armed (200 ticks) the result `0x4037c0` is computed once: 1 (player) plays clip **0x40**, 2 (house) clip **0x41**; at 0 the window flag `0x48ce6c` clears
-  and `0x430540` tells the script. OpenSF `src/core/card.c` matches this (value, result, deal order); the deal / result sounds are played since 2026-12-10 (`card_clip`, formats.md).
+  and `0x430540` tells the script. OpenFlare `src/core/card.c` matches this (value, result, deal order); the deal / result sounds are played since 2026-12-10 (`card_clip`, formats.md).
 
 ## 4. The bottom bar (0x4039f0, 0x403950, 0x4088b0, 0x404ee0, 0x4050f0, 0x405590)
 
@@ -261,7 +261,7 @@ this tick, `+0x2c` right pressed (confirmed: the input entries are `.data 0x47fa
   open and closed), 0x60/0x62.. etc; a click on the other set's button swaps the active and stored items (`Pl+0x13d` <-> `0x143`
   for the weapon, `0x13e` <-> `0x144` for the shield), and sets `+0xa9c8`; a click on the **active** set's button
   "locks" or "unlocks" its slot (`+0xa9cc/d4 = 1` moves a stored item back, `= 0` stores the equipped one), plays **clip 0x3a**
-  and rebuilds stats (`0x452910`, `0x450080`). OpenSF has the buttons always on (formats.md, "Weapon sets"; the former option is gone).
+  and rebuilds stats (`0x452910`, `0x450080`). OpenFlare has the buttons always on (formats.md, "Weapon sets"; the former option is gone).
 * **Spell window "MAGIC"** (`0x407a60`): rows `Lv. %3d Exp. %3d/%3d MP. ...` per spell kind: label formats
   `"Lv.%3d  Exp.%3d/%3d  MP.%3d"`, with extra parts per spell: `Attack`, `Def`, `Heal`, `Shield`, `RefPer` (reflect
   percent for Counter Burst) taken from tables 17, 18, 16, 35, 21 through `0x417410(spell, level, k)` for k 0..4. The row
@@ -298,7 +298,7 @@ this tick, `+0x2c` right pressed (confirmed: the input entries are `.data 0x47fa
   Values: a positive number prints `+n` in the normal colour, a negative one in red. After idx 38, **idx 16** (word `0x30`,
   the weapon's/armour's "fixed" slot): for a weapon (item kind 0) the line **`High damage attack`** is added when the word is
   **0**; for armour and accessories (kinds 1 and 2) the line **`Avoidance of counter attacks`** is added when it is **non-zero**.
-  (Confirmed from the code: this reads inverted for weapons; `SF_OPT_FIXED = 16` in OpenSF: the "word 0x30" is the
+  (Confirmed from the code: this reads inverted for weapons; `SF_OPT_FIXED = 16` in OpenFlare: the "word 0x30" is the
   hold flag for weapons, see below.) Note the **companion options 30..38 are what `0x4138b0` adds to the companion's stats**.
 * **Warp list** (`0x40c950`, window `+0xa05c`, table 40 = 51 rows, row shown when its `WARPi` flag word in the array `+0xa0bc`
   is non-zero): ten rows a page at y `0x3b + 0x1e * (n % 10)`, pattern 0x16 (frame; 0x17 when hovered, 0x18 hovered with the mouse not
@@ -319,10 +319,10 @@ this tick, `+0x2c` right pressed (confirmed: the input entries are `.data 0x47fa
   hover tooltips**, all drawn in the engine text box (black 600 permille, red / white / green text by sign):
   1. **Element rows**: eight rows (x 0x9d..0x130, row `k` at y `0x10a + 0x10 k .. 0x119 + 0x10 k`) show the player's level in element `k` (Fire, Water, Earth, Thunder, Holy, Dark,
      Gel, Metal) as `"Effect of Fire\n    Attack               %+d%%\n"`, `Water / Defense`, `Earth / Hit Rate`, `Thunder / Evasion Rate`, `Holy / Magical Attack`, `Dark /
-     Magical Defense`, `Gel / Magical Hit Rate`, `Metal / Magical Evasion Rate` (strings `0x47d758 .. 0x47d5ec`; the value is the row's level, so the percent equals the level). Colour (three bytes, channel order not known): `(0x80, 0xc0, 0xe0)` for a positive level, `(0xe0, 0xe0, 0xe0)` for 0, `(0, 0, 0xe0)` for a negative one (red in OpenSF's reading of the bar). **When the level is exactly 10** a second
+     Magical Defense`, `Gel / Magical Hit Rate`, `Metal / Magical Evasion Rate` (strings `0x47d758 .. 0x47d5ec`; the value is the row's level, so the percent equals the level). Colour (three bytes, channel order not known): `(0x80, 0xc0, 0xe0)` for a positive level, `(0xe0, 0xe0, 0xe0)` for 0, `(0, 0, 0xe0)` for a negative one (red in OpenFlare's reading of the bar). **When the level is exactly 10** a second
      line is appended and the pair rule applies: rows 0/1 (Fire, Water) `"Maximum HP      +10%"`, rows 2/3 `"Speed of Attack +10%"`, rows 4/5 `"Maximum MP      +10%"`, rows 6/7
      `"Speed of Chant  +10%"` (only if the partner pole's level is 10 as well for the checks the code makes: row 0 needs `param_13 == 10`, row 1 `param_12`, ... i.e. **both poles of
-     the pair at 10**; confirmed 2026-12-11: the same rule is applied by the stat recompute `0x44ea60`, which adds 10 % of base to max HP (`+0x1a0`) for Fire and Water both at 10, to the attack-speed stat (`+0x198`) for Earth and Thunder, to max MP (`+0x1a8`) for Holy and Dark, and to the spell-speed stat (`+0x2cc`) for Gel and Metal; OpenSF has it in `pstat.c`).
+     the pair at 10**; confirmed 2026-12-11: the same rule is applied by the stat recompute `0x44ea60`, which adds 10 % of base to max HP (`+0x1a0`) for Fire and Water both at 10, to the attack-speed stat (`+0x198`) for Earth and Thunder, to max MP (`+0x1a8`) for Holy and Dark, and to the spell-speed stat (`+0x2cc`) for Gel and Metal; OpenFlare has it in `pstat.c`).
   2. **Next Level**: mouse in x 0xab..0x138, y 0x3b..0x55 and level != 100: the box `"Next Level"` followed by the number `T13[level - 1]` (exp needed for the next level) in the same text
      style, drawn with `0x405590` at x `0x9f + 6 * len`, y 0x4f.
   3. The status pattern 0x39 (the alignment marker on the compass) at `(0x50 + align_x * 0x30 / 20000, 0x14a - align_y * 0x30 / 20000)` with a pulsing tint `(+0xa0a4 % 0x32) * 1000 / 0x19`
@@ -455,7 +455,7 @@ damage(A, T):                                      (A = attack, T = target)
   indexed by `resist[A.word[0x20] + 10]`; for a **trap** (`word 0x20 = -1`) the index `T.resist[-1]` is `T.word[4]` (the player's
   magic defense, see formats.md). The attack's word `0x20` for enemies is the enemy's own plain element (the blow creator stores
   `+0xd8` there, **not** `+1`; the `r2` note that the tag is "element + 1" is wrong for the enemy blow: `0x45a2f0` writes `this+0xd8`).
-* Spell case on the **player**: confirmed `T.word[4] * T11[..] / 10` is the player's magic defense x resist; OpenSF matches.
+* Spell case on the **player**: confirmed `T.word[4] * T11[..] / 10` is the player's magic defense x resist; OpenFlare matches.
 * Division is C integer division truncating toward zero (all operands non-negative apart from the final subtraction).
 * The player's spells (`0x439730` etc.) build records with `word 1 = 3`, `word 0 = 0`, `word 4 = T17[col 0] + Pl+0x1c4` (min 1),
   `word 5 = Pl+0x1c8`, words 6..13 from `0x44fca0`, `word 0x1f = Pl+0x34 (level)`, `word 0x20 = T19[spell]` (the spell element), `word 0x24 = T18[...] + Pl+0x1cc` (magic hit);
@@ -464,7 +464,7 @@ damage(A, T):                                      (A = attack, T = target)
 ### 8.2 `0x413e00(hit, evasion)`
 
 `chance = hit - evasion`, clamped to `[0x14, 0x62]` = **[20, 98]**; true when `rand() % 100 < chance`. One `rand()`.
-(OpenSF `sf_combat_roll_hit`; same.)
+(OpenFlare `sf_combat_roll_hit`; same.)
 
 ### 8.3 Experience and kills: `0x4134a0(enemy, kill_kind, killer_id)` (called when an enemy dies; `this` = UI)
 
@@ -560,7 +560,7 @@ Let `P` = the local player object (`0x434c90(DAT_0048ce0c, 0x434cd0)`), `i` its 
 * **`0x4143c0(posA, boxA, posB, boxB)`: the gap** (confirmed): with `A = pos + box` rectangles: if they are separated horizontally (`B.right < A.left` or `A.right < B.left`, strict): if they overlap
   vertically (inclusive) the gap is `min(|A.left - B.left|, |A.right - B.left|, |A.left - B.right|, |A.right - B.right|) - 1`; otherwise it is the corner distance
   `int(hypot(dx, dy)) - 1` with `dx` from the facing edges and `dy` likewise, **clamped to >= 0**. If not separated horizontally but separated vertically: the same min over the four
-  vertical edge distances `- 1`. Overlap: 0. (OpenSF `sf_ai_gap` equals this.)
+  vertical edge distances `- 1`. Overlap: 0. (OpenFlare `sf_ai_gap` equals this.)
 * `0x4145b0(map, ignore_charno, pos, box, only_walls, kind_mask, mode)` ("is the area free"): `rect = pos + box`; any wall object (`0x427af0` block) intersecting it (judgement list
   with `mode`) -> blocked; if `only_walls == 0`: the character block (`0x427ad0`): every object whose character number is not `ignore_charno` blocks when: a player (0..3) and `kind_mask & 1`; or an
   object class 0 and `kind_mask & 2` (and, in `mode 1`, only if its `+0xf8 != 1`), class 1 & 4, class 2 & 8, class 4 & 0x10, class 3 & 0x20, class 5 & 0x40. Then every ground cell (cell rect

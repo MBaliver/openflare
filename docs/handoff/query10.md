@@ -1,7 +1,7 @@
 # Round 10 follow-ups of resid10 (query10): objects order, box-query order, the load frame
 
 Branch `worktree-agent-a62ed49f7eaac7b27` (resid10 `worktree-agent-a5e041e79f782c2a4` merged first). Sandbox
-`~/.cache/opensf-work/query10` (display base 1200; `wb`/`wa`/`wf`/`wd1`/`wd2` are OpenSF-only work dirs, `src-before` is the
+`~/.cache/opensf-work/query10` (display base 1200; `wb`/`wa`/`wf`/`wd1`/`wd2` are OpenFlare-only work dirs, `src-before` is the
 merge state, `src-a2` the tree after the first two fixes, `src-a3` the final tree).
 
 ## Commits
@@ -11,8 +11,8 @@ merge state, `src-a2` the tree after the first two fixes, `src-a3` the final tre
 
 ## Findings (original addresses)
 1. **en_ranged frame 452 (objects pass order).** Two goblins' arrows reach the player in the same tick. `0x429ce0` ticks the
-   option objects (40000000+) in the order made; OpenSF walked its missile slots, which get reused. The original rolled the
-   older arrow first (hit 200 against evasion 80, 98 %) and both hit; OpenSF rolled the other one first (hit 170, 90 %) on
+   option objects (40000000+) in the order made; OpenFlare walked its missile slots, which get reused. The original rolled the
+   older arrow first (hit 200 against evasion 80, 98 %) and both hit; OpenFlare rolled the other one first (hit 170, 90 %) on
    the same `rand()` value 93 and missed. Nothing in walker7/combat8 broke it: the slot order matched the order made by
    chance in enemy-ai round 2's run. `game_tick_objects` now takes the live objects by `serial`, smallest first; one made
    during the pass comes last and runs in it (as in `0x429ce0`), unless `born_in_pass` says otherwise. en_ranged 450 -> 571/571.
@@ -23,7 +23,7 @@ merge state, `src-a2` the tree after the first two fixes, `src-a3` the final tre
    the enemies from no file by slot. The same helper does the volley gather and the enemies' tick order in sfplay.c.
    Where it shows: `query_hole.in` (Warrior 50, an Enemy Hole as file entry 0 beside the player, a goblin entry 1 that walks
    up to it, Explosion twice). The original rolls the hole first, then the goblin: `0x413e26`, `0x412b2a`, `0x413e26`,
-   `0x412b2a`, the goblin's stagger `0x4598cb` last (frames 74 and 126). OpenSF before put the goblin first, with its stagger
+   `0x412b2a`, the goblin's stagger `0x4598cb` last (frames 74 and 126). OpenFlare before put the goblin first, with its stagger
    draw in the middle. The index-based score is 559/559 both before and after: the draw count is the same, only the callers
    differ. Read the callers to see it.
 3. **Event lag: the cause was the load frame, not window presses.** Treating a press on the ESC window as lag 0 fixed `warp`
@@ -31,7 +31,7 @@ merge state, `src-a2` the tree after the first two fixes, `src-a3` the final tre
    and saves in frame 586, which is the same step as a world click, so it needs the same lag. `warp` differs because of its
    map load. The original loads in a frame of its own: the frame counter `+0xa0a4` moves, and that frame has only the save
    key `0x44c9b2` and the item rolls, with no world tick and no sparks (warp: frame 48 is the trigger, 49 the load, 50 the
-   next sparks). OpenSF loads at the end of the trigger's tick, so after every warp or respawn its tick number was one behind
+   next sparks). OpenFlare loads at the end of the trigger's tick, so after every warp or respawn its tick number was one behind
    the original's frame number, and every event after a load acted one frame late. sfplay now counts the load as a tick of
    the replay clock (`replay_ticks++` in the warp block). The game's timing and the draw indices do not change. With this,
    one lag (1) fits every press: warp 474 -> 475/475. death, female_death and boss_dusty_death now keep lag 1 instead of 0,
@@ -58,11 +58,11 @@ merge state, `src-a2` the tree after the first two fixes, `src-a3` the final tre
 (death..boss_dusty_death "before" = the tree after the first two fixes, which leave the replay clock alone.)
 
 ## Still open
-- The other ties against the box query's order are not modelled: player against companion for an enemy missile (OpenSF:
+- The other ties against the box query's order are not modelled: player against companion for an enemy missile (OpenFlare:
   the player wins a tie), and solid scenery against an enemy (`scenery_nearest`: the enemy wins a tie; in block order the
   scenery, 10000000+, comes first). Exact ties are rare.
 - `sites.py --score` compares draw indices only. A swap of two same-sized draw groups, like query_hole before the fix, does
-  not show in it. A caller check would need an address map from OpenSF's functions to the original's.
+  not show in it. A caller check would need an address map from OpenFlare's functions to the original's.
 - The stored runs of other scenarios with a warp or a respawn were not rerun. Their kept lag may move from 0 to 1 (it did
   for the three death scenarios, with the same scores).
 - No unit test for the objects-pass order; en_ranged in the harness covers it.

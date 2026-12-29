@@ -2,7 +2,7 @@
 
 Source: `ShadowFlare.exe` (Ghidra decomp, `.orig.bak` disassembly where noted), read
 2026-12-10. `confirmed` = read in the function, `guess` = inferred. Struct offsets
-are in `r3b-structs.md`; where OpenSF differs: `r3b-divergences.md`. Network
+are in `r3b-structs.md`; where OpenFlare differs: `r3b-divergences.md`. Network
 branches (`DAT_00482db0`: 0 single player, 1 host, 2 client) are described only
 as far as they change single-player play; the network handlers (0x418600..0x41cbe0)
 are listed in one table.
@@ -112,7 +112,7 @@ normal play (confirmed: `DAT_0048d8bc` has a single reference in the whole exe, 
 
 All run only in network mode; single player never executes them. Each packet
 has a "line" (0 world/game, 1 per-player stream, 2 object messages) and an
-"info id". Handlers are listed with what they change; they matter for OpenSF only
+"info id". Handlers are listed with what they change; they matter for OpenFlare only
 if multiplayer is ever added. Confirmed by reading.
 
 | addr | name | what |
@@ -624,7 +624,7 @@ rows 0..12 column 0 into `+0x38, +0x3c, +0x40, +0x48, +0x50, +0x54, +0x58, +0x64
 box `+0x2e8..+0x2f4` = (-80, -80, 79, 79); `+0x2d8 = 1`; `+0x127c = -1`; `+0x1280 = -1`; `+0x155c = -1`; effect-anim ids `+0x354/+0x358 = 500`, `+0x35c..+0x368 = 503, 504, 501, 502`; the body sheet `+0x33c/+0x340` = 600 (sex 1; extra ids 603, 604, 601, 602)
 or 700 (703, 704, 701, 702); one tint cell array per part of that sheet (int 1 and three shorts 1000).
 
-## 15. Save writer `0x44b580` (confirmed; OpenSF `sf_ssv_serialize` matches the encoding)
+## 15. Save writer `0x44b580` (confirmed; OpenFlare `sf_ssv_serialize` matches the encoding)
 
 File = 16-byte tag `ShadowFlare0005` + the 0x160-byte record (`+0x10`) + int body length + one random byte (`rand() & 0xff`) + int checksum + body. The body: the 11 equipment slots in the order
 `+0x4f4, +0x4e8, +0x4ec, +0x4f8, +0x4f0, +0x4fc, +0x500, +0x504, +0x508, +0x50c, +0x510` (flag 0/1, then kind, number, flag `0x427b40`, 8 bytes, record length `0x465ea0`, record `0x465f20`);

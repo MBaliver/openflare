@@ -105,7 +105,7 @@ int pack_find(const sf_inv *inv, int w, int h, int keep, int *gx, int *gy) {
     return 0;
 }
 
-/* OpenSF "Sort Button": the list's items by category, then the bigger first, then the item; packed on a scratch grid
+/* OpenFlare "Sort Button": the list's items by category, then the bigger first, then the item; packed on a scratch grid
  * the way the list fills (the backpack column by column, the others row by row). Only the cells change, never the
  * entries' order. Returns 0, nothing changed, when they would not all fit. */
 static const sf_inv *g_sort_inv;
@@ -374,7 +374,7 @@ void inv_init(sf_inv *inv, const sf_item_bank *b) {
             }
 }
 
-/* The item bank entry of a save record, or NULL for one OpenSF keeps as is. */
+/* The item bank entry of a save record, or NULL for one OpenFlare keeps as is. */
 const sf_item *save_item(const sf_item_bank *b, const sf_ssv_item *e) {
     if (e->cat < SF_ITEM_WEAPON || e->cat > SF_ITEM_MISC) return NULL;
     return sf_ibn_find(&b->ibn, (sf_item_cat)e->cat, e->id);
@@ -1297,7 +1297,7 @@ void game_resurrect(sf_game *g, int32_t ch, int32_t x, int32_t y, int32_t dir) {
     const int revived = slot >= 0 ? w->enemies[slot].net_revive : 0; /* +0x1e4 counts on */
     for (int i = 0; slot < 0 && i < MAX_ENEMIES; i++)
         if (!w->enemies[i].active) slot = i;
-    if (slot < 0) return; /* OpenSF keeps MAX_ENEMIES at once */
+    if (slot < 0) return; /* OpenFlare keeps MAX_ENEMIES at once */
     const sf_mct_char *src = &w->mct.enemies[mi];
     if (sf_mct_char_bodiless(src)) {
         world_place_hole(w, slot, mi);
@@ -1717,7 +1717,7 @@ void game_command(void *user, int32_t opcode, const int32_t *args, int nargs) {
     case SF_SCS_OP_MEMORIZEMAGIC: /* spell: learned (flag 3), at the level it already has */
         if (nargs >= 1 && args[0] >= 0 && args[0] < SF_PSTAT_NSPELLS) {
             g->ps.spell_flags[args[0]] = 3;
-            if (g->ps.spell_level[args[0]] < 1) g->ps.spell_level[args[0]] = 1; /* OpenSF's guard */
+            if (g->ps.spell_level[args[0]] < 1) g->ps.spell_level[args[0]] = 1; /* OpenFlare's guard */
         }
         break;
     case SF_SCS_OP_GETEXPERIENCE: { /* percent of what this level asks for; at most one level */
@@ -1947,7 +1947,7 @@ void game_command(void *user, int32_t opcode, const int32_t *args, int nargs) {
         g->vis_click = 0;
         /* Campaign finale: Ep1 epilogue (STARTVISUAL 0 after Quest 10 / Save 11 clear)
          * or Ep4 epilogue (STARTVISUAL 6). */
-        /* OpenSF's "Credits after the Last Epilogue" (off by default): the original
+        /* OpenFlare's "Credits after the Last Epilogue" (off by default): the original
          * just shows the picture and the game goes on */
         if (OSF_OPT(end_credits) &&
             ((args[0] == 0 && (g->globals.quest[10] == 2 || g->globals.save[11] == 2)) ||
@@ -2152,7 +2152,7 @@ static int gold_room(const sf_inv *inv, const sf_item *git) { /* could pickup_go
     return pack_find(inv, item_w(git), item_h(git), 0, &gx, &gy);
 }
 
-/* OpenSF "Pick Up Gold by Walking Over It": every settled gold drop whose box the player's box at (px, py) touches is
+/* OpenFlare "Pick Up Gold by Walking Over It": every settled gold drop whose box the player's box at (px, py) touches is
  * taken as a click would take it (game_pickup); not with the item window open (gold would go to the hand). Returns
  * how many were taken. */
 int game_auto_gold(sf_game *g, int32_t px, int32_t py, sf_audio *au) {
@@ -2442,7 +2442,7 @@ int game_cast_wait(const sf_game *g, const sf_caf *caf, int spell, int dir) {
         for (int i = 0; i < l->ncells && blow < 0; i++)
             if (l->cells[i].status & SF_CELL_EVENT) blow = i;
     }
-    if (blow < 0) blow = caf_len(caf, chart, dir) / 2; /* OpenSF's: no blow frame marked */
+    if (blow < 0) blow = caf_len(caf, chart, dir) / 2; /* OpenFlare's: no blow frame marked */
     double pace = game_cast_rate(g, spell);
     return pace > 0.0 ? (int)((double)blow / pace) : blow;
 }
@@ -2838,7 +2838,7 @@ int body_walk_step(const sf_game *g, int self_kind, int self, sf_walk *w, double
     return moved ? 0 : -1;
 }
 
-/* The keyboard walk (an OpenSF extra, the engine has none): the swept move with the player's box
+/* The keyboard walk (an OpenFlare extra, the engine has none): the swept move with the player's box
  * toward (tx, ty), sliding along an axis when the straight line is cut short. */
 void player_step_free(const sf_game *g, double *x, double *y, double tx, double ty, double dist, int *dir) {
     double dx = tx - *x, dy = ty - *y, d = sqrt(dx * dx + dy * dy);
@@ -4152,7 +4152,7 @@ void world_enemy_order(const sf_world *w, int ord[MAX_ENEMIES]) {
  * The engine's box query (RKC_RPGSCRN_OBJECTBLOCK::SetJudgementObject, RKC_RPGSCRN 0x10005cb0) walks
  * the map's judgement list from its head and puts each hit at the head of its answer, so the answer
  * runs oldest object first. The map loader builds every Scenario.Mct enemy in file order (character
- * 14000000 + n) and an object is never rebuilt (RESSURECT reuses it): file order, not OpenSF's slot
+ * 14000000 + n) and an object is never rebuilt (RESSURECT reuses it): file order, not OpenFlare's slot
  * order (bodiless ones sit in the last slots). Returns how many; with none the shot is the ordinary one. */
 int game_volley_collect(const sf_game *g, int *ids) {
     int ord[MAX_ENEMIES], n = 0;
@@ -5888,7 +5888,7 @@ void partner_setup(sf_game *g) {
         if (load_char(dir, "Animation", &pt->ca) != 0) { pt->active = 0; return; }
     }
     pt->look = look;
-    if (g->pet.leaving > 0) { /* OpenSF: off to town, a map change cuts the leap short */
+    if (g->pet.leaving > 0) { /* OpenFlare: off to town, a map change cuts the leap short */
         g->pet.leaving = 0;
         g->pet.away = PET_TRIP_TICKS;
     }
@@ -5976,7 +5976,7 @@ int partner_free(const sf_game *g) {
 int partner_show_status(sf_game *g) {
     sf_dlg *d = g->dlg;
     /* 0x4507a0 first frees the previous status balloon (+0x1280) and makes a new one; it asks nothing else of
-     * the window list, so only another kind of text box stands in the way (OpenSF's one dialog slot). */
+     * the window list, so only another kind of text box stands in the way (OpenFlare's one dialog slot). */
     if (!d || (d->open && !d->status) || !partner_free(g)) return 0;
     memset(d, 0, sizeof *d);
     if (!game_partner_live_sheet(g, d->text, sizeof d->text)) return 0;
@@ -7017,7 +7017,7 @@ static int game_cast(sf_game *g, int from_player, int shooter, int slot, int spe
     return game_cast_own(g, &c, tx, ty);
 }
 
-/* A learned spell OpenSF knows how to cast. */
+/* A learned spell OpenFlare knows how to cast. */
 int game_spell_ok(const sf_game *g, int spell) {
     return spell >= 0 && spell < SF_PSTAT_NSPELLS && g->ps.spell_flags[spell] != 0 &&
            sf_spell_look_of(spell)->shape != SF_SPELL_NONE;

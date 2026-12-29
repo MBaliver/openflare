@@ -3,7 +3,7 @@
 Branch `worktree-agent-adf03ef5677af386b`, built on master e501d0f with warrior10 (`worktree-agent-a126bbb2365d9a118`) merged.
 Sandbox `~/.cache/opensf-work/drops10`; its game, pfx and seed come from baseline-1214. A second sandbox, `drops10/b`, holds
 fresh original runs of `death_act`, `death`, `death_w5` and `female_death`, all with `input.log`. `batch.sh MODE TAG SCEN...`
-runs the scenarios one after another (`DW=` picks the sandbox, `SFPLAY=` the binary) and keeps each OpenSF run as
+runs the scenarios one after another (`DW=` picks the sandbox, `SFPLAY=` the binary) and keeps each OpenFlare run as
 `osf.TAG`. `score.sh SANDBOX TAG BIN SCEN...` scores those runs. `before/sfplay` is the binary from before the changes and
 `build-final/sfplay` the one from after. `asan/` is the ASan/UBSan build.
 
@@ -25,17 +25,17 @@ runs the scenarios one after another (`DW=` picks the sandbox, `SFPLAY=` the bin
 2. **A killed enemy keeps its body until its own first dying tick.** The enemy tick runs the state (`0x459290`), then the
    vtable `+0xc` slot update (`0x45924a`, which calls `0x459f60`). That update turns the judgement status off only once
    `+0x258` is set, and `0x45bec0` sets `+0x258` on the first dying tick (`0x45bf9e`). In boss_gargoyles frame 228, the
-   blow kills gargoyle 5, and gargoyle 3 (which ticks earlier) still has its x step stopped by 5's box. OpenSF dropped the
+   blow kills gargoyle 5, and gargoyle 3 (which ticks earlier) still has its x step stopped by 5's box. OpenFlare dropped the
    body at the blow, so gargoyle 3 was a tick ahead from there on. Fix: `game_bodies` skips a dead enemy only when its
    `death_t != 0`.
 3. **The respawn now has the same load tick as a gate.** On the last frame of the fall, `0x435b60` checks
    `+0x320 >= 0x78` and sets `+0x43c = 1` (`0x435df4`), the same request a gate makes. `0x41e4f0` checks `+0x43c` at its
    start (`0x41e825`): it then loads (`0x41c9a0`) and returns, so that tick does only the load. In `death`, frame 733 asks
-   for the respawn, frame 734 is the sparkless load and frame 735 is the town. OpenSF's wait (`pdie_wait >= DEATH_WAIT`) was
-   already right, but OpenSF had no rest tick, which put the town one tick early. Fixes:
+   for the respawn, frame 734 is the sparkless load and frame 735 is the town. OpenFlare's wait (`pdie_wait >= DEATH_WAIT`) was
+   already right, but OpenFlare had no rest tick, which put the town one tick early. Fixes:
    - `warp_rest` now applies to the respawn too.
    - A warp still pending at the next ticked frame makes that tick the load tick (`load_tick`). Before, on a loaded
-     machine, where every frame ticks, OpenSF ran load + world + rest instead of load + world.
+     machine, where every frame ticks, OpenFlare ran load + world + rest instead of load + world.
 4. **death_w5 does not test the respawn.** It never falls in the original: there is no `0x435c5f` draw in either run.
 
 ## Scores (non-spark draws index for index, `sites.py --seq`, same stored original run before and after)

@@ -7,16 +7,16 @@ Details and addresses: docs/formats.md, "Differential run, walker round 10".
 The walker (`0x454930`, and the jitter in `0x454310`) is not the cause in any of the four cases. It is unchanged.
 
 1. **area_01000002: the enemies' tick order** (`0x429ce0`).
-   - The objects pass ticks enemies by number, 14000000 + the Scenario.Mct record **id**. OpenSF used the file order.
+   - The objects pass ticks enemies by number, 14000000 + the Scenario.Mct record **id**. OpenFlare used the file order.
    - 01000002 lists its nests' groups (ids 30000.., 30100..) before ids 0..35, so the wander-goal draws
      (`0x4545d5`, `0x4545eb`) went to the wrong enemies.
    - Enemy 47 (id 32) took the last pair instead of the second. In the original it walks +14/+15 x to (86848,24131);
-     in OpenSF it walked -14 x to (86315,24050).
+     in OpenFlare it walked -14 x to (86315,24050).
    - Fix: sfplay.c sorts the enemy pass by id (bats without a record go last, in slot order).
 2. **pickup, boss_earth, boss_purgatory: event timing of the stored runs.**
    - pickup: the "slide" at y 5309 is a straight approach (its y step truncates to 0). The enemy aims at the player,
-     who starts walking 1..2 ticks later in the original than OpenSF fired the click.
-   - baseline-1214's run has no `orig/input.log`, so OpenSF used its `tick+N`.
+     who starts walking 1..2 ticks later in the original than OpenFlare fired the click.
+   - baseline-1214's run has no `orig/input.log`, so OpenFlare used its `tick+N`.
    - Fresh original runs with `input.log` match fully, on master as well as on this branch.
 
 ## Scores (non-spark draws index for index; before = master e501d0f, after = this branch, same original run)

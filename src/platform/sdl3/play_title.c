@@ -1175,8 +1175,8 @@ int play_title_crop(const char *gamedir, int saves, int del_slot,
         return -1;
     }
     sf_surface s = { fb, sw, sh, sw };
-    if (getenv("OPENSF_TITLE_ERROR")) { /* a reference shot of the network error page */
-        g_net_error = atoi(getenv("OPENSF_TITLE_ERROR"));
+    if (getenv("OPENFLARE_TITLE_ERROR")) { /* a reference shot of the network error page */
+        g_net_error = atoi(getenv("OPENFLARE_TITLE_ERROR"));
         g_net_error_ticks = 150;
     }
     render_title_frame(&s, st, NULL, 0, -1, -1);

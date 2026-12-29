@@ -58,7 +58,7 @@ static int load_lst(sf_map *m, const char *lst_path, const char *pattern_dir) {
     return rc;
 }
 
-/* OpenSF: 13 shipped maps (d01_01..06, f00_01..07) hold one forgotten barrel (00f_obj00.njp, pattern 11) at world
+/* OpenFlare: 13 shipped maps (d01_01..06, f00_01..07) hold one forgotten barrel (00f_obj00.njp, pattern 11) at world
  * 999507,13032, some 130000 pixels past the ground. Nothing that far out can be seen or touched: it is not read.
  * The scenery that only spills over a map's edge (up to 4000 pixels in the shipped files) stays. */
 static void drop_strays(sf_map *m) {

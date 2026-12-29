@@ -7,7 +7,7 @@
 /* Safety nets only: the original has no limit (a self-calling routine overflows its stack, a
  * loop never ends). No shipped script gets near them: the worst case over all 36 files is 243
  * commands in one run and 7 nested sentences, with no recursion (`sfplay --test-script` bounds
- * it). They only keep a damaged or modded script from hanging or crashing OpenSF. */
+ * it). They only keep a damaged or modded script from hanging or crashing OpenFlare. */
 enum {
     MAX_DEPTH = 64,
     MAX_STEPS = 200000,

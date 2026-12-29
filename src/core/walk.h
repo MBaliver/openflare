@@ -12,7 +12,7 @@ typedef struct {
     int slide;        /* +0x48: 0 straight, else the wall-follow's direction (1 up, 2 down, 3 left, 4 right) */
     int back;         /* +0x4c: the side the wall is on (the hint of the swept move) */
     int32_t start[2]; /* +8, +0xc: where the walk began */
-    /* OpenSF's own, for a mover whose speed is not a whole number a tick (the player's, which
+    /* OpenFlare's own, for a mover whose speed is not a whole number a tick (the player's, which
      * steps with the frame): the part of a step the engine's truncation (ftol) would drop is
      * carried to the next call. Off (0) the step is the engine's, truncated every call. */
     int smooth;

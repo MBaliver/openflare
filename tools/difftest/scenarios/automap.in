@@ -1,6 +1,6 @@
 # Field objects: the automap. Area 00000001 spawn 0: open the map (N), scroll it with the arrows, recentre (Enter),
 # walk with it open, close it, Save and Exit. Compared: the map window's pictures, the explored mask written on Save
-# and Exit (Save/M0000000100.msk against OpenSF's opensfM0000000100.msk), the save.
+# and Exit (Save/M0000000100.msk against OpenFlare's openflareM0000000100.msk), the save.
 # seed 00000001 0
 0     move 320 246
 100   shot a00

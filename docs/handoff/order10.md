@@ -14,16 +14,16 @@ Details and addresses: docs/formats.md, "Differential run, order round 10".
   - the options (`0x429dd0`) and the dropped items (`0x427970`) share one counter at map `+0x14`, from 40000000.
 - The type → class and constructor table is in `0x429600`. The scenery tick `0x45ddd0` and the item tick `0x458930` draw
   no `rand()`.
-- NPC ids are in file order in every shipped map (`tools/difftest/mctorder.py GAMEDIR`), so no sort is needed. OpenSF
+- NPC ids are in file order in every shipped map (`tools/difftest/mctorder.py GAMEDIR`), so no sort is needed. OpenFlare
   now ticks the NPCs before the enemies. No map has both wandering NPCs and enemies.
 - `game_tick_objects` now visits the options and missiles by creation serial, not by slot.
 - Class 0 in `0x4145b0` is the solid Mct scenery (EXST status plus the Mct rect, `0x45e080`; `SetJudgementObject`
-  `0x10005cb0`). OpenSF already had it as `nav->dyn`. Every only_walls 0 caller passes kind bit 2, and no caller uses
+  `0x10005cb0`). OpenFlare already had it as `nav->dyn`. Every only_walls 0 caller passes kind bit 2, and no caller uses
   mode 1. The portal probe and the companion's dash now pass walls_only 0, as the engine does; neither passes
   characters, so nothing changes in practice.
 - mage_scenery (new): the Plasma lane stops at the bench in both games. 727, no non-spark difference.
 
-## Score table (OpenSF-only reruns against the same stored original runs; before = b335eea, after = this branch)
+## Score table (OpenFlare-only reruns against the same stored original runs; before = b335eea, after = this branch)
 Every scenario scores the same before and after:
 
 | scenario | score |
@@ -62,12 +62,12 @@ Every scenario scores the same before and after:
 ## Open
 - A bolt and the scenery. The disassembly says the option flight (`0x45f0d8`, only_walls 1) skips the character
   block. But the original's bolt ends on the bench on the tick a walls-only sweep that includes `dyn` would end it
-  (hunter_scenery h04, h05). OpenSF keeps `dyn` in walls-only tests, which matches the pictures. A walls-only flight
+  (hunter_scenery h04, h05). OpenFlare keeps `dyn` in walls-only tests, which matches the pictures. A walls-only flight
   plus a touch of the box at the old spot ends the bolt one tick late. The scenery may also sit in the wall block
   `+0x40`; that is not checked.
-- 00010003 id 55002 has rect 0,0,0,0. OpenSF gives it a -40..39 box; the engine would test a 1x1 point.
-- Shots with target flags 4 would not stop on scenery. OpenSF does not keep the flags.
-- The original's hover highlight on scenery is not drawn by OpenSF.
+- 00010003 id 55002 has rect 0,0,0,0. OpenFlare gives it a -40..39 box; the engine would test a 1x1 point.
+- Shots with target flags 4 would not stop on scenery. OpenFlare does not keep the flags.
+- The original's hover highlight on scenery is not drawn by OpenFlare.
 
 ## Checks
 - Zero-warning build and ASan/UBSan build; ctest 2/2 on both.

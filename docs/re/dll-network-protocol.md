@@ -263,7 +263,7 @@ the client. There are no callbacks and no error codes.
 | checksums / sequence checks / keep-alive / version | none |
 | login | optional, unused by the game (3.3) |
 
-## 9. Implementation notes for OpenSF (phase 5)
+## 9. Implementation notes for OpenFlare (phase 5)
 
 - Interop minimum: section 2 (6 sockets), section 3 (handshake order), section 4 (acks), section
   5 (frames). Skipping the acks makes the original block forever in `RecvSub(4)`.
@@ -276,6 +276,6 @@ the client. There are no callbacks and no error codes.
 - Tests (phase 5, milestone 1): `tests/net_test.c` (byte-exact layouts, the handshake transcript of sections 3-5
   in memory, full host + 2 clients), `tests/net_io_test.c` (two sessions over real 127.0.0.1 sockets). Interop
   with the original was run once in each direction inside a private network namespace (`unshare -Urn`, only
-  `lo`, because the original's server binds 0.0.0.0): the original accepted a six-socket OpenSF client (handshake
-  and acks exactly as in sections 3-5) and an OpenSF host accepted the original's client; see `docs/net-design.md`
+  `lo`, because the original's server binds 0.0.0.0): the original accepted a six-socket OpenFlare client (handshake
+  and acks exactly as in sections 3-5) and an OpenFlare host accepted the original's client; see `docs/net-design.md`
   section 9. Never run the original against a real network.

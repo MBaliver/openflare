@@ -65,7 +65,7 @@ enum {
     NSTORES = 10, STORE_W = 9, STORE_H = 10, /* the storage: ten tabs of 9 x 10 */
     STORE_LIST0 = 10,                /* sf_cell.list of storage tab 0 */
     WH_LIST = STORE_LIST0 + NSTORES, /* the warehouse the item window's transfer box fills */
-    PET_LIST = WH_LIST + 1,          /* OpenSF: the companion's bag, a grid like the backpack's */
+    PET_LIST = WH_LIST + 1,          /* OpenFlare: the companion's bag, a grid like the backpack's */
     SPEC_LIST0 = 4, NSPEC = 4,       /* sf_cell.list of the four special-item lists */
     MAX_BAG = PACK_W * PACK_H + BELT_W * BELT_H + (NSTORES + 1) * STORE_W * STORE_H + NSPEC * PACK_W * 2 +
               PACK_W * PACK_H,
@@ -407,7 +407,7 @@ typedef struct {
     int active;
     int32_t x, y;
     int32_t rect[4];
-    int rect_empty;      /* the Mct box is empty: rect is OpenSF's +-40 stand-in, the display object sorts as the point (x, y) */
+    int rect_empty;      /* the Mct box is empty: rect is OpenFlare's +-40 stand-in, the display object sorts as the point (x, y) */
     char name[64];
     int is_anim;
     int anim_or_pat;
@@ -557,7 +557,7 @@ typedef struct {
     int shield_on[2], shield_t[2], shield_asset[2]; /* Magic Shield (+0x1628) and Counter Burst (+0x1630) glows: option 11000240 / 11000250 (0x444a20, 0x444b00) */
     int aura_on[3], aura_t[3]; /* Power, Berserker, Energy Shield auras (0x4448b0, 0x444960, 0x444be0) and their frame counters */
     int tick;                 /* 33 ms ticks, for blinking and the two animations */
-    int belt_press[BELT_W * BELT_H]; /* OpenSF: ticks left of a belt pocket's pressed look after a use */
+    int belt_press[BELT_W * BELT_H]; /* OpenFlare: ticks left of a belt pocket's pressed look after a use */
     const sf_item *belt_press_it[BELT_W * BELT_H]; /* what it shows then (the pocket may be empty by now) */
     sf_econ_state belt_press_st[BELT_W * BELT_H];
     /* The item on the cursor: a left click lifts one and puts it down. */
@@ -588,7 +588,7 @@ typedef struct {
      * extra + 1), like the DirectSound buffers RKC_DSOUND duplicates. */
     SDL_AudioStream **sfx_voice;
     int sfx_copies;
-    int sfx_log;              /* print every play decision to stderr (env OPENSF_SFX_LOG) */
+    int sfx_log;              /* print every play decision to stderr (env OPENFLARE_SFX_LOG) */
     const char *why;          /* what the next play is for, for that log (see audio_why) */
     int muted;
     int unfocused;            /* the window is not the foreground one (see audio_set_focus) */
@@ -801,7 +801,7 @@ typedef struct sf_game {
     int32_t mask_scen;        /* scenario number of `mask`, -1 = none */
     int vanilla_masks;        /* started from the game's own save: its masks apply */
     int write_vanilla_masks;  /* the session's save is a game slot (Save/000N.Ssv) written back to: the masks go to
-                               * the original's Save/M<id>00.msk, as at 0x4181d0; else to Save/opensfM<id>00.msk */
+                               * the original's Save/M<id>00.msk, as at 0x4181d0; else to Save/openflareM<id>00.msk */
     sf_upd map_pic, map_icon;
     int has_map_pic, has_map_icon, map_open, map_sx, map_sy, map_tick;
     int map_flash; /* the frame's pulse counter (+0xa994): counts only the ticks the map window is drawn, 0..59 */
@@ -853,30 +853,30 @@ typedef struct sf_game {
 } sf_game;
 
 
-/* range_box: SFlare.Cfg field 8, the ON/OFF on the "Click Range" row; OpenSF
+/* range_box: SFlare.Cfg field 8, the ON/OFF on the "Click Range" row; OpenFlare
  * lets it show or hide the box around the cursor (the original always draws it).
  * save_image: field 6, "Save Image at Game End": the load screen's picture is
  * taken when the game is saved and left.
- * The rest are OpenSF's own, on the "OpenSF Options" page of the ESC menu:
+ * The rest are OpenFlare's own, on the "OpenFlare Options" page of the ESC menu:
  * sfx_mix, off by default: each sound at its own volume instead of the
  * original's single effect volume. (A "Steady Attack" switch lived here: the original has no blow
- * shake, so it was removed; opensf-video.cfg keeps its slot, read and ignored, written as 0.) dbl_click, off by default:
+ * shake, so it was removed; openflare-video.cfg keeps its slot, read and ignored, written as 0.) dbl_click, off by default:
  * a double left click equips, uses, moves or buys an item (the original only
  * has the right click). end_credits, off by default: the campaign's last
  * epilogue saves, rolls the credits and returns to the title (the original
  * shows the epilogue and goes back to the game). usable_hint, on by default: a
  * usable scenery object (a chest, a lever) under the cursor is tagged "Use"
  * when it has no name of its own (the original shows the pick box and draws
- * the hovered object lighter, as OpenSF always does). belt_press, on by default: a belt pocket's icon is drawn pressed (1 px down and
+ * the hovered object lighter, as OpenFlare always does). belt_press, on by default: a belt pocket's icon is drawn pressed (1 px down and
  * right, 35 % darker) for 150 ms when its item is used (the original shows nothing). The I / II buttons of
  * the item window are the original's (0x406aa0: a left click swaps the weapon set, a right click on the
- * active set's button locks its slot; no switch, the 19th number of the file is retired). fixed_walk, off by default: OpenSF's old fixed walk and run strides and
+ * active set's button locks its slot; no switch, the 19th number of the file is retired). fixed_walk, off by default: OpenFlare's old fixed walk and run strides and
  * animation paces for every character instead of the engine's (trunc(W[r] * 20) units a tick from
  * the walking-speed stat, 0x450080).
  * close_btn, off by default: the window's close button quits (the original ignores it: WM_CLOSE returns 0 in 0x402b30,
  * so the game ends only through the ESC window and the title's EXIT). bg_sound, off by default: the sounds and the music keep playing while the window is not the
  * foreground one (the original's DirectSound buffers go silent then). smooth_cam, off by default: the camera follows the player smoothly and stops at the
- * map's edge (OpenSF's own); off, it is the engine's scroll: the player's pixel minus the screen point he
+ * map's edge (OpenFlare's own); off, it is the engine's scroll: the player's pixel minus the screen point he
  * stands on, no clamp, no easing (cam.h). */
 typedef struct {
     int objects, shadow, darkness, range, prio[5], range_box, save_image, sfx_mix;
@@ -884,9 +884,9 @@ typedef struct {
     int fixed_walk;
     int bg_sound, close_btn;
     int balloon_on_screen; /* off by default: a talk balloon sits where the engine puts it (0x417300), even partly off screen */
-    int latin1_accents;    /* on by default: text is Latin-1 with OpenSF's accent marks (pt_BR); off, the engine's own reading of the bytes (Shift-JIS) */
-    int help_extra;        /* off by default: the Help window has OpenSF's second page of extra keys (the original has one page) */
-    int path_assist;       /* off by default: a click walks over OpenSF's A* path (the original has none: its walker heads straight for the click and follows walls) */
+    int latin1_accents;    /* on by default: text is Latin-1 with OpenFlare's accent marks (pt_BR); off, the engine's own reading of the bytes (Shift-JIS) */
+    int help_extra;        /* off by default: the Help window has OpenFlare's second page of extra keys (the original has one page) */
+    int path_assist;       /* off by default: a click walks over OpenFlare's A* path (the original has none: its walker heads straight for the click and follows walls) */
 } play_opt;
 extern int g_hud_bag_full; /* inv.tick + 1 of the last pickup refused for want of room (0 = none): hud_warnings */
 extern play_opt g_opt;
@@ -928,23 +928,23 @@ enum { CARD_HIT_X = 230, CARD_STAND_X = 336, CARD_BTN_Y = 338, CARD_BTN_W = 98, 
 
 enum {
     /* the original's ESC window (0x4103c0): six toggles, the click range size and priority rows,
-     * the two volume sliders, five buttons; MR_OPENSF is OpenSF's one extra button */
+     * the two volume sliders, five buttons; MR_OPENFLARE is OpenFlare's one extra button */
     MR_SCREEN, MR_OBJECTS, MR_SHADOW, MR_DARK, MR_SAVE_IMAGE, MR_RANGE_BOX,
     MR_RANGE, MR_PRIO,
     MR_SFX, MR_BGM,
-    MR_MISSIONS, MR_MAP, MR_HELP, MR_SAVE_TITLE, MR_SAVE_QUIT, MR_OPENSF, MR_ROWS,
+    MR_MISSIONS, MR_MAP, MR_HELP, MR_SAVE_TITLE, MR_SAVE_QUIT, MR_OPENFLARE, MR_ROWS,
     MENU_ROW = 18,
 };
 
-/* the "OpenSF Options" page: OpenSF's own switches, apart from the original's */
+/* the "OpenFlare Options" page: OpenFlare's own switches, apart from the original's */
 enum { OR_SCREEN, OR_ASPECT, OR_SIZE, OR_SFX_MIX, OR_DBL_CLICK, OR_END_CREDITS, OR_USABLE_HINT,
        OR_BELT_PRESS, OR_SMOOTH_CAM, OR_FIXED_WALK, OR_BG_SOUND, OR_CLOSE_BTN, OR_BALLOON, OR_LATIN1, OR_HELP_EXTRA, OR_PATH, OR_KEYS, OR_SAVE, OR_EXIT, OR_BACK, OR_ROWS,
        /* osf_walk's other answers: the section tabs (*value = the section), an OSF_EXTRAS switch (OR_X0 + its index) */
        OR_TAB = OR_ROWS, OR_X0 };
 
-/* ---- OpenSF extras: quality-of-life switches (opensf-extras.cfg, key=value) ----
+/* ---- OpenFlare extras: quality-of-life switches (openflare-extras.cfg, key=value) ----
  * One line declares a switch: X(field, "English label", section, default, class). The field is also its key in
- * opensf-extras.cfg and, as "ui.x_<field>", its translation key. Additions are off by default (0),
+ * openflare-extras.cfg and, as "ui.x_<field>", its translation key. Additions are off by default (0),
  * fixes of what the user saw as faults of the original on (1); a crop run has them all off. Read them only
  * through OSF_X(field). With all of them off the game must be the same as without them (no engine rand(), no
  * change to the tick order). The class says what a switch does in a network session (docs/net-design.md 9g):
@@ -999,9 +999,9 @@ enum {
 };
 extern osf_extras g_x;
 extern osf_extras g_x_net; /* the hard switches the network session runs with, fixed when it starts */
-extern int g_osf_tab; /* the OpenSF Options page's section shown */
+extern int g_osf_tab; /* the OpenFlare Options page's section shown */
 #define OSF_X(f) (g_net_active && (int)OSF_CLS_##f >= OSF_HARD ? g_x_net.f : g_x.f)
-void extras_load(void);  /* opensf-extras.cfg of the working folder; unknown keys are ignored */
+void extras_load(void);  /* openflare-extras.cfg of the working folder; unknown keys are ignored */
 void extras_store(void); /* only after extras_load (crop runs never write it) */
 uint32_t extras_net_start(char *list, size_t sz); /* fixes g_x_net; the keys that are on, and their sf_net_mods_hash */
 int osf_x_count(void);
@@ -1081,7 +1081,7 @@ extern const sf_upd *g_balloon_art; /* Hukidasi.njp, NULL = drawn without corner
 extern int g_cam_x, g_cam_y;
 extern int g_game_ui;
 
-/* ---- OpenSF extra: camera zoom ("Camera Zoom" switch, Ctrl + wheel; play_ui.c) ----
+/* ---- OpenFlare extra: camera zoom ("Camera Zoom" switch, Ctrl + wheel; play_ui.c) ----
  * The world is drawn into a vw x vh view and scaled (nearest) onto the screen, the HUD 1:1 over it. The
  * player's screen point is the pivot. render_frame sets g_zv for the frame; mouse picking between frames
  * uses it. Off (the switch, or level 0): vw x vh is the screen, dx = dy = 0, every helper is the identity. */
@@ -1114,7 +1114,7 @@ void audio_music_start(sf_audio *au);
 /* Both return the copy that plays, or -1 when the sound is dropped. */
 extern long audio_log_tick;
 int audio_play_sfx(sf_audio *au, int id, float gain);
-/* Names the next sound for OPENSF_SFX_LOG (a string that outlives the call). */
+/* Names the next sound for OPENFLARE_SFX_LOG (a string that outlives the call). */
 void audio_why(sf_audio *au, const char *why);
 /* A sound placed in the world at (x, y), heard by a listener (the player)
  * at (lx, ly): dropped beyond SF_SFX_RANGE units unless `global`. */
@@ -1415,7 +1415,7 @@ void game_script_stop(sf_game *g);
 unsigned char next_latin1(const char **p);
 int sjis_lead(unsigned char c); /* RK_CheckSJIS */
 void draw_glyph(sf_surface *s, int x, int y, unsigned char code, uint32_t col);
-/* The engine's font (Font01.njp pattern 0), once loaded; NULL = OpenSF's own. */
+/* The engine's font (Font01.njp pattern 0), once loaded; NULL = OpenFlare's own. */
 extern const sf_upd *g_font;
 /* Font00.njp (MS Mincho), NULL until loaded; text_face(0) draws with it, text_face(1) with Font01
  * (the default). Returns the previous face. The engine uses Font00 for the character name box and
@@ -1520,7 +1520,7 @@ void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
                          const sf_i18n *i18n, const sf_dlg *dlg,
                          int hover_kind, int hover_idx, int mx, int my, const partner_t *pt);
 void win_text(sf_surface *s, int x, int y, const char *txt, uint32_t col);
-/* OpenSF's own pages wear the game's full window (Status.njp 10, the Mission List's, 640 x 412 above the bar): draws
+/* OpenFlare's own pages wear the game's full window (Status.njp 10, the Mission List's, 640 x 412 above the bar): draws
  * it with `title` as a heading when `s` is given; returns its left edge. Text goes from x + PAGE_L to x + PAGE_R. */
 enum { PAGE_L = 48, PAGE_R = 592, PAGE_TITLE_Y = 42, PAGE_TOP = 64, PAGE_FOOT = 350 };
 #define UI_WHITE 0xFFFFFFFFu  /* the ESC window's colours */
@@ -1552,7 +1552,7 @@ void draw_staff(sf_surface *s, int bar_h);
 void video_load(video_cfg *v, float *sfx, float *bgm);
 void video_store(const video_cfg *v, float sfx, float bgm);
 /* SFlare.Cfg, as the engine keeps it: the file read at start is remembered, the ESC window's choices are
- * written back on exit (0x401d10); the first time the old file is copied to SFlare.Cfg.opensf-bak.
+ * written back on exit (0x401d10); the first time the old file is copied to SFlare.Cfg.openflare-bak.
  * Returns 0 when written, 1 when the old file was copied too, -1 on failure. */
 void sfcfg_loaded(const sf_sfcfg *c);
 int sfcfg_save(const char *dir, const video_cfg *v, float sfx, float bgm);
@@ -1568,7 +1568,7 @@ int osf_walk(sf_surface *s, const sf_i18n *i18n, const video_cfg *v, int mx, int
 /* The ESC window keeps its toggles in local copies and commits them when it closes (0x4103c0). */
 void esc_toggle(const video_cfg *v, int row, int val);       /* row MR_SCREEN..MR_RANGE_BOX, val 0 = first cell */
 int esc_commit(video_cfg *v);                                  /* applies and forgets them; 1 = the screen mode changed */
-void esc_set_full(int full);                                   /* the OpenSF page changed the screen mode at once */
+void esc_set_full(int full);                                   /* the OpenFlare page changed the screen mode at once */
 /* The volume sliders: 0..200 px, -3000..0 hundredths of a dB (0 px = silence) as the original maps them. */
 float esc_pos_gain(int pos);
 int esc_gain_pos(float gain);

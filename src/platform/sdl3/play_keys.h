@@ -1,12 +1,12 @@
-/* Key bindings: OpenSF's own (the original has none). Every hotkey of the
+/* Key bindings: OpenFlare's own (the original has none). Every hotkey of the
  * game is an action with up to two inputs: a key, the wheel (vertical or
  * horizontal), the middle mouse button or buttons 4 and 5, each with or
  * without Ctrl, Shift and Alt. The ESC menu's Key Bindings page edits them;
- * they are kept in opensf-keys.cfg (docs/formats.md), never in SFlare.Cfg.
+ * they are kept in openflare-keys.cfg (docs/formats.md), never in SFlare.Cfg.
  * Left and right click (move, attack, cast), ESC and the keys inside
  * dialogues and windows stay fixed. */
-#ifndef OPENSF_PLAY_KEYS_H
-#define OPENSF_PLAY_KEYS_H
+#ifndef OPENFLARE_PLAY_KEYS_H
+#define OPENFLARE_PLAY_KEYS_H
 
 #include "play.h"
 
@@ -43,7 +43,7 @@ typedef struct {
 } key_input;
 
 typedef struct {
-    const char *id;     /* the name in opensf-keys.cfg */
+    const char *id;     /* the name in openflare-keys.cfg */
     const char *tr;     /* i18n key */
     const char *label;  /* English label */
     int flags;

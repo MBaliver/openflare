@@ -31,7 +31,7 @@ static const probe_t P_U[2] = { { 1, 0, 4, 1 }, { -1, 0, 3, 1 } };
 
 /* The free-area test for a neighbour of the body. A body the box already overlaps where the walker
  * stands does not count (the swept move ignores it too, 0x414990: otherwise two bodies that were
- * placed overlapping, as OpenSF places the companion at the player's side, would wall each other
+ * placed overlapping, as OpenFlare places the companion at the player's side, would wall each other
  * in for good; the engine's probes would, but its bodies never start that way). */
 static int free_at(const sf_walk_env *e, const int32_t cur[2], const int32_t box[4], int32_t x, int32_t y) {
     const int32_t p[2] = { x, y };

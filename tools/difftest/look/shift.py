@@ -1,4 +1,4 @@
-# shift.py RESDIR SHOT x0 y0 x1 y1: best (frame, dx, dy) of OpenSF for that region of the original
+# shift.py RESDIR SHOT x0 y0 x1 y1: best (frame, dx, dy) of OpenFlare for that region of the original
 import sys,numpy as np
 from PIL import Image
 r,s=sys.argv[1:3]; x0,y0,x1,y1=map(int,sys.argv[3:7]); L=lambda p: np.asarray(Image.open(p).convert('RGB')).astype(int)

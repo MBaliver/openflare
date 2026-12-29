@@ -1,4 +1,4 @@
-/* OpenSF extra "zoom_region": the outdoor maps of chapter 1 are pieces of one 19200 x 14400 land, cut from the same
+/* OpenFlare extra "zoom_region": the outdoor maps of chapter 1 are pieces of one 19200 x 14400 land, cut from the same
  * ground and placed in the same coordinates, each with only its own part furnished. Zoomed out, the other pieces'
  * ground and scenery are drawn under the current map: a picture only (no people, enemies, items or collision). */
 #include <stdio.h>

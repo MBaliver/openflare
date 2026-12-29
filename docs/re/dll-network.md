@@ -403,7 +403,7 @@ Visual Studio 2003 Release, statically linked, nothing of the game. Clusters:
 The game code uses `sprintf` (`0x1000441e`) once (the dotted-quad), `strncpy` (`0x10004320`, already
 library) twice in the handshake, and `operator new/delete`.
 
-## 5. Things OpenSF must reproduce or can safely improve
+## 5. Things OpenFlare must reproduce or can safely improve
 
 Exactness for interoperability (the protocol doc has the bytes):
 - The two-sockets-per-line layout and role by index parity.
@@ -411,7 +411,7 @@ Exactness for interoperability (the protocol doc has the bytes):
 - The handshake order, including the connection id round trip on socket 0 only.
 - The frame format, with the per-record `id`, `size`, `info`.
 
-Behaviours that are original quirks and not wire-visible (OpenSF may fix them behind a switch):
+Behaviours that are original quirks and not wire-visible (OpenFlare may fix them behind a switch):
 `SendSub` partial-send bug, the mutex held through a whole handshake, no length bounds, packet
 lists leaked by `SOCKETCOMP`, the listening socket not closed in `Release`, `WSACleanup` never
 called by the client, and the unvalidated `gethostbyname` result in `GetIP`.

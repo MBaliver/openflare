@@ -18,11 +18,11 @@ Branch `worktree-agent-ae1e686c181fdfc4e` (off master 24fb361). Sandbox `~/.cach
 ## Findings (fixed, confirmed against the original)
 - Quick-buy with a full pack: nothing bought, no draws, in both (`shop_full`). Selling (worn weapon, shield and boots off the body,
   pill, right click on a bag potion during the trade): saves byte-identical (`sell`, `shop_full`).
-- Item tooltip (0x409160): ONE blank row under the title (OpenSF had two since round 5).
+- Item tooltip (0x409160): ONE blank row under the title (OpenFlare had two since round 5).
 - Text box frame (four 500 line packets (x-1,y-1)..(x+w-1,y+h-1), callers of 0x456550): under the 600 shade, so the right and
   bottom lines sit on the box's last column/row at 40 %. Fixed for the item tooltip and the STATUS sheet box.
 - Item and STATUS tooltips are drawn over the game's arrow (render_frame defers them; sfplay draws them after the arrow).
-- Talk menus: 0x8140 / 0x8145 are two-cell double-byte glyphs; OpenSF now keeps the pair with the engine's font (draws the font's
+- Talk menus: 0x8140 / 0x8145 are two-cell double-byte glyphs; OpenFlare now keeps the pair with the engine's font (draws the font's
   12x12 glyph) and two cells with Latin-1 Accents.
 - Dye window (0x40f9e0): agrees (draws, pictures, save tags; save byte-identical). Pick box (0x416bb0) is drawn over it; the CLOSE
   tab (0x4088b0) covers the quick-spell strip (0x404ee0) when the strip sits at x 224.
@@ -42,10 +42,10 @@ Branch `worktree-agent-ae1e686c181fdfc4e` (off master 24fb361). Sandbox `~/.cach
 | equip (rerun) | 13 (walk, not items) | belt top row checked only |
 
 ## Still open (not items, or not reachable)
-- kill_drop: the player's step toward the right-clicked Goblin goes (90,-40) in the original, (42,-86) in OpenSF from tick 47
-  (player combat / walker agents); an enemy walker goal draw at frame 56 (0x45cb2b) is absent from OpenSF's order. Ground-item
+- kill_drop: the player's step toward the right-clicked Goblin goes (90,-40) in the original, (42,-86) in OpenFlare from tick 47
+  (player combat / walker agents); an enemy walker goal draw at frame 56 (0x45cb2b) is absent from OpenFlare's order. Ground-item
   pictures and goblin corpses could not be compared because of it.
-- A pick box over a scenery object (winch) is bright (300) in the original and dim in OpenSF (the first kill_drop run, k03):
+- A pick box over a scenery object (winch) is bright (300) in the original and dim in OpenFlare (the first kill_drop run, k03):
   `g_box_any` does not count that object. Not traced.
 - dye d05: the player's idle frame phase after OK differs slightly.
 - Tabbed storage: unreachable (all shipped scripts call `STORAGE 0`); not tested.

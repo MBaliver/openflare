@@ -3,7 +3,7 @@
 Source: Ghidra decomp `RKC_RPG_TABLE.dll.c` and `RKC_DSOUND.dll.c`, plus `objdump -d -M intel` of the
 two DLLs where the decompiler lost arguments (`RKC_DSOUND_VOICE::Play`, `Stop`, `Initialize`), read
 2026-12-10. `confirmed` = read in the function (or its disassembly); `guess` = inferred. Where
-OpenSF differs: `dll-table-dsound-divergences.md`. Round files for the exe: `r1`..`r4`.
+OpenFlare differs: `dll-table-dsound-divergences.md`. Round files for the exe: `r1`..`r4`.
 
 Both DLLs are small. The game-specific code is the first ~45 functions of each (up to `0x10002600` in
 TABLE, `0x10002300` in DSOUND). Everything after that is the statically linked MSVC C runtime (VS 2003
@@ -189,7 +189,7 @@ is the music (title music `System/Title/Music/BGM00.Voc` or a `System/Game/Music
 There is **no dB or pan conversion in the DLL**. Volume and pan are passed straight to DirectSound
 in its own units (1/100 dB attenuation, `-10000..0`; pan `-10000..10000`). The mapping from the
 option slider (0..200) to the volume is the exe's: `v = p * 3000 / 200 - 3000`, with `p == 0` meaning
-`-10000` (`ShadowFlare.exe` near line 13666 of the decomp, `docs/formats.md` line 1737, "OpenSF's window is the original's"). The exe
+`-10000` (`ShadowFlare.exe` near line 13666 of the decomp, `docs/formats.md` line 1737, "OpenFlare's window is the original's"). The exe
 always passes pan 0.
 
 ### 2.3 `RKC_DSOUND_VOC::Read` `0x100014d0` (confirmed)

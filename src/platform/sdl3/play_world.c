@@ -867,7 +867,7 @@ int game_autosave(sf_game *g) {
  * opens the 68x46 block around the player's screen spot whenever it moves.
  * The original keeps them in Save/M<id>00.msk (shared by every slot). A session on a game slot
  * that is written back to (the Title Screen's) does the same; any other writes its own
- * Save/opensfM<id>00.msk and never touches the game's files. */
+ * Save/openflareM<id>00.msk and never touches the game's files. */
 static int scen_number(const char *id) {
     int n = 0;
     if (!id[0]) return -1;
@@ -878,8 +878,8 @@ static int scen_number(const char *id) {
     return n;
 }
 
-static void mask_path(char *out, size_t n, const sf_game *g, int scen, int ours) {
-    snprintf(out, n, "%s/Save/%sM%08d00.msk", g->gamedir, ours ? "opensf" : "", scen);
+static void mask_path(char *out, size_t n, const sf_game *g, int scen, const char *prefix) {
+    snprintf(out, n, "%s/Save/%sM%08d00.msk", g->gamedir, prefix, scen);
 }
 
 void game_map_leave(sf_game *g) {
@@ -887,7 +887,7 @@ void game_map_leave(sf_game *g) {
         char path[1800];
         long len;
         uint8_t *bmp = sf_msk_write(&g->mask, &len);
-        mask_path(path, sizeof path, g, g->mask_scen, !g->write_vanilla_masks);
+        mask_path(path, sizeof path, g, g->mask_scen, g->write_vanilla_masks ? "" : "openflare");
         FILE *f = bmp ? fopen(path, "wb") : NULL;
         if (f) {
             fwrite(bmp, 1, (size_t)len, f);
@@ -909,13 +909,13 @@ static void game_map_enter(sf_game *g) {
     g->mask_scen = scen;
     char path[1800], dir[1600];
     if (g->write_vanilla_masks) { /* the game's own file, as the original reads it */
-        mask_path(path, sizeof path, g, scen, 0);
+        mask_path(path, sizeof path, g, scen, "");
         sf_msk_load(&g->mask, path);
-    } else {
-        mask_path(path, sizeof path, g, scen, 1);
-        if (sf_msk_load(&g->mask, path) != 0 && g->vanilla_masks) {
-            mask_path(path, sizeof path, g, scen, 0);
-            sf_msk_load(&g->mask, path);
+    } else { /* our own, else the one from when we were OpenSF, else the game's */
+        static const char *const from[] = { "openflare", "opensf", "" };
+        for (int i = 0; i < (g->vanilla_masks ? 3 : 2); i++) {
+            mask_path(path, sizeof path, g, scen, from[i]);
+            if (sf_msk_load(&g->mask, path) == 0) break;
         }
     }
     snprintf(dir, sizeof dir, "%s/Scenario/%s", g->gamedir, g->w->scenario_id);

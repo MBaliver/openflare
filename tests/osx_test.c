@@ -32,7 +32,7 @@ int main(void) {
     /* the engine's length falls just below a whole number here (0x468007) */
     CHECK(sf_geom_distance(440, 99, 0, 0) == 450 && sf_geom_distance(300, 400, 0, 0) == 500);
     CHECK(sf_osx_path(path, sizeof path, "Save/0000.Ssv") == 0 && !strcmp(path, "Save/0000.osx"));
-    CHECK(sf_osx_path(path, sizeof path, "a.b/opensf") == 0 && !strcmp(path, "a.b/opensf.osx"));
+    CHECK(sf_osx_path(path, sizeof path, "a.b/openflare") == 0 && !strcmp(path, "a.b/openflare.osx"));
     CHECK(sf_osx_path(path, 8, "Save/0000.Ssv") == -1);
 
     remove(SSV); remove(SIDE);

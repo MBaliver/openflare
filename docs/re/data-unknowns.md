@@ -2,13 +2,13 @@
 
 Round of 2026-12-10. For every field that `docs/formats.md` calls unknown, guess or "not studied", this file
 gives the reader (function in `ShadowFlare.exe` or a DLL, with the catalog name where there is one), what the
-field controls, the values found in the shipped game folder, and a verdict. Where OpenSF treats a field
+field controls, the values found in the shipped game folder, and a verdict. Where OpenFlare treats a field
 differently, see `data-unknowns-divergences.md`. Nothing in `src/` or `docs/formats.md` was changed.
 
 Legend: **confirmed** = read in the code that uses the field (and the data agrees); **confirmed: unread** = the
 loader stores the field and nothing in `ShadowFlare.exe` or the DLLs ever reads it back, so the original ignores
 it; **guess** = consistent with the code and the data but the consumer was not followed to the end;
-**stale** = `formats.md` still says unknown, but a later note (in `formats.md` or in `docs/re/`) or the OpenSF
+**stale** = `formats.md` still says unknown, but a later note (in `formats.md` or in `docs/re/`) or the OpenFlare
 source already settles it (cited).
 
 Data scans: the shipped folder was parsed with scripts kept outside the repo (all 353 `.Njp`, 131 `.Sdw`,

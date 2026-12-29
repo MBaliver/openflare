@@ -19,7 +19,7 @@ struct sf_replay {
     int mx, my;    /* last position, 640x480 game coordinates */
     char shot[48]; /* pending shot name */
     int shift;     /* a Shift key is held (the key events' mod) */
-    char dir[512]; /* OPENSF_REPLAY_OUT or "." */
+    char dir[512]; /* OPENFLARE_REPLAY_OUT or "." */
     int menu;      /* drives the title and the character select */
 };
 
@@ -59,7 +59,7 @@ sf_replay *replay_load(const char *path) {
     if (!f) { fprintf(stderr, "replay: cannot read %s\n", path); return NULL; }
     sf_replay *r = calloc(1, sizeof *r);
     if (!r) { fclose(f); return NULL; }
-    const char *out = getenv("OPENSF_REPLAY_OUT");
+    const char *out = getenv("OPENFLARE_REPLAY_OUT");
     snprintf(r->dir, sizeof r->dir, "%s", out && out[0] ? out : ".");
     char line[256];
     int ln = 0, bad = 0;
@@ -90,8 +90,8 @@ sf_replay *replay_load(const char *path) {
             if (!strcmp(op, "key")) add(r, t + KEY_HOLD_MS, OP_KEYUP, (int)k, 0, NULL);
             else if (!strcmp(op, "keyup")) add(r, t, OP_KEYUP, (int)k, 0, NULL);
         } else if (!strcmp(op, "shot") && n >= 3) add(r, t, OP_SHOT, 0, 0, s1);
-        else if (!strcmp(op, "end")) /* OPENSF_REPLAY_END_EXTRA=MS: keep running after `end`, as the original does until run_original.sh stops it */
-            add(r, t + (getenv("OPENSF_REPLAY_END_EXTRA") ? atoll(getenv("OPENSF_REPLAY_END_EXTRA")) : 0), OP_END, 0, 0, NULL);
+        else if (!strcmp(op, "end")) /* OPENFLARE_REPLAY_END_EXTRA=MS: keep running after `end`, as the original does until run_original.sh stops it */
+            add(r, t + (getenv("OPENFLARE_REPLAY_END_EXTRA") ? atoll(getenv("OPENFLARE_REPLAY_END_EXTRA")) : 0), OP_END, 0, 0, NULL);
         else if (!strcmp(op, "text") && n >= 3) { /* typed text (SDL text input); '_' stands for a space */
             for (char *c = s1; *c; c++) if (*c == '_') *c = ' ';
             add(r, t, OP_TEXT, 0, 0, s1);
@@ -182,7 +182,7 @@ static void write_ppm(const char *dir, const char *name, const uint32_t *fb, int
 
 /* A shot also writes the 5 frames before (NAME_m1..) and after (NAME_p1..): the original's picture is taken
  * from the outside, on the event's tick or a few later, so the comparison picks the closest of them. */
-enum { REPLAY_NEAR_MAX = 40 }; /* OPENSF_REPLAY_NEAR=N: more of them, for a picture taken late on a busy machine */
+enum { REPLAY_NEAR_MAX = 40 }; /* OPENFLARE_REPLAY_NEAR=N: more of them, for a picture taken late on a busy machine */
 int replay_shot(sf_replay *r, const uint32_t *fb, int fb_w, int ox, int oy) {
     static uint32_t *ring[REPLAY_NEAR_MAX]; /* the last frames' 640 x 480 windows */
     static int nring;                   /* frames seen */
@@ -190,7 +190,7 @@ int replay_shot(sf_replay *r, const uint32_t *fb, int fb_w, int ox, int oy) {
     static int post_k;
     static int near;
     if (!near) {
-        near = getenv("OPENSF_REPLAY_NEAR") ? atoi(getenv("OPENSF_REPLAY_NEAR")) : 5;
+        near = getenv("OPENFLARE_REPLAY_NEAR") ? atoi(getenv("OPENFLARE_REPLAY_NEAR")) : 5;
         near = near < 1 ? 1 : near > REPLAY_NEAR_MAX ? REPLAY_NEAR_MAX : near;
     }
     char nm[64];
@@ -249,9 +249,9 @@ static long g_menu_ticks;
 void replay_menu_set(sf_replay *r) {
     g_menu_rp = r;
     if (r) r->menu = 1;
-    /* OPENSF_REPLAY_MENU_AHEAD=N: the script clock starts N ticks in (run_osf.sh: 2; run_original.sh puts t = 0 at the
+    /* OPENFLARE_REPLAY_MENU_AHEAD=N: the script clock starts N ticks in (run_osf.sh: 2; run_original.sh puts t = 0 at the
      * title object's tick 0, read from its memory) */
-    if (r && getenv("OPENSF_REPLAY_MENU_AHEAD")) g_menu_ticks = atol(getenv("OPENSF_REPLAY_MENU_AHEAD"));
+    if (r && getenv("OPENFLARE_REPLAY_MENU_AHEAD")) g_menu_ticks = atol(getenv("OPENFLARE_REPLAY_MENU_AHEAD"));
 }
 int replay_menu_active(void) { return g_menu_rp != NULL; }
 int replay_menu_begin(SDL_Window *win, SDL_Renderer *ren, int ox, int oy) {

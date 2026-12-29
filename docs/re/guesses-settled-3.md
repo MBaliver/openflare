@@ -11,11 +11,11 @@ Format: entry | address | old claim | confirmed fact | code changed. The detail 
 | storage icons | strips 0x49, 0x4a, 0x4b+t, 0x55+t | not matched against the draw | confirmed, no CLOSE hover | n |
 | trap jets | 0x42a300 | strike once or every tick open | every tick 5..30, strike-all | y (earlier round) |
 | CREATEEFFECT | 0x430f80 op 36, handler 20009 | height/rect consumers unknown | only 20009 uses them; shipped scripts use only 20009 | n |
-| spell hit default 0x13 | | OpenSF default sound | removed; the option record's sound only | y (earlier round) |
+| spell hit default 0x13 | | OpenFlare default sound | removed; the option record's sound only | y (earlier round) |
 | common[3] | 0x4653a0, 0x465500 | "guess: group mask" | item mask +0x88 (already used) | n |
 | F1-F4/F6-F9 | manual shortcut.html | guessed | F1-F8 spells, F9 plain attack | n |
 | TALK speaker +0xe8 | 0x430f80 op 2, 0x4299e0 | open guess | the original adds +0xe8 of the speaker's body unchanged (enemy defense, player experience); all 211 shipped TALKs resolve to NPCs, so the stand-ins never run | n |
-| world under the ESC window | 0x4274f0, 0x41e4f0, flag 0x48ce5c | OpenSF stops the world (wtick = 0) | the original does not: no gate; the flag only gates input and the hover tag | **y**: sfplay.c holds the world only under OpenSF's own Options / Key Bindings pages |
+| world under the ESC window | 0x4274f0, 0x41e4f0, flag 0x48ce5c | OpenFlare stops the world (wtick = 0) | the original does not: no gate; the flag only gates input and the hover tag | **y**: sfplay.c holds the world only under OpenFlare's own Options / Key Bindings pages |
 | dll-ai-script-divergences:38 | 0x4165d0 | pick list a guess | confirmed as above | n |
 
 ## docs/re files (three audit passes, about 85 entries)

@@ -172,10 +172,10 @@ void sf_draw_ground(sf_surface *dst, const sf_map *map, int cam_x, int cam_y);
  * map pixel (cam_x, cam_y) at the surface's top-left. */
 void sf_draw_objects(sf_surface *dst, const sf_map *map, int cam_x, int cam_y);
 
-/* OpenSF: 1 = bodies crowded into each other still sort behind the walls they are behind (blit.c); 0 = the engine's order. */
+/* OpenFlare: 1 = bodies crowded into each other still sort behind the walls they are behind (blit.c); 0 = the engine's order. */
 extern int g_sort_crowd;
 
-/* OpenSF: 1 = an item behind a gate's winch is drawn behind it (blit.c); 0 = the engine's order. */
+/* OpenFlare: 1 = an item behind a gate's winch is drawn behind it (blit.c); 0 = the engine's order. */
 extern int g_sort_props;
 
 /* Runs job(arg, y0, y1) over rows 0..h-1 in pieces, on several threads if it likes; returns when all are done. */
@@ -186,12 +186,12 @@ typedef void (*sf_par_fn)(int h, void (*job)(void *arg, int y0, int y1), void *a
 void sf_draw_scene(sf_surface *dst, const sf_map *map, const sf_actor *actors, int nactors,
                    int cam_x, int cam_y, int ground, sf_par_fn par);
 
-/* OpenSF: puts placed objects in drawing order once (sf_draw_scene does it every frame), and draws a map's ground
+/* OpenFlare: puts placed objects in drawing order once (sf_draw_scene does it every frame), and draws a map's ground
  * and its objects so ordered: the land around the current map in a zoomed-out view. */
 void sf_sort_objects(sf_obj *objs, int n);
 void sf_draw_backdrop(sf_surface *dst, const sf_map *land, int cam_x, int cam_y, sf_par_fn par);
 
-/* OpenSF: the land (or NULL), the map and the actors reduced n = 4 or 8 times (each pixel the mean of its block) onto
+/* OpenFlare: the land (or NULL), the map and the actors reduced n = 4 or 8 times (each pixel the mean of its block) onto
  * dst; cam_x and cam_y are multiples of n. What did not change since the last call is kept: sf_zoomed_reset must
  * be called when a map is loaded or freed. par runs over tiles here, not rows. Returns -1 without memory. */
 int sf_draw_zoomed(sf_surface *dst, int n, const sf_map *map, const sf_map *land, const sf_actor *actors, int nactors,

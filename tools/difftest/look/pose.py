@@ -1,7 +1,7 @@
 # pose.py RESDIR...: the player's state, its counter and the facing, tick by tick (panim.log of both; the original's row N is
-# OpenSF's N + 1): scenes where they part for more than SLIP ticks (the recorder's own slips are one tick long)
+# OpenFlare's N + 1): scenes where they part for more than SLIP ticks (the recorder's own slips are one tick long)
 import sys,os,collections
-SLIP=5; NAME={1:0,2:1,3:2,4:3}   # +0x318 of the original -> OpenSF's chart
+SLIP=5; NAME={1:0,2:1,3:2,4:3}   # +0x318 of the original -> OpenFlare's chart
 for r in sys.argv[1:]:
     try:
         o={int(p[0]):p for p in map(str.split,open(r+'/orig/panim.log'))}; s={int(p[0]):p for p in map(str.split,open(r+'/osf/panim.log'))}

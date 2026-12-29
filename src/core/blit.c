@@ -443,7 +443,7 @@ typedef struct {
     int64_t l, t, r, b;
 } sort_cell;
 
-/* OpenSF ("Enemies Behind Walls in a Crowd"; 0 = the engine's order). Two bodies whose boxes overlap corner to corner
+/* OpenFlare ("Enemies Behind Walls in a Crowd"; 0 = the engine's order). Two bodies whose boxes overlap corner to corner
  * block each other above; then nothing can move, a wall that must come after them keeps its early place in the
  * pre-order, and the crowd is drawn over the wall's end. With this on, a stuck step takes the first actor that only
  * other actors with an overlapping box block: no body goes before something it stands in front of. */
@@ -672,7 +672,7 @@ int sf_actor_pick(const sf_actor *a, int cam_x, int cam_y, int x0, int y0, int x
     return sf_actor_pick_at(a, cam_x, cam_y, x0, y0, x1, y1, x0, y0) != 0;
 }
 
-/* OpenSF ("Ground Items Behind Gate Winches"; 0 = the engine's order). A town gate's picture holds its winch, a long
+/* OpenFlare ("Ground Items Behind Gate Winches"; 0 = the engine's order). A town gate's picture holds its winch, a long
  * way in front of the tower its sort box covers, so whatever lies behind the winch is drawn over it. The winch does
  * have a box of its own: a placed object with no picture, there to block the way. An item lying behind such a box goes
  * before the picture that is drawn on it. */
@@ -967,7 +967,7 @@ void sf_draw_scene(sf_surface *dst, const sf_map *map, const sf_actor *actors, i
     draw_scene_objects(dst, map, actors, nactors, cam_x, cam_y, ground, 0, par);
 }
 
-/* ---- OpenSF: the world reduced n times, kept in tiles ----
+/* ---- OpenFlare: the world reduced n times, kept in tiles ----
  * Far out the view is up to 64 times the screen's pixels, nearly all the same as a frame ago. The screen is made of
  * tiles of TILE x TILE world pixels, each drawn at full size, averaged and kept with a hash of what moves on it
  * (the actors that touch it, as they are drawn; the player's place where he may fade the scenery); only a tile

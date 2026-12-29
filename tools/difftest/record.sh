@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# record.sh SCEN...: record the ORIGINAL afresh (and run OpenSF beside it) for scenarios, each in its own copy of the sandbox.
-#   DIFFTEST_BASE=DIR   holds game/, pfx/ and seed/ (made by setup.sh) and receives results/SCEN; SFPLAY = the OpenSF binary
+# record.sh SCEN...: record the ORIGINAL afresh (and run OpenFlare beside it) for scenarios, each in its own copy of the sandbox.
+#   DIFFTEST_BASE=DIR   holds game/, pfx/ and seed/ (made by setup.sh) and receives results/SCEN; SFPLAY = the OpenFlare binary
 # Several can run at once: every run has its own Wine prefix and private display. `look/badrec.py DIR/results` finds stalled ones.
 set -u
 T=$(cd "$(dirname "$0")" && pwd); B=${DIFFTEST_BASE:?DIFFTEST_BASE=DIR with game/ pfx/ seed/}

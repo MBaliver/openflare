@@ -32,7 +32,7 @@ chart's frame count): the missile flies until a wall or a body. `game_trap` pass
 ## 3. Enemy missile kind 6: the 21023 effect is the record's word 0x4a (play_game.c, `game_enemy_throw`)
 
 `0x42a300` kind 6 stores `0x521f` (21023) in the record's word `0x4a`, the second body effect, which
-is played on the body the missile hits (like kind 4's 20000 and kind 5's 21013). OpenSF sets
+is played on the body the missile hits (like kind 4's 20000 and kind 5's 21013). OpenFlare sets
 `impact_asset` (an effect where it lands) and leaves `hit_fx2` at 0. Fix: `b->hit_fx2 = kind == 4 ? 20000 : kind == 5 ? 21013 : kind == 6 ? 21023 : 0;`
 and drop the `impact_asset` block. No shipped enemy throws kind 6, so nothing in the data shows it; no landing effect of its own was found in `0x42a300`.
 
@@ -41,7 +41,7 @@ and drop the `impact_asset` block. No shipped enemy throws kind 6, so nothing in
 `0x40ee70`, the branch that draws a named object's tag (the one that tests the object's `+0x30` name
 pointer): `y = screen y of the object - [object + 0x34]`, with `+0x34` the Mct entry's `label_y` (NPC
 32..90, enemy 60..120). The text's top is at that y, its black plate runs from y - 2 to y + 13
-(500/1000 opacity) and a second plate from y - 3 to y + 14. OpenSF lifts every tag by a fixed 40 (24 for drops).
+(500/1000 opacity) and a second plate from y - 3 to y + 14. OpenFlare lifts every tag by a fixed 40 (24 for drops).
 `label_y` is available as `w->mct.npcs[i].label_y` and `w->mct.enemies[i].label_y`. The enemy tag
 (class 2) has its own layout further down in the same function; port both together.
 

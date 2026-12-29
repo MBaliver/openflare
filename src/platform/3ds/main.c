@@ -1,6 +1,6 @@
 /* sf3ds: the first step of the 3DS front-end, a map viewer.
  *
- * The game folder goes on the SD card at sdmc:/3ds/opensf/ShadowFlare (the
+ * The game folder goes on the SD card at sdmc:/3ds/openflare/ShadowFlare (the
  * one holding Map/). The top screen shows the map through the core's
  * software renderer; the bottom screen is a text console.
  * Circle pad / D-pad: pan (hold B to go faster). L / R: previous / next map.
@@ -15,7 +15,7 @@
 #include "blit.h"
 #include "map.h"
 
-#define GAMEDIR "sdmc:/3ds/opensf/ShadowFlare"
+#define GAMEDIR "sdmc:/3ds/openflare/ShadowFlare"
 enum { TOP_W = 400, TOP_H = 240, MAX_MAPS = 256 };
 
 static char *names[MAX_MAPS];
@@ -43,7 +43,7 @@ static void list_maps(void) {
 }
 
 static int open_map(sf_map *m, int i, int *cam_x, int *cam_y) {
-    printf("\x1b[2J\x1b[1;1Hsf3ds - OpenSF map viewer\n\n");
+    printf("\x1b[2J\x1b[1;1Hsf3ds - OpenFlare map viewer\n\n");
     printf("%d/%d  %s\n", i + 1, nnames, names[i]);
     if (sf_map_load(m, GAMEDIR, names[i]) || !m->has_gnd) {
         printf("cannot load this map\n");

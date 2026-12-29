@@ -1,4 +1,4 @@
-# pairs.py SFPLAY RESDIR...: which OpenSF function sits at each original rand() caller's place (non-spark draws, up to the
+# pairs.py SFPLAY RESDIR...: which OpenFlare function sits at each original rand() caller's place (non-spark draws, up to the
 # first index mismatch); a caller paired with a rare function = the two sides draw in another order inside the frame
 import sys,os,collections
 from concurrent.futures import ProcessPoolExecutor

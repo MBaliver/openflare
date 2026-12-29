@@ -7,7 +7,7 @@
 # Never uses your DISPLAY or WAYLAND_DISPLAY; only kills the Xvfb and wine it started.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
-WORK=${DIFFTEST_WORK:-/tmp/opensf-difftest}
+WORK=${DIFFTEST_WORK:-/tmp/openflare-difftest}
 SLOT=0; LOAD_WAIT=${LOAD_WAIT:-0}
 IN=${1:?usage: run_original.sh INPUT OUTDIR [--slot N] [--load-wait SEC (extra delay after the scene appears)]}
 OUT=${2:?outdir}; shift 2

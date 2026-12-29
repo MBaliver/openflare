@@ -3,7 +3,7 @@
 Source: Ghidra decomp of `RKC_UPDIB.dll` and `RKC_DIB.dll` (the pristine DLLs, matching
 `RKC_UPDIB.dll.orig.bak`), objdump of the same files where a decompiler line was in doubt,
 read 2026-12-10. `confirmed` = read in the function; `guess` = inferred; `not read` = the
-code exists and was skimmed only. Where OpenSF differs: `dll-updib-dib-divergences.md`.
+code exists and was skimmed only. Where OpenFlare differs: `dll-updib-dib-divergences.md`.
 Row-by-row names and one-line summaries: `catalog.csv` (rows with `bin` = `RKC_UPDIB.dll` /
 `RKC_DIB.dll`). Related: `docs/formats.md` ("Pattern files", "Layers", "Screen shots").
 
@@ -125,7 +125,7 @@ per palette: 256 x { u8 R, G, B, pad }   (stored in memory as RGBQUAD B, G, R, 0
                before the loop, so each pattern has exactly one)
 ```
 
-OpenSF's `sf_upd_parse` reads exactly this. Facts it does not use: entry `flags`, `palette_offset`,
+OpenFlare's `sf_upd_parse` reads exactly this. Facts it does not use: entry `flags`, `palette_offset`,
 `xscale`, `yscale` (fields `a`, `b`, `c`, `d`); **across all 484 shipped pattern files none of them is
 ever set** (flags 0, offset 0, scales 1000: checked with a scan of every `.njp/.Njp/.sdw/.upd`), so
 that is not visible with the shipped data. `Font01.njp`: 65 parts (part 0 = 96 x 192, 8-bit, pixel values 0
@@ -266,7 +266,7 @@ c' = c + (d <= 0 ? c * d / 1000 : (255 - c) * d / 1000)            (per channel,
 ```
 
 then flag 0x10: `c' = 255 - c'`; then flag 0x2000: all three = `max(R', G', B')`.
-OpenSF's `apply_tint` is this formula.
+OpenFlare's `apply_tint` is this formula.
 
 **Flag 0x10 bug (confirmed in objdump, 0x100037b6)**: the palette DIB of the UPD itself is used as
 the carrier exactly when the tints are neutral **and flag 0x10 is set**; the invert then runs

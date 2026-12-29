@@ -1,4 +1,4 @@
-# sndsum.py RES...: over all scenarios, per clip: matched, only in the original, only in OpenSF, off by a few ticks
+# sndsum.py RES...: over all scenarios, per clip: matched, only in the original, only in OpenFlare, off by a few ticks
 import sys,collections,os
 sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..')); import sounds
 T=collections.defaultdict(lambda:[0,0,0,collections.Counter(),collections.Counter()])

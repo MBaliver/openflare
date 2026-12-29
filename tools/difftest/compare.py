@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """compare.py NAME RESULTDIR SFINFO INPUT: compare RESULTDIR/orig with RESULTDIR/osf (see compare.sh).
-Writes RESULTDIR/report.md and RESULTDIR/diff_<shot>.png (original | OpenSF | difference)."""
+Writes RESULTDIR/report.md and RESULTDIR/diff_<shot>.png (original | OpenFlare | difference)."""
 import os
 import re
 import subprocess
@@ -47,13 +47,13 @@ def compare_saves(sfinfo_bin, seed, orig, osf):
     L = []
     s, a, b = (sfinfo(sfinfo_bin, p) for p in (seed, orig, osf))
     if a is None or b is None:
-        L.append("- save missing: original %s, OpenSF %s" % ("ok" if a else "MISSING", "ok" if b else "MISSING"))
+        L.append("- save missing: original %s, OpenFlare %s" % ("ok" if a else "MISSING", "ok" if b else "MISSING"))
         return L, 0
     ds, da, db = parse_save(s or []), parse_save(a), parse_save(b)
     keys = sorted(set(da) | set(db), key=lambda k: (re.sub(r"\[.*|\s.*", "", k), int(re.findall(r"\d+", k)[0]) if re.findall(r"\d+", k) else -1))
     # bag/belt: the original re-orders the item list when it writes; compare as multisets too
     diffs = 0
-    L.append("| field | seed (input) | original | OpenSF | |")
+    L.append("| field | seed (input) | original | OpenFlare | |")
     L.append("|---|---|---|---|---|")
     for k in keys:
         va, vb, vs = da.get(k, "-"), db.get(k, "-"), ds.get(k, "-")
@@ -79,7 +79,7 @@ def shot_diff(res, name):
     if not (os.path.exists(po) and os.path.exists(ps)):
         return None
     a = load(po)
-    # the original's picture is the frame of the event's tick or a neighbour (README): of OpenSF's frame at that
+    # the original's picture is the frame of the event's tick or a neighbour (README): of OpenFlare's frame at that
     # tick and the ones either side (NAME_m1..m5, NAME_p1..p5) the closest one is compared
     best = None
     for suf in [""] + ["_%s%d" % (c, k) for k in range(1, 6) for c in "pm"]:
@@ -180,7 +180,7 @@ def parse_osf_log(path):
 def main():
     name, res, sfinfo_bin, inp = sys.argv[1:5]
     shots = [l.split()[2] for l in open(inp) if re.match(r"\s*\d+\s+shot\s+\S+", l.split("#")[0])]
-    out = ["# difftest report: %s" % name, "", "Input: `%s`. Original = Wine + the unpatched ShadowFlare.exe, OpenSF = `sfplay --replay`." % inp, ""]
+    out = ["# difftest report: %s" % name, "", "Input: `%s`. Original = Wine + the unpatched ShadowFlare.exe, OpenFlare = `sfplay --replay`." % inp, ""]
 
     out.append("## 1. Saves (field by field, `sfinfo -v`)")
     seed = os.path.join(os.environ.get("DIFFTEST_SEED") or os.path.join(os.path.dirname(os.path.dirname(res)), "seed"), "0000.Ssv")
@@ -190,7 +190,7 @@ def main():
 
     out.append("## 2. Screenshots (pixel diff, tolerance %d/255 per channel; HUD = rows >= %d excluded from `world`)" % (TOL, HUD_Y))
     out.append("")
-    out.append("| shot | planned ms | orig actual ms | OpenSF tick (ms) | all % | world % | HUD % | mean abs diff (world) | scroll offset OpenSF vs orig (dx,dy) c | world % after that offset |")
+    out.append("| shot | planned ms | orig actual ms | OpenFlare tick (ms) | all % | world % | HUD % | mean abs diff (world) | scroll offset OpenFlare vs orig (dx,dy) c | world % after that offset |")
     out.append("|---|---|---|---|---|---|---|---|---|---|")
     planned = {}
     for l in open(inp):
@@ -210,15 +210,15 @@ def main():
         else:
             out.append("| %s | %d | %s | %s%s | %.1f | %.1f | %.1f | %.1f | (%d,%d) c=%.2f | %.1f |" % (s, planned[s], o, tt, "" if r["variant"] == "0" else " frame " + r["variant"][1:], r["all"], r["world"], r["hud"], r["mad"], r["shift"][0], r["shift"][1], r["shift"][2], r["aligned"]))
     out.append("")
-    out.append("Side-by-side pictures (original | OpenSF | difference x2): `diff_<shot>.png` in this folder.")
+    out.append("Side-by-side pictures (original | OpenFlare | difference x2): `diff_<shot>.png` in this folder.")
     out.append("")
 
     out.append("## 3. Timing")
     out.append("")
-    out.append("OpenSF: logic tick = 33 ms of the replay clock (ticks counted per frame). exit code of sfplay: %s." % rc)
+    out.append("OpenFlare: logic tick = 33 ms of the replay clock (ticks counted per frame). exit code of sfplay: %s." % rc)
     if tko:
         drift = [(s, tko[s][0] * 33 - planned[s]) for s in shots if s in tko]
-        out.append("- OpenSF shot time minus planned (ms): " + ", ".join("%s %+d" % x for x in drift))
+        out.append("- OpenFlare shot time minus planned (ms): " + ", ".join("%s %+d" % x for x in drift))
     jit = [(s, evo[s][1] - evo[s][0]) for s in shots if s in evo]
     if jit:
         out.append("- original: wall ms the shot was taken minus planned: " + ", ".join("%s %+d" % x for x in jit))
@@ -226,7 +226,7 @@ def main():
         ks = sorted(tko, key=lambda k: tko[k][0])
         t0_, t1_ = tko[ks[0]], tko[ks[-1]]
         if t1_[0] > t0_[0]:
-            out.append("- OpenSF real time per logic tick over the run: %.2f ms (the tick is 33 ms: %d ticks in %d ms of wall clock)" % ((t1_[2] - t0_[2]) / (t1_[0] - t0_[0]), t1_[0] - t0_[0], t1_[2] - t0_[2]))
+            out.append("- OpenFlare real time per logic tick over the run: %.2f ms (the tick is 33 ms: %d ticks in %d ms of wall clock)" % ((t1_[2] - t0_[2]) / (t1_[0] - t0_[0]), t1_[0] - t0_[0], t1_[2] - t0_[2]))
     # scroll speed between consecutive shots (the camera follows the player)
     prev = None
     rows = []
@@ -248,20 +248,20 @@ def main():
         prev = (s, (a, b))
     if rows:
         out.append("")
-        out.append("Camera scroll between consecutive shots (phase correlation of the world area; c = confidence; the camera follows the player, so px/s is the walking speed; pairs where neither side moved are omitted; the original's dt is wall time, OpenSF's is ticks x 33 ms):")
+        out.append("Camera scroll between consecutive shots (phase correlation of the world area; c = confidence; the camera follows the player, so px/s is the walking speed; pairs where neither side moved are omitted; the original's dt is wall time, OpenFlare's is ticks x 33 ms):")
         out.append("")
-        out.append("| pair | orig dt ms | orig (dx,dy) | orig px/s | OpenSF dt ms | OpenSF (dx,dy) | OpenSF px/s |")
+        out.append("| pair | orig dt ms | orig (dx,dy) | orig px/s | OpenFlare dt ms | OpenFlare (dx,dy) | OpenFlare px/s |")
         out.append("|---|---|---|---|---|---|---|")
         out += rows
-    # ---- the rand() stream: draws so far, at the shots' ticks (orig: tickrun.py's rng.log; OpenSF: OPENSF_RNG_LOG) ----
+    # ---- the rand() stream: draws so far, at the shots' ticks (orig: tickrun.py's rng.log; OpenFlare: OPENFLARE_RNG_LOG) ----
     ro, rs = parse_rng(os.path.join(res, "orig", "rng.log")), parse_rng(os.path.join(res, "osf", "rng.log"))
     if ro and rs:
         out.append("")
         out.append("## 4. The rand() stream")
         out.append("")
-        out.append("Number of `rand()` calls so far (the original's logic-thread holdrand read from process memory, as the number of LCG steps from seed 1; OpenSF's `sf_crt.draws`). The original's tick is its frame counter (0 at its session start, the load); OpenSF's tick k is the original's frame k - 1, and the two are read at the same state (the log line of tick N). The original's probe only finds the thread's counter at about tick 28, so earlier shots show `?`. OpenSF's `OPENSF_REPLAY_T0` makes its script clock start at the original's t0 tick, so an event meets the same state.")
+        out.append("Number of `rand()` calls so far (the original's logic-thread holdrand read from process memory, as the number of LCG steps from seed 1; OpenFlare's `sf_crt.draws`). The original's tick is its frame counter (0 at its session start, the load); OpenFlare's tick k is the original's frame k - 1, and the two are read at the same state (the log line of tick N). The original's probe only finds the thread's counter at about tick 28, so earlier shots show `?`. OpenFlare's `OPENFLARE_REPLAY_T0` makes its script clock start at the original's t0 tick, so an event meets the same state.")
         out.append("")
-        out.append("| shot | orig tick | orig draws | OpenSF tick | OpenSF draws | difference |")
+        out.append("| shot | orig tick | orig draws | OpenFlare tick | OpenFlare draws | difference |")
         out.append("|---|---|---|---|---|---|")
         t0 = 0
         for ln in open(os.path.join(res, "orig", "events.log")):
@@ -272,7 +272,7 @@ def main():
             if s in evo and evo[s][2] >= 0 and s in tko:
                 ot, st_ = evo[s][2] + t0, tko[s][0]
                 # both logs are written when the tick counter moves to N, with the draws of the ticks before it:
-                # the original's log at its tick N is the state after its frame N-1, OpenSF's line N the state after
+                # the original's log at its tick N is the state after its frame N-1, OpenFlare's line N the state after
                 # its tick N (which is the original's frame N-1), so equal numbers are the same moment
                 od, sd = nearest(ro, ot), nearest(rs, ot)
                 out.append("| %s | %d | %s | %d (shot at %d) | %s | %s |" % (s, ot, od, ot, st_, sd, od - sd if isinstance(od, int) and isinstance(sd, int) else "?"))

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Run OpenSF (build/sfplay) on the same save and input script, offscreen, no sound.
+# Run OpenFlare (build/sfplay) on the same save and input script, offscreen, no sound.
 #   run_osf.sh INPUT OUTDIR [--slot N] [--seconds S] [--t0 TICK]
 # --t0: the original's engine tick at its script t0 (events.log of run_original.sh): the events fire at the same
-#       world state (OPENSF_REPLAY_T0, see sfplay.c); without it t = 0 is OpenSF's first frame.
+#       world state (OPENFLARE_REPLAY_T0, see sfplay.c); without it t = 0 is OpenFlare's first frame.
 # Writes OUTDIR/<shot>.png, OUTDIR/Save/0000.Ssv (what Save and Exit wrote), OUTDIR/osf.log.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
-WORK=${DIFFTEST_WORK:-/tmp/opensf-difftest}
+WORK=${DIFFTEST_WORK:-/tmp/openflare-difftest}
 SFPLAY=${SFPLAY:-$ROOT/build/sfplay}
 SLOT=0; SECS=${OSF_SECONDS:-60}; T0=""
 IN=${1:?usage: run_osf.sh INPUT OUTDIR [--slot N] [--seconds S]}
@@ -35,10 +35,10 @@ if [ -n "${OSF_EVENTS:-}" ] && [ -s "$OSF_EVENTS" ] && [ "$START_ARGS" != "--tit
   REPLAY=$OUT/replay.in
   python3 -I "$HERE/osf_events.py" "$IN" "$(dirname "$OSF_EVENTS")" >"$REPLAY"
 fi
-# OSF_VCLOCK= runs on real time; by default the replay runs on virtual time, as fast as the CPU allows (OPENSF_REPLAY_VCLOCK)
+# OSF_VCLOCK= runs on real time; by default the replay runs on virtual time, as fast as the CPU allows (OPENFLARE_REPLAY_VCLOCK)
 VC=${OSF_VCLOCK-1}
 set +e
-env -u WAYLAND_DISPLAY -u DISPLAY ${VC:+OPENSF_REPLAY_VCLOCK=1} OPENSF_REPLAY_MENU_AHEAD="${OSF_MENU_AHEAD:-2}" SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy OPENSF_REPLAY_OUT="$OUT" OPENSF_RNG_LOG="$OUT/rng.log" OPENSF_RNG_TRACE="$OUT/draws.txt" OPENSF_SOUND_LOG="$OUT/sound.log" OPENSF_POS_LOG="$OUT/pos.log" OPENSF_PSTAT_LOG="$OUT/pstat.log" OPENSF_PANIM_LOG="$OUT/panim.log" OPENSF_ENEMY_LOG="$OUT/enemies.log" OPENSF_AI_LOG="$OUT/ai.log" OPENSF_NPC_LOG="$OUT/npcs.log" OPENSF_PARTNER_LOG="$OUT/partner.log" OPENSF_EHP_LOG="$OUT/ehp.log" ${KILLS:+OPENSF_KILLS=$KILLS} ${T0:+OPENSF_REPLAY_T0=$T0} ${OSF_LAG:+OPENSF_REPLAY_LAG=$OSF_LAG} ${OSF_END_EXTRA:+OPENSF_REPLAY_END_EXTRA=$OSF_END_EXTRA} \
+env -u WAYLAND_DISPLAY -u DISPLAY ${VC:+OPENFLARE_REPLAY_VCLOCK=1} OPENFLARE_REPLAY_MENU_AHEAD="${OSF_MENU_AHEAD:-2}" SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy OPENFLARE_REPLAY_OUT="$OUT" OPENFLARE_RNG_LOG="$OUT/rng.log" OPENFLARE_RNG_TRACE="$OUT/draws.txt" OPENFLARE_SOUND_LOG="$OUT/sound.log" OPENFLARE_POS_LOG="$OUT/pos.log" OPENFLARE_PSTAT_LOG="$OUT/pstat.log" OPENFLARE_PANIM_LOG="$OUT/panim.log" OPENFLARE_ENEMY_LOG="$OUT/enemies.log" OPENFLARE_AI_LOG="$OUT/ai.log" OPENFLARE_NPC_LOG="$OUT/npcs.log" OPENFLARE_PARTNER_LOG="$OUT/partner.log" OPENFLARE_EHP_LOG="$OUT/ehp.log" ${KILLS:+OPENFLARE_KILLS=$KILLS} ${T0:+OPENFLARE_REPLAY_T0=$T0} ${OSF_LAG:+OPENFLARE_REPLAY_LAG=$OSF_LAG} ${OSF_END_EXTRA:+OPENFLARE_REPLAY_END_EXTRA=$OSF_END_EXTRA} \
   timeout "$SECS" "$SFPLAY" $START_ARGS --fps 60 "$O" --replay "$REPLAY" >"$OUT/osf.log" 2>&1
 echo "rc=$?" >>"$OUT/osf.log"
 set -e

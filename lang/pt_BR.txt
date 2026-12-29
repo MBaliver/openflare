@@ -1,4 +1,4 @@
-# OpenSF UI translation (pt-BR)
+# OpenFlare UI translation (pt-BR)
 # UTF-8. Accented Latin-1 letters are drawn with their diacritics.
 # You can also add area.<scenario_id> or area.<Original Name> overrides here,
 # npc.<Original Name> for NPC names, and dlg.<scenario_id>.<string_id> for
@@ -46,7 +46,7 @@ ui.m_shadow = Sombra semitransparente
 ui.m_dark = Mostrar escuridão
 ui.m_save_image = Salvar imagem ao sair do jogo
 ui.m_range_box = Alcance do clique
-ui.m_sfx_mix = Volume por som (OpenSF)
+ui.m_sfx_mix = Volume por som (OpenFlare)
 ui.m_range = Tamanho do alcance
 ui.m_prio = Prioridade do clique
 ui.m_on = SIM
@@ -62,13 +62,13 @@ ui.m_norm = NORM
 ui.m_large = GRAN
 ui.m_max = MÁX.
 # The Help window (H): help.o_m<n> the mouse actions, help.o_g<n> their gestures, help.o_l<n> and
-# help.o_r<n> the keyboard lines of the left and right block; help.x_* are OpenSF's extra page.
+# help.o_r<n> the keyboard lines of the left and right block; help.x_* are OpenFlare's extra page.
 # The Mission List (Q) takes quest.<n> for a name and quest.<n>.<line> for
 # its text, e.g.  quest.0 = Derrote o Goblin Vermelho.
 help.hint = Clique ou tecla: outra página - ESC: fechar
 help.t_mouse = SHADOW FLARE  " AJUDA DO MOUSE "
 help.t_keys = SHADOW FLARE  " AJUDA DO TECLADO "
-help.t_extra = OPENSF  " TECLAS EXTRAS "
+help.t_extra = OPENFLARE  " TECLAS EXTRAS "
 help.o_m0 = Atacar andando
 help.o_m1 = Atacar parado
 help.o_m2 = Usar magia
@@ -290,7 +290,7 @@ ui.x_sort = ORDENAR
 ui.x_equipped = Equipado:
 ui.x_same = Mesmos valores
 ui.k_show_drops = Nomes dos itens no chão (segurar)
-# Extras de HUD do OpenSF (ESC > OpenSF Options > Interface; desligados por padrão)
+# Extras de HUD do OpenFlare (ESC > OpenFlare Options > Interface; desligados por padrão)
 ui.x_hud_belt_count = Contagem no Cinto
 ui.x_hud_class_progress = Progresso de Classe no STATUS
 ui.x_hud_enemy_info = Elemento ao Lado do Inimigo
@@ -306,9 +306,9 @@ ui.hx_no_potion = Sem poções de cura
 ui.hx_bag_full = Sem espaço na mochila
 ui.x_zoom = Zoom da Câmera (Ctrl + Roda)
 ui.x_zoom_region = Zoom afastado: capítulo 1 em volta do mapa
-# OpenSF Options
-ui.o_title = Opções do OpenSF
-ui.m_opensf = Opções do OpenSF
+# OpenFlare Options
+ui.o_title = Opções do OpenFlare
+ui.m_openflare = Opções do OpenFlare
 ui.o_back = Voltar
 ui.o_sfx_mix = Volume por som
 ui.o_dbl_click = Clique duplo nos itens
@@ -321,7 +321,7 @@ ui.o_bg_sound = Som em segundo plano
 ui.o_close_btn = Botão de fechar encerra o jogo
 ui.o_balloon = Manter balões na tela
 ui.o_latin1 = Acentos Latin-1
-ui.o_help_extra = Página extra de ajuda (teclas do OpenSF)
+ui.o_help_extra = Página extra de ajuda (teclas do OpenFlare)
 ui.o_path_assist = Achar caminho nos cliques
 ui.m_screen_start = Modo de tela ao iniciar
 ui.m_save_title = Salvar e voltar ao título

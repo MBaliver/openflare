@@ -14,17 +14,17 @@ Branch `worktree-agent-a9d998cf36f2a66df` (master + `merge-items4`). Sandbox `~/
    action (`0x459340`). The action timer `+0x208` still counts every tick (`0x459254`). The stagger's last tick sets
    state 7 and raises event 16 only if the event is -1. A cut approach therefore resumes. It is no longer walking
    (`0x45c8d4`: state != 8), so it raises its end event 10 on the next tick, and the choice comes one tick later than in
-   OpenSF. OpenSF used to clear the event at the hit, freeze the timer, and raise 16 with the action dropped.
+   OpenFlare. OpenFlare used to clear the event at the hit, freeze the timer, and raise 16 with the action dropped.
    Fix: `aid.c` `sf_ai_stagger_begin` / `_end`, and `play_game.c` (timer counts in ST_HIT, a walk ends).
 2. **Sonic Blade (`0x43e5e0`).** The blade object is made inside the player's tick, so it is first ticked on the next
-   tick, like a bolt. OpenSF struck one tick early. Fix: `born_in_pass` in `game_cast_own`.
-3. **Player stagger push (`0x435870` -> `0x414990`, mask 0xff).** Enemy bodies stop the push. OpenSF tested walls only,
+   tick, like a bolt. OpenFlare struck one tick early. Fix: `born_in_pass` in `game_cast_own`.
+3. **Player stagger push (`0x435870` -> `0x414990`, mask 0xff).** Enemy bodies stop the push. OpenFlare tested walls only,
    so a Warrior pushed into a goblin went 70 units through it. Fix: `sfplay.c` P_ANIM_HURT uses `game_bodies`, as the
    lunge does.
 4. **Hunter volley (`0x438a90`).** It agrees draw for draw. A volley does not set the hold-fire latch, and the held
    button keeps shooting. Increased-Power Mode needs the kill count `+0x1550`, which is not saved. The new scenario line
    `# kills: N` makes `tickrun.py` write N into the original's process memory in its first ticks (never into a file),
-   and OpenSF sets `power_charge` (`OPENSF_KILLS`). **Open:** the target gather (`0x427ad0`, the engine's box query over
+   and OpenFlare sets `power_charge` (`OPENFLARE_KILLS`). **Open:** the target gather (`0x427ad0`, the engine's box query over
    judgement objects) does not list enemies in slot order. In hunter_volley2 three volleys matched slot order and the
    fourth (frame 158) was reversed, which swaps the arrows' random waits between the two golems. Neither slot order nor
    its reverse fits all four. It needs the DLL's query order (RKC_RPGSCRN).

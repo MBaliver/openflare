@@ -3,7 +3,7 @@
  *
  * Every integer on the wire is little-endian. `enc_*` writes into `buf` (capacity `cap`) and returns
  * the size, or -1 when it does not fit; `dec_*` reads exactly the packet's payload and returns 0, or
- * -1 when the size or a field is wrong (the original trusts everything; OpenSF checks). */
+ * -1 when the size or a field is wrong (the original trusts everything; OpenFlare checks). */
 #ifndef SF_NETPKT_H
 #define SF_NETPKT_H
 

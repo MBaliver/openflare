@@ -1,13 +1,13 @@
-# difftest: the original ShadowFlare against OpenSF, by execution
+# difftest: the original ShadowFlare against OpenFlare, by execution
 
-Runs the ORIGINAL `ShadowFlare.exe` headless (Wine inside a private Xvfb), drives it and OpenSF
+Runs the ORIGINAL `ShadowFlare.exe` headless (Wine inside a private Xvfb), drives it and OpenFlare
 (`sfplay`) with the same input script from the same save, and compares, tick by tick: every `rand()` draw
 and who asked for it, the pictures, the sounds, HP and MP, positions, and the save at the end. Every
 `compare.sh` run writes its own `report.md`.
 
 ```sh
 cmake -S . -B build && cmake --build build          # sfplay and sfinfo
-export DIFFTEST_WORK=/tmp/opensf-difftest             # scratch dir, default as shown
+export DIFFTEST_WORK=/tmp/openflare-difftest             # scratch dir, default as shown
 # DIFFTEST_DISPLAY_BASE=140 picks the private Xvfb display range (default 90); OSF_TITLE_DRAWS=10 if the original shows 10 title draws (0 matching draws means retry with it)
 tools/difftest/compare.sh tools/difftest/scenarios/walk.in
 # -> $DIFFTEST_WORK/results/walk/{orig,osf}/..., report.md, diff_<shot>.png
@@ -20,12 +20,12 @@ Pillow. About 40 s a run of the original, one scenario ~ 1.5 min.
 |---|---|
 | `setup.sh` | one-time sandbox, idempotent (called by the others) |
 | `run_original.sh INPUT OUTDIR [--slot N] [--load-wait SEC]` | the original, driven by xdotool |
-| `run_osf.sh INPUT OUTDIR [--slot N] [--seconds S]` | OpenSF, `sfplay --replay`, offscreen (`OSF_SECONDS` = the timeout, default 60; `SFPLAY` = the binary) |
+| `run_osf.sh INPUT OUTDIR [--slot N] [--seconds S]` | OpenFlare, `sfplay --replay`, offscreen (`OSF_SECONDS` = the timeout, default 60; `SFPLAY` = the binary) |
 | `compare.sh INPUT [--no-run] [--only orig\|osf]` | both, then `compare.py` -> `report.md`; `enemy.sh` does it for a scenario with `# fixture:` lines |
 | `record.sh SCEN...` | records originals afresh into `$DIFFTEST_BASE/results`; can run several at once |
-| `round.sh OUT JOBS [SCEN...]` | OpenSF against those recordings, `JOBS` at a time (all 145 by default); one verdict line each |
+| `round.sh OUT JOBS [SCEN...]` | OpenFlare against those recordings, `JOBS` at a time (all 145 by default); one verdict line each |
 | `gen_areas.py GAME OUT`, `gen_objs.c` | write the scenes of chapters 2 to 4: every map, every new enemy, a boss of each model; every new kind of scripted object, person or zone, and chests |
-| `net2.sh SCEN OUT` | two OpenSF on 127.0.0.1: the host plays the scenario, the client watches; both position logs |
+| `net2.sh SCEN OUT` | two OpenFlare on 127.0.0.1: the host plays the scenario, the client watches; both position logs |
 | `compare.py`, `waitscene.py` | the comparison; the "LOADING is over" detector |
 | `tickrun.py`, `patch_trace.py`, `xin.py` | starts the original and reads its memory; the `rand()` and sound trace of the sandbox exe; the input injector |
 | `sites.py RES SFPLAY --seq` | the draws, one by one: index, asking function, tick. `--score` only counts equal indices: it does **not** see two sides drawing in another order |
@@ -37,7 +37,7 @@ Looking at a round (`look/`, each takes result directories, `OUT/*/results/*`):
 
 | script | shows |
 |---|---|
-| `pairs.py SFPLAY RES...` | which OpenSF function sits at each `rand()` caller of the original; a rare pair is a different order inside the tick |
+| `pairs.py SFPLAY RES...` | which OpenFlare function sits at each `rand()` caller of the original; a rare pair is a different order inside the tick |
 | `picrank.py MIN RES...` | every picture that differs by MIN % or more, worst first |
 | `sndsum.py RES...` | per clip: matched, missing, extra, shifted |
 | `vitals.py RES...` | the ticks where HP or MP differ |
@@ -54,7 +54,7 @@ things (a two-line name drawn as one was 0.1 %).
   `DISPLAY=:NN`, `WAYLAND_DISPLAY` unset. Pictures are `xwd -root` of that Xvfb, cropped to the 640x480
   window (found with `xdotool getwindowgeometry`) and converted by ffmpeg.
 * Sound off: `WINEDLLOVERRIDES=...;winealsa.drv,winepulse.drv,winejack.drv,wineoss.drv,winecoreaudio.drv=d`
-  (Wine falls back to its null driver); OpenSF runs with `SDL_AUDIO_DRIVER=dummy`.
+  (Wine falls back to its null driver); OpenFlare runs with `SDL_AUDIO_DRIVER=dummy`.
 * The real game folder and the Steam Proton prefix are only read. `setup.sh` copies the game to
   `$DIFFTEST_WORK/game` (reflink copies) and then
   * replaces `ShadowFlare.exe` and every DLL that has a `*.orig.bak` by that backup (the installed exe,
@@ -71,13 +71,13 @@ things (a two-line name drawn as one was 0.1 %).
 
 ## What a run does
 
-1. Original: waits for the title, then clicks the same positions OpenSF's title code uses: LOAD GAME
+1. Original: waits for the title, then clicks the same positions OpenFlare's title code uses: LOAD GAME
    (320,402), the slot's card, OK (585,456), SINGLE MODE (320,246). `waitscene.py` polls the screen until
    the HUD bar appears (LOADING over): that instant is **t = 0** of the script (`--load-wait` adds a delay).
-   OpenSF: `sfplay --save Save/0000.Ssv --save-out OUT/Save/0000.Ssv --replay FILE` starts in the world;
+   OpenFlare: `sfplay --save Save/0000.Ssv --save-out OUT/Save/0000.Ssv --replay FILE` starts in the world;
    t = 0 is its first frame.
 2. The script's events run at their times; `shot` takes a picture.
-3. `Save and Exit` in the script writes the save: the original's own `Save/0000.Ssv`, OpenSF's `--save-out`.
+3. `Save and Exit` in the script writes the save: the original's own `Save/0000.Ssv`, OpenFlare's `--save-out`.
 
 ## Input script format (`--replay FILE`, `run_original.sh INPUT`)
 
@@ -90,35 +90,35 @@ T click X Y [l|r]     move at T, press at T+300, release at T+450 (left by defau
 T down [l|r]          T up [l|r]
 T key NAME            press at T, release at T+150;  keydown / keyup for held keys
 T shot NAME           picture of the frame at T: NAME.png (640x480 game area)
-T end                 stop (OpenSF leaves the loop; the original is left to the cleanup)
+T end                 stop (OpenFlare leaves the loop; the original is left to the cleanup)
 ```
 
 A script with a `# start: title` line starts at the Title Screen instead of a loaded save. Its t = 0 in the original
 is the instant the title object's tick (`0x482d3c`, published by tickrun.py via `TICKRUN_ADDR`) was 0 (`TITLE_T0=N`
-moves it); the events then go by the wall clock. OpenSF's menu clock starts `OSF_MENU_AHEAD` ticks in (default 2,
+moves it); the events then go by the wall clock. OpenFlare's menu clock starts `OSF_MENU_AHEAD` ticks in (default 2,
 calibrated on title_new.in: n_main and n_hover_new 0.0%). A title built again after Character Creation starts ~3
-ticks later in the original than in OpenSF (wall time; unexplained, perhaps its asset load).
+ticks later in the original than in OpenFlare (wall time; unexplained, perhaps its asset load).
 
 Key names are xdotool's (`Escape`, `Return`, `space`, `Tab`, `F1`..`F9`, `Shift_L`, `Control_L`,
 `Caps_Lock`, arrows, a single letter). Constants (300/150/150) are in `play_replay.c` and
 `run_original.sh`.
 
-**Clock.** In OpenSF the replay clock is the game's own: frames that ran a 33 ms tick x 33 ms
-(`SF_TICK_MS`). OpenSF paces its ticks on the wall clock, so this equals wall time (measured 33.0 ms per
+**Clock.** In OpenFlare the replay clock is the game's own: frames that ran a 33 ms tick x 33 ms
+(`SF_TICK_MS`). OpenFlare paces its ticks on the wall clock, so this equals wall time (measured 33.0 ms per
 tick), but it is deterministic about *when* the event meets a tick. The original is paced by its own timer;
 `run_original.sh` fires events by the wall clock (3 ms jitter, logged in `events.log`: planned and actual).
-OpenSF's `replay: shot at tick N (world ticks M, T ms)` lines in `osf.log` give each shot's tick.
+OpenFlare's `replay: shot at tick N (world ticks M, T ms)` lines in `osf.log` give each shot's tick.
 
 ## The `--replay` hook in sfplay
 
 `src/platform/sdl3/play_replay.[ch]` (parser, event feeder, shot writer) plus a few lines in `sfplay.c`
 (option, one call before `SDL_PollEvent`, one before the frame upload, `replay_free`). Events are pushed
 with `SDL_PushEvent`; the mouse position is also warped (`SDL_WarpMouseInWindow`), because the game reads
-`SDL_GetMouseState`. Pictures go to `$OPENSF_REPLAY_OUT/NAME.ppm` (the frame with the cursor, before the
+`SDL_GetMouseState`. Pictures go to `$OPENFLARE_REPLAY_OUT/NAME.ppm` (the frame with the cursor, before the
 window scaling). No game logic is touched. Run it offscreen:
 `SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy sfplay --fps 60 --save S --save-out O GAMEDIR --replay FILE`.
-Needs the OpenSF video config of `run_osf.sh`: 640x480 (`opensf-video.cfg` in the cwd, written by
-`setup.sh`), every OpenSF extra switch off, Display Darkness off (the original under Wine draws no darkness overlay, so it would never match).
+Needs the OpenFlare video config of `run_osf.sh`: 640x480 (`openflare-video.cfg` in the cwd, written by
+`setup.sh`), every OpenFlare extra switch off, Display Darkness off (the original under Wine draws no darkness overlay, so it would never match).
 
 ## Determinism: what is and is not controlled
 
@@ -127,16 +127,16 @@ its frame counter (`+0xa0a4`, 0x48ce98) goes up once per 33 ms logic tick. `run_
 `tickrun.py` (inside `unshare -Ur`: the exe is a process of the wineserver, not ours, so reading
 `/proc/PID/mem` needs CAP_SYS_PTRACE in a user namespace of our own; without `unshare` it falls back to the wall
 clock), which writes the counter to `OUT/tick`. Every script event is then fired when the counter reaches
-`t0_tick + (t + 16) / 33`, so an input meets the same tick as in OpenSF (whose replay clock is also ticks x 33 ms).
+`t0_tick + (t + 16) / 33`, so an input meets the same tick as in OpenFlare (whose replay clock is also ticks x 33 ms).
 A tick that does not move for 0.4 s (load screen, game exited after Save and Exit) hands over to the wall clock.
 `events.log` has `planned_ms actual_ms tick+N op ...`; the report shows the original's tick next to each shot.
 
 **The rand() stream is read too** (`RNG_PROBE=0` switches it off). The original never calls `srand`: the CRT
 starts `holdrand` at 1 in each thread's `_tiddata` (`{tid, thandle, errno, doserrno, fpds, holdrand}`, `+0x14`), so the
 count of `rand()` calls is the number of LCG steps from seed 1. `tickrun.py` finds the logic thread's block (tid small,
-thandle -1, holdrand a state of the first 3M draws), and logs `tick draws...` to `OUT/rng.log`; OpenSF logs `tick
-draws` of `sf_crt` (`OPENSF_RNG_LOG`, set by `run_osf.sh`). Section 4 of the report compares them at the shots.
-OpenSF seeds `sf_crt` with 1 (`--seed N` for others), the same stream.
+thandle -1, holdrand a state of the first 3M draws), and logs `tick draws...` to `OUT/rng.log`; OpenFlare logs `tick
+draws` of `sf_crt` (`OPENFLARE_RNG_LOG`, set by `run_osf.sh`). Section 4 of the report compares them at the shots.
+OpenFlare seeds `sf_crt` with 1 (`--seed N` for others), the same stream.
 
 **One patch, in the sandbox copy only** (`setup.sh`, never the real folder): `RKC_DBFCONTROL.dll`'s
 `GetFramePerSecond` (0x10001ab0, `8b 41 70 c3` = `mov eax,[ecx+0x70]; ret`) is replaced by `mov eax,30; ret`. The
@@ -151,8 +151,8 @@ How the two runs are lined up:
   (it builds every item of the save as a new, rolled item first). `run_osf.sh` passes `--skip-draws 11` (the title loop's draws, because
   `--save` starts in the world). The title constructor's 10 draws are on another thread's stream and never reach `sf_crt`.
 * t = 0: the original's is the tick at which `waitscene.py` sees the HUD (T0, written to `events.log`); `compare.sh` passes it to
-  `run_osf.sh --t0 T0` (`OPENSF_REPLAY_T0`), so OpenSF fires an event at tick T0 + 1 + (t + 16) / 33, the same state.
-* **Events at the original's ticks** (2026-12-14): `compare.sh` hands OpenSF `osf_events.py`'s rewrite of the script
+  `run_osf.sh --t0 T0` (`OPENFLARE_REPLAY_T0`), so OpenFlare fires an event at tick T0 + 1 + (t + 16) / 33, the same state.
+* **Events at the original's ticks** (2026-12-14): `compare.sh` hands OpenFlare `osf_events.py`'s rewrite of the script
   (`OSF_EVENTS`, default `orig/events.log`; set it empty to replay the planned times): each event at the tick it fired at
   in the original (`tick+N`), and a mouse press or release at the frame the game took it (`orig/input.log`, tickrun's
   `TICKRUN_INPUT`: the player's input block `+0x3f8` words `+0x8`/`+0x10` left held/pressed, `+0x24`/`+0x2c` right,
@@ -179,33 +179,33 @@ How the two runs are lined up:
 an all-zero record (copied half-way): `trace.load` keeps it as a draw of its neighbour's thread and frame, so the
 original's indices do not fall one short from there on (the former "+-1 spark glitch").
 
-**Event lag and the load frame.** compare.sh runs OpenSF with the events at the frame the original took them (lag 0) and
+**Event lag and the load frame.** compare.sh runs OpenFlare with the events at the frame the original took them (lag 0) and
 one tick later (lag 1) and keeps the better. The lag is the same for every press: a world click and the Save-and-Exit YES
 both act on the frame after the one their press is taken in (`en_ranged`: YES fired at tick 585, taken in frame 586,
 the save key draw `0x44c9b2` in frame 586 before its sparks). What looked like a window press taken a frame early in `warp`
 (474/475 at lag 1, 475 with the YES at lag 0 by hand) was the map load: the original loads a new map in a frame of its own
-(the frame counter moves; that frame has the save key and the item rolls and no world tick, no sparks), OpenSF loads it at
-the end of the trigger's tick, so after every warp (and every respawn after a fall) OpenSF's tick number was one behind
+(the frame counter moves; that frame has the save key and the item rolls and no world tick, no sparks), OpenFlare loads it at
+the end of the trigger's tick, so after every warp (and every respawn after a fall) OpenFlare's tick number was one behind
 the original's frame number and every later event acted one frame late. `sfplay` now runs that frame as a tick of its
 own with no world in it (`load_tick`, warrior10/drops10, for a gate and the respawn alike), so the replay clock counts
 it with no extra step: a second count on top of it (query10's `replay_ticks++` at the load) put every later event a frame
 early (`death` 674, `warrior_road` 663, `w99000003_0` 1077 until 2026-12-15's fix-b3). At lag 1: `warp` 480/480.
 
 **After `end`.** The original keeps running ~3 s after the script's `end` (`run_original.sh` waits for a Save and Exit,
-~90..120 frames). `OSF_END_EXTRA=MS` (run_osf.sh, `OPENSF_REPLAY_END_EXTRA`) keeps OpenSF running that long past `end`,
+~90..120 frames). `OSF_END_EXTRA=MS` (run_osf.sh, `OPENFLARE_REPLAY_END_EXTRA`) keeps OpenFlare running that long past `end`,
 so `sites.py --score` compares the whole of the original's run (the area scenarios use 4500).
 
-**Speed.** OpenSF's side runs on virtual time (`OPENSF_REPLAY_VCLOCK`, a frame every 1/60 s with no waiting), so a run
+**Speed.** OpenFlare's side runs on virtual time (`OPENFLARE_REPLAY_VCLOCK`, a frame every 1/60 s with no waiting), so a run
 takes as long as the CPU needs and does not depend on the machine's load; `OSF_VCLOCK=` runs it on real time (same scores,
-checked on 10 scenarios). When the original's run has `orig/input.log`, compare.sh runs OpenSF once at event lag 1
+checked on 10 scenarios). When the original's run has `orig/input.log`, compare.sh runs OpenFlare once at event lag 1
 (`OSF_LAGS="0 1"` tries both, as runs without input.log do); the best trial is kept, not run again. A press that input.log first shows as held,
 without its edge word, was taken in that frame or in the one before: both are tried.
 
 ## Frame pairing
 
-OpenSF's `--replay` draws at the end of the tick (no sub-tick interpolation). Each shot also writes the five ticks before and
+OpenFlare's `--replay` draws at the end of the tick (no sub-tick interpolation). Each shot also writes the five ticks before and
 after (`NAME_m5.ppm` .. `NAME_p5.ppm`); `compare.py` keeps the closest (shown as `frame m1/p1`). One tick off is the normal jitter
-of the recorder's screen grab; more than two is a finding or a stalled recording. The default `opensf-video.cfg` uses click
+of the recorder's screen grab; more than two is a finding or a stalled recording. The default `openflare-video.cfg` uses click
 range 3, as the seed `SFlare.Cfg`, and the engine-fault fixes that are on by default (`fix_crowd`, `fix_props`) are off here.
 
 ## Enemy scenarios (`enemy.sh`, `enc.py`, `mkfix.py`)

@@ -236,7 +236,7 @@ void draw_glyph(sf_surface *s, int x, int y, unsigned char code, uint32_t col) {
         if (code >= 0x20) font_cell(s, x, ytop, code, col);
         return;
     }
-    if (g_font) { /* the engine's letter, with OpenSF's marks for Latin-1 */
+    if (g_font) { /* the engine's letter, with OpenFlare's marks for Latin-1 */
         unsigned char b = code < 0x80 ? code : (unsigned char)latin1_base(code, &accent);
         if (code < 0x80) accent = 0;
         if (code >= 0xE0 && code != 0xF7 && b >= 'A' && b <= 'Z') b = (unsigned char)(b + 32); /* small letter */
@@ -935,7 +935,7 @@ static void draw_shadow_text(sf_surface *s, int x, int y, const char *txt, uint3
     draw_text(s, x, y, txt, col);
 }
 
-/* ---- OpenSF Items extras (OSF_EXTRAS; all off by default) ---- */
+/* ---- OpenFlare Items extras (OSF_EXTRAS; all off by default) ---- */
 
 /* "Tint Items You Cannot Wear": under a worn kind of item, red when its required level is above the player's, blue
  * while it is unidentified (it cannot be worn either). */
@@ -1449,7 +1449,7 @@ void inv_window_tick(const sf_inv *inv) {
     else if (g_win.wg_shown < target) g_win.wg_shown++;
 }
 
-/* OpenSF "Stack Potions and Food": how many are on the cell, in the belt counts' gold. */
+/* OpenFlare "Stack Potions and Food": how many are on the cell, in the belt counts' gold. */
 static void stack_count_draw(sf_surface *s, const sf_econ_state *st, int x, int y) {
     if (st->extra <= 0) return;
     char t[12];
@@ -1665,7 +1665,7 @@ static void record_dbl(sf_inv *inv, uint64_t now_ms, int mx, int my, int src, in
 }
 
 static int is_dbl_click(const sf_inv *inv, uint64_t now_ms, int mx, int my, int src) {
-    if (!g_opt.dbl_click) return 0; /* OpenSF's "Double Click on Items" */
+    if (!g_opt.dbl_click) return 0; /* OpenFlare's "Double Click on Items" */
     if (!inv->dbl_ms || inv->dbl_src != src) return 0;
     int dx = mx - inv->dbl_x, dy = my - inv->dbl_y;
     if (dx < 0) dx = -dx;
@@ -1811,7 +1811,7 @@ static int list_place_or_swap(sf_inv *inv, sf_audio *au, int32_t *gold,
         if (gold) *gold = inv->gold;
         return 1;
     }
-    if (inv_stack_pour(inv, first, h, &inv->held_st)) { /* OpenSF: onto a stack; what does not fit stays in the hand */
+    if (inv_stack_pour(inv, first, h, &inv->held_st)) { /* OpenFlare: onto a stack; what does not fit stays in the hand */
         audio_play_sfx(au, item_move_sfx(h, 1), 0.7f);
         if (inv->held_st.extra < 0) inv->held = NULL;
         return 1;
@@ -1847,7 +1847,7 @@ static int list_click_cell(sf_inv *inv, sf_audio *au, int32_t *gold,
         inv->held_shop = NULL;
         inv->held_keep = inv->bag_at[idx].keep;
         record_dbl(inv, now_ms, mx, my, src_tag, inv->bag_at[idx].gx, inv->bag_at[idx].gy);
-        if (inv->held_st.extra > 0 && (SDL_GetModState() & SDL_KMOD_SHIFT)) { /* OpenSF: one off the stack */
+        if (inv->held_st.extra > 0 && (SDL_GetModState() & SDL_KMOD_SHIFT)) { /* OpenFlare: one off the stack */
             inv->held_st.extra = 0;
             inv->bag_st[idx].extra--;
         } else {
@@ -1974,7 +1974,7 @@ static int handle_inv_click(sf_inv *inv, const sf_ui_layout *ui, const sf_i18n *
             audio_play_sfx(au, 0x3a, 0.7f);
             return 1;
         }
-        if (button == SDL_BUTTON_LEFT && !inv->held && sort_btn_hit(1, mx, my)) { /* OpenSF "Sort Button" */
+        if (button == SDL_BUTTON_LEFT && !inv->held && sort_btn_hit(1, mx, my)) { /* OpenFlare "Sort Button" */
             if (inv_sort_list(inv, 0)) audio_play_sfx(au, 0x3a, 0.7f);
             return 1;
         }
@@ -2312,7 +2312,7 @@ static int handle_store_click(sf_inv *inv, sf_audio *au, int32_t *gold, int *php
         pet_send(inv->game, au);
         return 1;
     }
-    if (button == SDL_BUTTON_LEFT && !inv->held && !pet_bag_shut(inv) && sort_btn_hit(0, mx, my)) { /* OpenSF "Sort Button" */
+    if (button == SDL_BUTTON_LEFT && !inv->held && !pet_bag_shut(inv) && sort_btn_hit(0, mx, my)) { /* OpenFlare "Sort Button" */
         if (inv_sort_list(inv, list)) audio_play_sfx(au, 0x3a, 0.6f);
         return 1;
     }
@@ -2651,7 +2651,7 @@ void opt_prio_click(play_opt *o, int pos) {
 }
 
 /* The pick: of what the cursor's box touches, the kind ranked first wins and,
- * within a kind, the nearest. OpenSF's own boxes stand for NORMAL; the other
+ * within a kind, the nearest. OpenFlare's own boxes stand for NORMAL; the other
  * ranges grow or shrink them by the difference of the engine's pick boxes. */
 enum { HV_MAX = MAX_DROPS + MAX_ENEMIES + MAX_NPCS + MAX_SOBJS };
 static struct { int rank, d2, seq, kind, idx, under; } g_hv[HV_MAX];
@@ -2918,7 +2918,7 @@ void hover_tick_top(const sf_world *w, int *out_kind, int *out_idx) {
 /* ---- bottom bar ---- */
 
 /* Quick-use slot i (0..7) inside the bar's 640x68 art: four over four. */
-/* OpenSF's belt press: the icon sits 1 px down and right, 35 % darker, for 5 ticks (33 ms each, ~150 ms) */
+/* OpenFlare's belt press: the icon sits 1 px down and right, 35 % darker, for 5 ticks (33 ms each, ~150 ms) */
 enum { BELT_PRESS_TICKS = 5 };
 
 static void hud_belt_slot(int i, int *x, int *y) {
@@ -3062,7 +3062,7 @@ static void bar_digit(sf_surface *s, const sf_upd *u, int ox, int base_y, int x,
 
 /* The game's own bar: HP and MP tubes, level and the eight belt slots. The
  * positions were measured on the art, not read from the engine. */
-/* OpenSF, wide screens only: the windows sit at the screen's edges and the bar stays in the middle, so its raised ends
+/* OpenFlare, wide screens only: the windows sit at the screen's edges and the bar stays in the middle, so its raised ends
  * (the companion's gauge, the EXP line) would lie over a window's frame where nothing does at 640. `put` 0 keeps the
  * windows' rows there, 1 (after the bar is drawn) puts them back, all but the MENU / CLOSE plate, which is needed. */
 enum { KEEP_Y = 380, KEEP_H = 412 - KEEP_Y };
@@ -3086,7 +3086,7 @@ static void side_windows_keep(sf_surface *s, const sf_inv *inv, int put) {
 }
 
 static void draw_bar_tab(sf_surface *s, const sf_item_bank *ib);
-/* OpenSF HUD extras (OSF_X(hud_*), Interface): defined after the mission list */
+/* OpenFlare HUD extras (OSF_X(hud_*), Interface): defined after the mission list */
 static void hudx_belt_count(sf_surface *s, const sf_inv *inv, int pocket, int x, int y);
 static int hudx_class_tip(sf_surface *s, const sf_inv *inv, const sf_i18n *i18n, int mx, int my);
 static void hudx_enemy_info(sf_surface *s, const sf_i18n *i18n, int elem, int bx, int by, int tw);
@@ -3129,7 +3129,7 @@ static void draw_hud(sf_surface *s, const sf_item_bank *ib, const sf_inv *inv,
     hud_pattern_nokey(s, &ib->hud, 8, ox, oy);
     /* The plates' pressed look: Bar 17 MENU, 18 STATUS, 16 ITEM, white masks the shape of each stone, which 0x4039f0 draws
      * here at opacity 300 for one draw when +0xa07c / +0xa080 / +0xa084 is set. Nothing in the exe ever sets them;
-     * OpenSF's "bar_flash" lights them on a click, fading over the last ticks. */
+     * OpenFlare's "bar_flash" lights them on a click, fading over the last ticks. */
     for (int k = 0; k < 3 && ib->hud.npatterns > 18; k++) {
         static const int PAT[3] = { 17, 18, 16 };
         int n = OSF_X(bar_flash) ? g_bar_flash[k] : 0;
@@ -3201,7 +3201,7 @@ static void draw_hud(sf_surface *s, const sf_item_bank *ib, const sf_inv *inv,
         hud_belt_slot(i, &x, &y);
         int b = g_opt.belt_press ? inv->belt_press[i] : 0;
         if (b > 0) {
-            /* OpenSF: a button pushed in. What was used is drawn even when the pocket just ran out. */
+            /* OpenFlare: a button pushed in. What was used is drawn even when the pocket just ran out. */
             const sf_item *it = n >= 0 ? inv->bag[n] : inv->belt_press_it[i];
             const sf_econ_state *st = n >= 0 ? &inv->bag_st[n] : &inv->belt_press_st[i];
             draw_icon_pressed(s, ib, it, st, ox + x, oy + y, 24, 24);
@@ -3461,13 +3461,13 @@ static void draw_sheet(sf_surface *s, const sf_inv *inv, int php, int pmax_hp) {
  * every map, the towns too, under the name tags and the windows. The sheet
  * is laid with the player at (320, 240), where the engine's scroll keeps him;
  * here it follows him when the camera lags or stops at the map's edge.
- * OpenSF: on a view wider than 640 part 0 is stretched sideways to span it
+ * OpenFlare: on a view wider than 640 part 0 is stretched sideways to span it
  * (the lights keep their size); past its edges the edge value goes on. */
 enum { DARK_W = 640, DARK_H = 420, DARK_PX = 320, DARK_PY = 240, DARK_PLAYER = 3 };
 
 /* The engine's level, 1000 when it starts and never set again: below 1000
  * the sheet is scaled down (darker), above it pulled towards white, and
- * 2000 skips the pass. OpenSF's "dark_maps" feeds it from the map's own value
+ * 2000 skips the pass. OpenFlare's "dark_maps" feeds it from the map's own value
  * (Scenario.Mct tail[2]: 2000 outdoors and in towns, 1000 in dungeons), which the exe loads and never reads. */
 static int g_dark_level = 1000;
 
@@ -3885,14 +3885,14 @@ int game_use_drug(sf_game *g, int i) {
  * shows its 26 px icon from y 382 instead; then the attack icon the same
  * way. It starts at x 224, at 344 beside a window on the left and at 124
  * beside one on the right, and is hidden when both halves are covered
- * (OpenSF: kept between the two when a wide screen leaves room, and left
+ * (OpenFlare: kept between the two when a wide screen leaves room, and left
  * where it is when the windows do not reach it).
  * Draws the menu (s != NULL) and returns what (mx, my) is on: 0..7 a slot
  * with a usable spell, 8 the attack icon, -2 an empty slot, -1 nothing. */
 int magic_bar_walk(sf_surface *s, const sf_inv *inv, int mx, int my) {
     const sf_item_bank *b = inv->bank;
     if (!b || !b->has_magic || !inv->ps || inv->shop || inv->full_window) return -1; /* 0x404ee0: view mode 0x11 draws no bar */
-    /* OpenSF: it only slides for a window that would really cover it, so on a
+    /* OpenFlare: it only slides for a window that would really cover it, so on a
      * wide screen, where the windows leave its place free, it stays put */
     int rest = (SCREEN_W - 640) / 2 + 224;
     int left = (inv->sheet_open || inv->magic_open || inv->store_open || inv->map_open) && rest < 320;
@@ -4359,7 +4359,7 @@ void ui_draw_tooltip(sf_surface *s) {
     } else if (g_tip.sheet) draw_sheet_tooltip(s, g_tip.inv, g_tip.i18n, g_tip.mx, g_tip.my);
 }
 
-/* ---- OpenSF extra: camera zoom (play.h) ---- */
+/* ---- OpenFlare extra: camera zoom (play.h) ---- */
 zoom_view g_zv;
 int g_zoom;
 
@@ -4960,7 +4960,7 @@ void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
     (void)path;
     (void)path_n;
     (void)path_i;
-    /* OpenSF "Hold Alt: Names of Every Drop": a tag like 0x40ee70's over every ground item on screen, pushed up
+    /* OpenFlare "Hold Alt: Names of Every Drop": a tag like 0x40ee70's over every ground item on screen, pushed up
      * out of each other's way; alt_tag_at finds them for the click. The hovered drop's own tag gives way. */
     g_atag_n = 0;
     if (g_alt_tags && !(inv && inv->gprompt.open)) {
@@ -5056,7 +5056,7 @@ void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
         }
         const char *disp = gold_buf;
         char key[96];
-        if (use_tag) disp = sf_tr(i18n, "ui.usable", "Use"); /* OpenSF: an unnamed usable object */
+        if (use_tag) disp = sf_tr(i18n, "ui.usable", "Use"); /* OpenFlare: an unnamed usable object */
         else if (!gold_buf[0] && raw_name[0]) {
             /* the plate is as wide as the name with its blanks ("  Warehouse  "); the translation's key and text go without */
             char bare[64];
@@ -5426,7 +5426,7 @@ static void draw_missions(sf_surface *s, const sf_game *g) {
     text_face(pf);
 }
 
-/* ---- OpenSF HUD extras (none in the original; each behind its own OSF_X(hud_*) switch, off by
+/* ---- OpenFlare HUD extras (none in the original; each behind its own OSF_X(hud_*) switch, off by
  * default). They only draw: no engine state, rand() or tick order is touched. */
 int g_hud_bag_full;
 
@@ -5669,7 +5669,7 @@ void win_draw_tick(sf_game *g) {
 }
 
 /* The help (0x40e710): the engine's one page, in its own words. The mouse over the keyboard, the player and the
- * companion on Status.njp 66. With the OpenSF Options switch "Extra Help Page" ON a second page lists OpenSF's own
+ * companion on Status.njp 66. With the OpenFlare Options switch "Extra Help Page" ON a second page lists OpenFlare's own
  * keys and a hint line says how to turn it (off, a click or a key does nothing here). */
 typedef struct { const char *lbl, *key, *def; } help_row;
 
@@ -5726,11 +5726,11 @@ static void draw_help(sf_surface *s, const sf_game *g, const char_assets *pl, ui
     if (!ib->has_status || ib->status.npatterns <= 66) return;
     sf_draw_pattern_nokey(s, &ib->status, 10, ox, 0, -1, 1000, NULL);
     if (g_opt.help_extra) {
-        const char *hint = sf_tr(i18n, "help.hint", "Click or any key: other page - ESC: close"); /* OpenSF's */
+        const char *hint = sf_tr(i18n, "help.hint", "Click or any key: other page - ESC: close"); /* OpenFlare's */
         win_text(s, ox + 320 - text_px_width(hint) / 2, 362, hint, 0xFF808080u);
     }
     if (g_win.help_page == 1 && g_opt.help_extra) {
-        win_text(s, ox + 42, 48, sf_tr(i18n, "help.t_extra", "OPENSF  \" EXTRA KEYS \""), 0xFFE0E040u);
+        win_text(s, ox + 42, 48, sf_tr(i18n, "help.t_extra", "OPENFLARE  \" EXTRA KEYS \""), 0xFFE0E040u);
         help_rows(s, i18n, EXTRA_L, (int)(sizeof EXTRA_L / sizeof *EXTRA_L), ox + 58, 72, ox + 142, 14, 0);
         help_rows(s, i18n, EXTRA_R, (int)(sizeof EXTRA_R / sizeof *EXTRA_R), ox + 322, 72, ox + 406, 14, 0);
         return;
@@ -6186,12 +6186,12 @@ void draw_staff(sf_surface *s, int bar_h) {
 
 /* ---- ESC menu ----
  * After the game's own: a dark box, the chosen value white and the others
- * grey. OpenSF's video rows, then the original's: semi-transparent objects
+ * grey. OpenFlare's video rows, then the original's: semi-transparent objects
  * and shadows, darkness, click range and click priority. */
 
-static const char *const VIDEO_FILE = "opensf-video.cfg";
+static const char *const VIDEO_FILE = "openflare-video.cfg";
 
-/* ---- OpenSF extras (OSF_EXTRAS in play.h) ---- */
+/* ---- OpenFlare extras (OSF_EXTRAS in play.h) ---- */
 osf_extras g_x, g_x_net;
 int g_osf_tab;
 typedef struct { const char *key, *def; int sec; size_t off; int on, cls; } osf_x_row;
@@ -6201,7 +6201,7 @@ static const osf_x_row OSF_XT[] = {
 #undef OSF_X_ROW
     { NULL, NULL, 0, 0, 0, 0 },
 };
-static const char *const EXTRAS_FILE = "opensf-extras.cfg";
+static const char *const EXTRAS_FILE = "openflare-extras.cfg";
 static int g_x_loaded;
 
 int osf_x_count(void) { return (int)(sizeof OSF_XT / sizeof OSF_XT[0]) - 1; }
@@ -6279,7 +6279,7 @@ void extras_store(void) {
     if (!g_x_loaded) return;
     FILE *f = fopen(EXTRAS_FILE, "w");
     if (!f) return;
-    fprintf(f, "# OpenSF extras (ESC > OpenSF Options): key=value, 1 = on, 0 = off\n");
+    fprintf(f, "# OpenFlare extras (ESC > OpenFlare Options): key=value, 1 = on, 0 = off\n");
     for (int i = 0; i < osf_x_count(); i++)
         fprintf(f, "%s=%d\n", OSF_XT[i].key, *(const int *)((const char *)&g_x + OSF_XT[i].off));
     fclose(f);
@@ -6428,11 +6428,16 @@ int sfcfg_save(const char *dir, const video_cfg *v, float sfx, float bgm) {
     sf_sfcfg_serialize(&c, out);
     char path[1100], bak[1200];
     if (!sf_path_ci(path, sizeof path, dir, "SFlare.Cfg")) snprintf(path, sizeof path, "%s/SFlare.Cfg", dir);
-    snprintf(bak, sizeof bak, "%s.opensf-bak", path);
+    snprintf(bak, sizeof bak, "%s.openflare-bak", path);
     int rc = 0;
     FILE *old = fopen(path, "rb");
     if (old) { /* the first time: keep the file the original game left */
         FILE *probe = fopen(bak, "rb");
+        if (!probe) { /* v0.1.0 kept it under our old name */
+            char was[1200];
+            snprintf(was, sizeof was, "%s.opensf-bak", path);
+            probe = fopen(was, "rb");
+        }
         if (probe) {
             fclose(probe);
         } else {
@@ -6586,11 +6591,11 @@ int menu_walk(sf_surface *s, const sf_i18n *i18n, const video_cfg *v,
             win_text(s, ox + 0xac, 0x156 + 13 * k, g_net_esc.line[k], 0xFFC0C0C0u);
         }
     }
-    { /* OpenSF's one extra button, on its own plate under the window */
-        const char *t = sf_tr(i18n, "ui.m_opensf", "OpenSF Options");
+    { /* OpenFlare's one extra button, on its own plate under the window */
+        const char *t = sf_tr(i18n, "ui.m_openflare", "OpenFlare Options");
         int w = text_px_width(t) + 20, x = (640 - w) / 2, y = 342 + (g_net_esc.n ? 13 * g_net_esc.n + 2 : 0);
         int over = mx >= x && mx < x + w && my >= y && my < y + 16;
-        if (over) hit = MR_OPENSF;
+        if (over) hit = MR_OPENFLARE;
         if (s) {
             ui_plate(s, ox + x, y, w, 16);
             win_text(s, ox + x + 10, y + 2, t, over ? UI_HOVER : UI_LABEL);
@@ -6599,7 +6604,7 @@ int menu_walk(sf_surface *s, const sf_i18n *i18n, const video_cfg *v,
     return hit;
 }
 
-/* The "OpenSF" page, opened from the ESC window's one extra button: what is OpenSF's own, kept apart
+/* The "OpenFlare" page, opened from the ESC window's one extra button: what is OpenFlare's own, kept apart
  * from the original's (screen mode, aspect, window size, the switches, Key Bindings, Save, Exit
  * without Saving). Drawn on the game's own full window (ui_page) when `s` is given; returns the row under (mx, my) or -1,
  * *value = the cell (0 = first) of a row with cells. */
@@ -6621,7 +6626,7 @@ int osf_walk(sf_surface *s, const sf_i18n *i18n, const video_cfg *v, int mx, int
         [OR_CLOSE_BTN] = { "ui.o_close_btn", "Window Close Button Quits", 2, OSF_SEC_GENERAL, OSF_SOFT },
         [OR_BALLOON] = { "ui.o_balloon", "Keep Balloons On Screen", 2, OSF_SEC_INTERFACE, OSF_SOFT },
         [OR_LATIN1] = { "ui.o_latin1", "Latin-1 Accents", 2, OSF_SEC_GENERAL, OSF_SOFT },
-        [OR_HELP_EXTRA] = { "ui.o_help_extra", "Extra Help Page (OpenSF keys)", 2, OSF_SEC_INTERFACE, OSF_SOFT },
+        [OR_HELP_EXTRA] = { "ui.o_help_extra", "Extra Help Page (OpenFlare keys)", 2, OSF_SEC_INTERFACE, OSF_SOFT },
         /* the others are told the walk's end only, not its way */
         [OR_PATH] = { "ui.o_path_assist", "Path Finding on Clicks", 2, OSF_SEC_CAMERA, OSF_SOLO },
         [OR_KEYS] = { "ui.m_keys", "Key Bindings", 0, -1, OSF_PLAIN }, [OR_SAVE] = { "ui.m_save", "Save", 0, -1, OSF_PLAIN },
@@ -6632,7 +6637,7 @@ int osf_walk(sf_surface *s, const sf_i18n *i18n, const video_cfg *v, int mx, int
         { "ui.o_sec_companion", "Companion" }, { "ui.o_sec_camera", "Camera" },
     };
     const char *on = sf_tr(i18n, "ui.m_on", "ON"), *off = sf_tr(i18n, "ui.m_off", "OFF");
-    const char *title = sf_tr(i18n, "ui.o_title", "OpenSF Options");
+    const char *title = sf_tr(i18n, "ui.o_title", "OpenFlare Options");
     const char *mark[] = { "", sf_tr(i18n, "ui.o_soft", "soft"), sf_tr(i18n, "ui.o_hard", "hard"), sf_tr(i18n, "ui.o_solo", "solo") };
     const char *cells[OR_ROWS][4] = {
         [OR_SCREEN] = { sf_tr(i18n, "ui.m_window", "WINDOW"), sf_tr(i18n, "ui.m_full", "FULL") },

@@ -2,7 +2,7 @@
 
 **Current state: [parity-2026-12-22.md](parity-2026-12-22.md).** The rest of this page is history, from the pause of 2026-12-11.
 
-Work on OpenSF was paused with eight parallel agents stopped mid-round. This page says what is in
+Work on OpenFlare was paused with eight parallel agents stopped mid-round. This page says what is in
 master, what waits on the agent branches, and how to pick each area up again.
 
 ## Master
@@ -45,7 +45,7 @@ Read the branch's handoff doc (`git show <branch>:docs/handoff/<file>`) before r
 3. **The original varies from run to run.**
    - Its title loop draws 10 or 11 times; compare.sh tries several counts.
    - The HUD spark count jitters, so draw indices drift after about 150 frames.
-   - Compare OpenSF only against the same original run, and judge with `sites.py --cnt`
+   - Compare OpenFlare only against the same original run, and judge with `sites.py --cnt`
      (per frame) after that drift.
 4. **The most common first mismatch is an enemy sliding along a wall** (`sf_walk_move`
    wall-follow, 0x454930), plus the walker-goal pair 0x4545d5/0x4545eb arriving a few ticks late.
@@ -53,7 +53,7 @@ Read the branch's handoff doc (`git show <branch>:docs/handoff/<file>`) before r
 ## Verify after a merge
 
 ```
-cmake --build build && cmake --build /tmp/opensf-asan   # zero warnings
+cmake --build build && cmake --build /tmp/openflare-asan   # zero warnings
 SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy:
   timeout 6 sfplay GAME 00000000|00000001|00010001|01000000       -> rc 124
   sfplay --crop f.png --crop-fight 30 GAME 00000001                -> rc 0

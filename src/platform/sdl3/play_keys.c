@@ -1,15 +1,15 @@
-/* Key bindings and the ESC menu's Key Bindings page (OpenSF's own; see
- * play_keys.h and docs/formats.md, "opensf-keys.cfg"). */
+/* Key bindings and the ESC menu's Key Bindings page (OpenFlare's own; see
+ * play_keys.h and docs/formats.md, "openflare-keys.cfg"). */
 #include "play_keys.h"
 
-const char *const KEYS_FILE = "opensf-keys.cfg";
+const char *const KEYS_FILE = "openflare-keys.cfg";
 
 #define K(k) { KIN_KEY, 0, (SDL_Keycode)(k) }
 #define IN(kind, m) { (kind), (m), 0 }
 #define NO { KIN_NONE, 0, 0 }
 
 /* The defaults are the original's keys (docs/formats.md, "Window flags and
- * keys", "Choosing a spell", "Belt keys") and then OpenSF's extras. */
+ * keys", "Choosing a spell", "Belt keys") and then OpenFlare's extras. */
 static const key_action ACTIONS[KA_COUNT] = {
     [KA_ITEM] = { "item", "ui.k_item", "Item Window", 0, { K(SDLK_I), NO } },
     [KA_STATUS] = { "status", "ui.k_status", "Status Window", 0, { K(SDLK_S), NO } },
@@ -251,7 +251,7 @@ int keys_store(const char *path) {
     keys_ready();
     FILE *f = fopen(path, "w");
     if (!f) return -1;
-    fprintf(f, "# OpenSF key bindings (ESC menu, Key Bindings). One input per line:\n"
+    fprintf(f, "# OpenFlare key bindings (ESC menu, Key Bindings). One input per line:\n"
                "# <action> <input>, at most two per action; \"<action> none\" = unbound.\n"
                "# Inputs: [ctrl+][shift+][alt+] then key:<SDL key name>, wheel_up, wheel_down,\n"
                "# wheel_left, wheel_right, mouse_middle, mouse_x1 or mouse_x2.\n");

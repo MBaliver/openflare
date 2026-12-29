@@ -1,4 +1,4 @@
-# zoom.py OUT RESBASE SCEN:SHOT...: the busiest 200x150 window of each diff: original | OpenSF best | diff, x2.5
+# zoom.py OUT RESBASE SCEN:SHOT...: the busiest 200x150 window of each diff: original | OpenFlare best | diff, x2.5
 import sys,os,numpy as np
 from PIL import Image,ImageDraw
 out,base=sys.argv[1:3]; rows=[]

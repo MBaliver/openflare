@@ -96,7 +96,7 @@ static void test_layouts(void) {
     CHECK(memcmp(b + 0x1c, "\x55\0\0\0\0\0\0\0", 8) == 0);
     sf_np_drop dr2;
     CHECK(sf_np_dec_drop(b, 0x20 + 4, &dr2) == 0 && dr2.exp[0] == 0x55 && dr2.drop == -1 && dr2.export_len == 4);
-    CHECK(sf_np_dec_drop(b, 0x1c + 4, &dr2) == 0 && dr2.exp[0] == 0x55); /* an OpenSF milestone-2 peer */
+    CHECK(sf_np_dec_drop(b, 0x1c + 4, &dr2) == 0 && dr2.exp[0] == 0x55); /* an OpenFlare milestone-2 peer */
     dr.category = 0;
     CHECK(sf_np_enc_drop(b, sizeof b, &dr) == 0x20 + 200);
     dr.category = 3;
@@ -541,7 +541,7 @@ static void test_session(void) {
         CHECK(hs.pl[1].eq_ok && hs.pl[1].eq.id[SF_NE_WEAPON] == 12 && hs.pl[1].eq.data[SF_NE_WEAPON][199] == 0x5a);
         CHECK(cl[1].s.pl[1].eq_ok && cl[1].s.pl[1].eq.id[SF_NE_ARMOR] == 3 && cl[1].s.pl[1].eq.id[SF_NE_HELMET] == -1);
         CHECK(!memcmp(hs.pl[1].rec.equip + 4, cl[1].s.pl[1].rec.equip + 4, 0x70c)); /* the snapshot keeps it too */
-        /* a client may only speak for its own slot (OpenSF hardening) */
+        /* a client may only speak for its own slot (OpenFlare hardening) */
         sf_np_equip eq2 = eq;
         eq2.slot = 2;
         uint8_t eb[SF_NP_EQUIP_SZ];

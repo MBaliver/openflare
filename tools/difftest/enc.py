@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""enc.py RESULTDIR [LO HI] [-v ENEMY]: per enemy, the first frame where the original's position or AI fields differ from OpenSF's.
-Reads orig/{enemies,ai}.log (tickrun.py, TICKRUN_AI) and osf/{enemies,ai}.log (OPENSF_ENEMY_LOG, OPENSF_AI_LOG); the original's
-frame f is OpenSF's tick f + 1. Enemies are paired by their first position. AI columns: current action, event, timer (the wander counter and the chosen-action column is represented differently and left out).
+"""enc.py RESULTDIR [LO HI] [-v ENEMY]: per enemy, the first frame where the original's position or AI fields differ from OpenFlare's.
+Reads orig/{enemies,ai}.log (tickrun.py, TICKRUN_AI) and osf/{enemies,ai}.log (OPENFLARE_ENEMY_LOG, OPENFLARE_AI_LOG); the original's
+frame f is OpenFlare's tick f + 1. Enemies are paired by their first position. AI columns: current action, event, timer (the wander counter and the chosen-action column is represented differently and left out).
 -v N prints enemy N's rows around its first difference."""
 import sys, os
 a = [x for x in sys.argv[1:] if not x.startswith("-")]

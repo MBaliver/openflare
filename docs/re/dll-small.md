@@ -5,7 +5,7 @@ Source: Ghidra decomp `RKC_FONTMAKER.dll.c`, `RKC_FILE.dll.c`, `RKC_MEMORY.dll.c
 lost arguments (the DBFCONTROL timer callback and draw thread, the `CreateSurface` description, the
 `SetCooperativeLevel` flags) and of `ShadowFlare.exe` (the window procedure's jump table, the tick
 callback). Read 2026-12-10. `confirmed` = read in the function or its disassembly; `guess` = inferred.
-Where OpenSF differs: `dll-small-divergences.md`. The two shipped copies of `RKC_DBFCONTROL.dll`
+Where OpenFlare differs: `dll-small-divergences.md`. The two shipped copies of `RKC_DBFCONTROL.dll`
 (`.dll` and `.dll.orig.bak`) are byte for byte equal, so the decomp is the original code.
 
 The game code of each DLL is the first few dozen functions (up to `0x10001c30` in FONTMAKER,
@@ -141,7 +141,7 @@ upper case as 7-row serif-style capitals, and its digits are the same bold digit
 `GetDoubleDIBitmap` (`+0x20`): return the field. `RK_LzEncodeMemoryToMemory` (`0x10001c30`) is the
 import thunk of `RK_FUNCTION.dll`.
 
-### 1.7 What this means for OpenSF's text
+### 1.7 What this means for OpenFlare's text
 
 * The advance is the cell width, **6 px per character, no kerning**, line height = the cell height,
   **12 px** (both are the `Initialize(…, 6, 12)` arguments). `text width = 6 * n`, not `6 * n - 1`.

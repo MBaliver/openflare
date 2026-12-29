@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# round.sh OUT JOBS [SCEN...]: OpenSF against recorded originals (record.sh), JOBS at a time; all recorded scenarios by default.
+# round.sh OUT JOBS [SCEN...]: OpenFlare against recorded originals (record.sh), JOBS at a time; all recorded scenarios by default.
 #   DIFFTEST_BASE=DIR   the recordings (game/ pfx/ seed/ results/SCEN/orig); SFPLAY = the binary (copied first, so it may be rebuilt)
 # Prints one line a scenario: do all draws ask for the same rand() from the same place. Then see look/*.py OUT/*/results/*.
 set -u

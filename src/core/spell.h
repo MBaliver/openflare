@@ -97,7 +97,7 @@ typedef struct {
     int32_t impact;
 } sf_spell_look;
 
-/* How a spell looks; shape SF_SPELL_NONE for those OpenSF does not cast. */
+/* How a spell looks; shape SF_SPELL_NONE for those OpenFlare does not cast. */
 const sf_spell_look *sf_spell_look_of(int spell);
 
 /* The player's cast chart: 13 (then 14 held) for the spells that throw

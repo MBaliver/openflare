@@ -5,7 +5,7 @@
 3000  shot f01
 4500  shot f02
 5500  shot f03
-5550  key F9            # select the plain attack: OpenSF starts with spell slot 1 selected, the original with the attack
+5550  key F9            # select the plain attack: OpenFlare starts with spell slot 1 selected, the original with the attack
 5700  click 365 235 r
 6400  click 365 235 r
 7200  click 365 235 r

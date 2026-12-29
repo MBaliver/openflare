@@ -1,8 +1,8 @@
-# RE: where OpenSF would need hooks or changes for the original's network protocol
+# RE: where OpenFlare would need hooks or changes for the original's network protocol
 
 Sorted by importance for reaching Phase 5 (multiplayer compatible with the original), highest first. Each
-entry: what the original does (message and function, see `exe-netmsg.md` for layouts), what OpenSF has now
-(file:line, worktree of 2026-12-10 at master 137c14b; the `src/` was not touched), what to add. OpenSF has no
+entry: what the original does (message and function, see `exe-netmsg.md` for layouts), what OpenFlare has now
+(file:line, worktree of 2026-12-10 at master 137c14b; the `src/` was not touched), what to add. OpenFlare has no
 network code at all (`grep` for socket, connect, recv, send in `src/` finds nothing; `net` appears only in the script opcode names), so every
 entry is a gap, not a mismatch; "offline difference" marks the few places where today's single-player
 behaviour already differs from the original.
@@ -13,7 +13,7 @@ behaviour already differs from the original.
   stats, equipment, companion and portal slot; the host keeps **every** map any player is on loaded and ticks
   them all (`0x4274f0`, `0x434d30`), a client ticks only its own map. Every message carries a slot and a map
   number and is dropped when the map does not match.
-* OpenSF: `sf_game` (src/platform/sdl3/play.h:573) holds one world `w` (573-574), one inventory, one set of
+* OpenFlare: `sf_game` (src/platform/sdl3/play.h:573) holds one world `w` (573-574), one inventory, one set of
   stats, `px, py` (585) and one `partner_t partner` (630); `game_tick_objects` (play_game.c:3212) and the main
   loop (sfplay.c:3516-3531) tick that single world with that single player; `sfplay.c` is the player state
   machine, not an object.
@@ -28,7 +28,7 @@ behaviour already differs from the original.
   `0x4253c0` writes 1, JOIN GAME writes 2. Only mode 1 starts a TCP server on 12648 and shows
   `HOST IP Address ...` for 300 ticks. `PLAYMODE` (`0x4346b0`) returns 0 / 1 / 2. (The earlier text of this
   item claimed single player is mode 1; refuted, see `exe-netmsg.md` section 1.)
-* OpenSF: `game_query` still answers 0 for `SF_SCR_Q_PLAY_MODE` in every session, including hosted/joined ones
+* OpenFlare: `game_query` still answers 0 for `SF_SCR_Q_PLAY_MODE` in every session, including hosted/joined ones
   (`g_net_req.mode` is set by `--net-host` / `--net-join` and the ONLINE pages, but the query does not read it
   yet). The banner is missing.
 * Needed (milestone 2): answer `g_net_req.mode` in `game_query`, and the HOST IP banner (300 ticks) when hosting.
@@ -44,7 +44,7 @@ behaviour already differs from the original.
   damage, snaps a far enemy to the reported position (leash, 300 units) and relays; at HP 0 the host's death state
   sends info 0x13 with the four damage totals; each machine then runs the kill reward for its own player;
   info 0x24 spreads a script revive.
-* OpenSF: `game_strike_dmg_ex` (play_game.c:2479-2498) applies `e->hp -= dmg` and runs `game_enemy_killed`
+* OpenFlare: `game_strike_dmg_ex` (play_game.c:2479-2498) applies `e->hp -= dmg` and runs `game_enemy_killed`
   (2386, called at 2444 and sfplay.c:1354, 1586); the per-enemy `dealt` (play.h:137) is **one** number
   ("the player has dealt"), `game_resurrect` (play_game.c:1144) is the script revive, enemies are
   `enemy_t` (play.h:120-157) with `mct_idx` (132) as the only stable id.
@@ -61,7 +61,7 @@ behaviour already differs from the original.
 * Original: `player+0x43c = 1` makes the next tick run `0x41c9a0`: move now (`0x426200`), send info 0xe (client)
   or relay it (host) and wait (`+0x43c = 2`) for the snapshot (info 0x14..0x1f, 0x23, thirteen parts) and the three
   info 0xf markers; entry scripts then run.
-* OpenSF: `game.warp_pending` (set at play_game.c:1437, 1547, 4910 and sfplay.c:3057) is handled once per frame
+* OpenFlare: `game.warp_pending` (set at play_game.c:1437, 1547, 4910 and sfplay.c:3057) is handled once per frame
   at sfplay.c:3442-3446 (`game_load_world` and the portal re-entry at 1196-1211), which replaces the one world.
 * Needed: split "request" (`+0x43c`, destination `+0x440`, entry `+0x444`, spot `+0x448/+0x44c`, own-portal
   `+0x450`, base `+0x454`, reset `+0x1598`) from the move; a snapshot writer for the host (players, class 0/1
@@ -79,7 +79,7 @@ behaviour already differs from the original.
   30000000 + n); a client drop is sent with id -1 and appears only after the host's echo (info 0xb); a pick-up is
   a request (info 0xc) that the host grants by broadcasting and deleting the object, or refuses with id -1; enemy
   loot is rolled only when `mode != 2`; the host adds the object to the first map when the scenario is unknown.
-* OpenSF: `drop_t` (play.h:339-348) has no id; the array is `world.drops[MAX_DROPS]` (play.h:514, MAX_DROPS = 32 at
+* OpenFlare: `drop_t` (play.h:339-348) has no id; the array is `world.drops[MAX_DROPS]` (play.h:514, MAX_DROPS = 32 at
   58); `game_drop_table` (play_game.c:1073) rolls and places locally; `game_pickup` (1631) is called from
   sfplay.c:2819, 3338 and the companion fetch (play_game.c:4168). The item instance is `sf_econ_state`
   (econ.h:53) whose byte size per category is `sf_econ_state_size` = 200, 200, 192, 0, 4 (econ.h:64): exactly the
@@ -98,7 +98,7 @@ behaviour already differs from the original.
   go to every client on the map (info 0x21); `[RECVNETFLAG f]` blocks run on clients; a quest finished with
   `SETQUESTFLAG q 2 net` reaches everyone (info 0x21 with flag -1) and plays clip 0x42; `SHOWc/EXSTc/MEANc`
   flags travel in the snapshot NET table.
-* OpenSF: `ST_CHECK` is run by the click code (play_game.c:1690, 1705, 1726) without distinguishing
+* OpenFlare: `ST_CHECK` is run by the click code (play_game.c:1690, 1705, 1726) without distinguishing
   `param == 1`; `SF_SCS_ST_RECVNETFLAG` is declared (scs.h:96) but never run; the `NET` store (scr.c:57-64) and
   `SETQUESTFLAG` (scr.c:302-313) have no broadcast and ignore the third operand; `GETMYPLAYERNO` answers 0
   (play_game.c:943).
@@ -113,7 +113,7 @@ behaviour already differs from the original.
   8) arrives as soft targets for the walker. Equipment (info 0xd) and the whole record (0x11) rebuild the worn
   items, which drive the sprite layers. The sender's spell auras (Berserker, Moon, third toggle, Energy and
   Magic Shield flashes) travel in info 7.
-* OpenSF: the player's animation and equipment layers are built from the one local inventory (`sf_inv`,
+* OpenFlare: the player's animation and equipment layers are built from the one local inventory (`sf_inv`,
   play.h:458) in sfplay.c; `sf_game` (play.h:573-640) has no second player state, so no code path draws one.
 * Needed: remote players as full player objects drawn with the same layers (equipment record to layers), a
   walker that consumes a received target (`+0x484..`), and an "action receiver" that reproduces `0x41cbe0`
@@ -126,7 +126,7 @@ behaviour already differs from the original.
 * Original: a client streams its companion (info 0xa, line 2) which the host relays; the host's own companion
   is not streamed in the code read, so clients simulate it; orders travel as action 0x2e; a knocked-out
   companion sends info 0x13 kind 1; the owner's companion toggle `+0x15a0` rides on info 0xa.
-* OpenSF: `partner_t` (play.h:551, 630), orders `partner_order_*` (play_game.c:4074-4100), AI in partner_ai.c.
+* OpenFlare: `partner_t` (play.h:551, 630), orders `partner_order_*` (play_game.c:4074-4100), AI in partner_ai.c.
 * Needed: partner state per player; the streaming rule (owner machine simulates, others replay the received
   position); order and death hooks. What vtable `+0x20` of the companion does on the host is unknown (guess:
   nothing is sent).
@@ -136,7 +136,7 @@ behaviour already differs from the original.
 * Original: the Transport cast is info 0x10 with code 0x16 and the portal spot; every machine opens the sender's
   portal slot, also on other maps; info 6 gives a joiner the open portals; mines are action 0x2c / 0x2d and
   snapshot part 0x1e.
-* OpenSF: `game_portal_open` (play_game.c:4851) opens the one portal of the one player; portal travel is handled
+* OpenFlare: `game_portal_open` (play_game.c:4851) opens the one portal of the one player; portal travel is handled
   in sfplay.c:1196-1211; mines `game_lay_mine` (play_game.c:3485) with `minerun_t` (3164, 3453).
 * Needed: four portal slots (owner, source map and spot, ring timers) and the owner's name above each end;
   `game_lay_mine` keeping the per-player serial (`+0x154c`) and sending the lay and the detonation.
@@ -147,7 +147,7 @@ behaviour already differs from the original.
   every machine as info 9; the log has two windows (`+0x4e0` speech at the feet, `+0x4e4` top-left) and a dated
   file `Log\Log_YYYYMMDD.log` (`0x453700`); `Player [%s] login/logout ... world.` lines in (0xe0, 0xe0, 0x40);
   the ESC window lists up to four players with name, level and map (`0x4103c0`).
-* OpenSF: RETURN is already bound to dialogue and the respawn prompt (sfplay.c:2444, 2509, play_ui.c:1951) and to
+* OpenFlare: RETURN is already bound to dialogue and the respawn prompt (sfplay.c:2444, 2509, play_ui.c:1951) and to
   the gold prompt (sfplay.c:1739, 2319); there is no message log (`grep` for msglog, log_line finds nothing) and the
   ESC window rows are at play_ui.c:4570-4571 without a player list.
 * Needed: a chat box that does not collide with the dialogue RETURN, the two log windows, the login/logout
@@ -158,7 +158,7 @@ behaviour already differs from the original.
 * Original: each machine runs `0x4134a0` for its own player when a death packet arrives; the experience formula
   uses `table[damage * 10 / maxHP] * enemy exp / 100` with the per-player damage totals of the packet; level-ups
   and counters are then sent whole as info 0x11 (host copies everything except `+0x150..+0x15c`).
-* OpenSF: `game_enemy_killed` (play_game.c:2386-2413) uses `sf_combat_exp_gain(&g->ct, &e->es, e->dealt)`
+* OpenFlare: `game_enemy_killed` (play_game.c:2386-2413) uses `sf_combat_exp_gain(&g->ct, &e->es, e->dealt)`
   (combat.h:271) with the single `dealt`.
 * Needed: pass the damage share of the local slot; send the record after the level-up.
 
@@ -167,14 +167,14 @@ behaviour already differs from the original.
 * Original: no checksum, no length check on most receivers (a short info 0xb or 0x10 reads past the packet),
   no check that the sender owns the slot it names (info 7, 8, 9, 0xd, 0x10, 0x11, 0xc), the Huffman and LZ memory
   decoders trust their headers (section 13 of `exe-netmsg.md`).
-* Needed (OpenSF's own rule, not the original's): validate every length, every slot against the connection that
+* Needed (OpenFlare's own rule, not the original's): validate every length, every slot against the connection that
   sent it, every id against its table; keep the original's accept-anything behaviour only behind a compatibility
   switch so original clients can still join.
 
 ## 13. Things that are not network-specific but were found here
 
 * `r1-structs.md` / `r3b-world-effects.md` call `player+0x15a4/+0x15a8` map x, y; they are the **scenario number
-  and the entry id** the character enters at (they are the 2nd and 3rd arguments of `0x426200`). OpenSF's save
+  and the entry id** the character enters at (they are the 2nd and 3rd arguments of `0x426200`). OpenFlare's save
   loader (`ssv.c`) should be checked for the same assumption.
 * The catalog name `map_replace_item_at` (`0x427a40`) is wrong: it removes the ground object `id` from the map
   and frees its item (used by the host after a pick-up and by clients on another player's pick-up).

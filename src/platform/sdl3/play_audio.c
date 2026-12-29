@@ -14,7 +14,7 @@ static SDL_AudioSpec audio_spec_for_clip(const sf_voc_clip *c) {
  * wFormatTag 1 (and the buffer needs a format DirectSound accepts: 8 or 16 bits, mono or stereo);
  * any other clip keeps no buffer, and VOC::Play (0x10001dc0) calls GetStatus on that null buffer
  * first, which faults. The game never reaches a non-PCM clip (every shipped clip is PCM) and no play
- * path of the original gives one sound, so OpenSF keeps it silent. */
+ * path of the original gives one sound, so OpenFlare keeps it silent. */
 static int clip_playable(const sf_voc_clip *c) {
     return c->format_tag == 1 && (c->bits == 8 || c->bits == 16) &&
            (c->channels == 1 || c->channels == 2) && c->sample_rate > 0 && c->pcm && c->size > 0;
@@ -95,7 +95,7 @@ void audio_init(sf_audio *au, float bgm_vol, float sfx_vol) {
     au->bgm_index = -1;
     au->bgm_vol = bgm_vol;
     au->sfx_vol = sfx_vol;
-    au->sfx_log = getenv("OPENSF_SFX_LOG") != NULL;
+    au->sfx_log = getenv("OPENFLARE_SFX_LOG") != NULL;
 }
 
 /* The copies of each clip: the bank's header word plus one (5 for
@@ -173,13 +173,13 @@ static int voice_busy(SDL_AudioStream *st) {
 /* RKC_DSOUND's play: the first idle copy of the clip restarts from its
  * beginning at the effect volume, centred (no pan); with every copy busy
  * the play is dropped and nothing playing is cut off. The original plays
- * every effect at that one volume; `gain` (OpenSF's own per-sound mix)
+ * every effect at that one volume; `gain` (OpenFlare's own per-sound mix)
  * counts only when the player turns g_opt.sfx_mix on. */
 void audio_why(sf_audio *au, const char *why) {
     if (au && au->sfx_log) au->why = why;
 }
 
-long audio_log_tick; /* the replay's tick, for OPENSF_SOUND_LOG */
+long audio_log_tick; /* the replay's tick, for OPENFLARE_SOUND_LOG */
 
 /* While another human's things run (game_turn) the listener is this machine's player, and a clip with no place of its own is
  * played where that human stands. */
@@ -191,9 +191,9 @@ void audio_ear(int on, int32_t lx, int32_t ly, int32_t x, int32_t y) {
 
 int audio_play_sfx(sf_audio *au, int id, float gain) {
     if (g_ear.on && !sf_sfx_audible(g_ear.lx, g_ear.ly, g_ear.x, g_ear.y, 0)) return -1;
-    static FILE *log; /* OPENSF_SOUND_LOG=FILE: `tick clip` of every effect asked for (tools/difftest/sounds.py) */
+    static FILE *log; /* OPENFLARE_SOUND_LOG=FILE: `tick clip` of every effect asked for (tools/difftest/sounds.py) */
     static int log_init;
-    if (!log_init) { log_init = 1; const char *f = getenv("OPENSF_SOUND_LOG"); if (f) log = fopen(f, "w"); }
+    if (!log_init) { log_init = 1; const char *f = getenv("OPENFLARE_SOUND_LOG"); if (f) log = fopen(f, "w"); }
     if (log) { fprintf(log, "%ld %d\n", audio_log_tick, id); fflush(log); }
     const char *why = au->why ? au->why : "";
     au->why = NULL;

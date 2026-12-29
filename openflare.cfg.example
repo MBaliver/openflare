@@ -1,4 +1,4 @@
-# OpenSF example configuration (copy to opensf.cfg or pass with --config)
+# OpenFlare example configuration (copy to openflare.cfg or pass with --config)
 
 # 0 = VSync (matches monitor refresh rate: 60, 120, 144, 240 Hz...)
 # >0 = explicit FPS cap (e.g. 60, 120, 144, 240)

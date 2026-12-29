@@ -1,6 +1,6 @@
 /* sfsetscen IN.Ssv OUT.Ssv SCENARIO_ID [SPAWN_ID [MINES]]: copies a save and sets the scenario it resumes in (decimal id, e.g.
  * 0 for 00000000, 1 for 00000001, 1000000 for 01000000) and the spawn. A scratch tool for the difftest seeds: the
- * harness starts both the original and OpenSF from "$DIFFTEST_WORK/seed/0000.Ssv", and a scenario that needs a town
+ * harness starts both the original and OpenFlare from "$DIFFTEST_WORK/seed/0000.Ssv", and a scenario that needs a town
  * writes that file with this first (tools/difftest/README.md). */
 #include <stdio.h>
 #include <stdlib.h>

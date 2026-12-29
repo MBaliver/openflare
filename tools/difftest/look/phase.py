@@ -1,4 +1,4 @@
-# phase.py RESDIR SHOT x0 y0 x1 y1 [...]: per region, the % of pixels that differ for each OpenSF frame m5..p5
+# phase.py RESDIR SHOT x0 y0 x1 y1 [...]: per region, the % of pixels that differ for each OpenFlare frame m5..p5
 import sys,numpy as np
 from PIL import Image
 r,s=sys.argv[1:3]; a=[int(x) for x in sys.argv[3:]]

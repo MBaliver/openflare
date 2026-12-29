@@ -3,8 +3,8 @@
   trace.py draws.bin rng.log        writes `tick draws` lines: draws of the logic thread made in frames < tick.. see below
   trace.py draws.bin --sites A B    per-caller counts for frames A..B
 The logic thread is the _tiddata with the most draws. A record carries the frame counter F at the draw; `rng.log`
-line `N D` has D = draws of frames <= N - 1 ... i.e. the count at the START of frame N's work, the number OpenSF logs
-for its tick N + 1 - 1... (see README: OpenSF tick k = original frame k - 1), so the two logs line up by tick number."""
+line `N D` has D = draws of frames <= N - 1 ... i.e. the count at the START of frame N's work, the number OpenFlare logs
+for its tick N + 1 - 1... (see README: OpenFlare tick k = original frame k - 1), so the two logs line up by tick number."""
 import collections, struct, sys
 
 def load(path):

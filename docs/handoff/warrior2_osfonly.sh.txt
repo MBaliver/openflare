@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# osfonly.sh NAME : rerun OpenSF against the stored original run, best of title draws 11/10 x lag 0/1
-cd ~/Projects/opensf/.claude/worktrees/agent-a1015d40ae4a73369/tools/difftest
+# osfonly.sh NAME : rerun OpenFlare against the stored original run, best of title draws 11/10 x lag 0/1
+cd ~/Projects/openflare/.claude/worktrees/agent-a1015d40ae4a73369/tools/difftest
 export DIFFTEST_WORK=~/.cache/opensf-work/warrior2 TMPDIR=~/.cache/opensf-work/warrior2/tmp
 R=$DIFFTEST_WORK/results/$1; export DIFFTEST_SEED=$DIFFTEST_WORK/seeds/$1
 T0=$(sed -n 's/^# t0 = .*engine tick at t0: \(-\?[0-9]*\).*/\1/p' $R/orig/events.log|head -1)

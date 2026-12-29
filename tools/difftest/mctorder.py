@@ -3,7 +3,7 @@
 
 The objects pass 0x429ce0 walks the map's list sorted by object number (0x4298c0 inserts before the first
 larger number); the Mct loader 0x427b50 numbers scenery 10000000 + id, people 12000000 + id and enemies
-14000000 + id.  OpenSF ticks people in slot (file) order, so a map listed with "npc unsorted" would need a
+14000000 + id.  OpenFlare ticks people in slot (file) order, so a map listed with "npc unsorted" would need a
 sort.  Reads Scenario/*/Scenario.Mct (or its .orig, as mctpatch.py leaves it).  -a lists every map.
 """
 import struct, sys, glob, os

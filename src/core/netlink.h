@@ -14,7 +14,7 @@
 
 enum {
     SF_NL_SLOTS = 3,                 /* client connections a host takes (Initialize(3, 3, ...)) */
-    SF_NL_MAX_FRAME = 1 << 20,       /* OpenSF's bound; the original has none */
+    SF_NL_MAX_FRAME = 1 << 20,       /* OpenFlare's bound; the original has none */
     SF_NL_MAX_QUEUE = 4096,          /* packets queued per direction before a peer is judged dead */
 };
 

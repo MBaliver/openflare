@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """pstatcmp.py RESULTDIR: the derived stat block of the original (orig/pstat.log, +0x170..: stats[i] at k = i + 6)
-against OpenSF's eff[] (osf/pstat.log), field by field; prints the differing indices."""
+against OpenFlare's eff[] (osf/pstat.log), field by field; prints the differing indices."""
 import sys, os
 res = sys.argv[1]
 orig = None
@@ -12,5 +12,5 @@ bad = 0
 for i, v in enumerate(osf):
     o = orig[i + 6] if i + 6 < len(orig) else None
     if o != v:
-        bad += 1; print("stat %d: original %s, OpenSF %d" % (i, o, v))
+        bad += 1; print("stat %d: original %s, OpenFlare %d" % (i, o, v))
 print("pstat: %d of %d differ" % (bad, len(osf)))

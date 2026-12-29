@@ -279,7 +279,7 @@ static int dispatch(sf_nsess *s, int from, const sf_npkt *pk) {
         sf_np_pos m;
         if (sf_np_dec_pos(pk->data, pk->size, &m) != 0) { s->bad_packets++; return 1; }
         if (host) {
-            if (m.slot != from) { s->bad_packets++; return 1; } /* OpenSF: a client may only speak for itself */
+            if (m.slot != from) { s->bad_packets++; return 1; } /* OpenFlare: a client may only speak for itself */
             apply_pos(s, from, &m);
             send_to_all_but(s, from, 1, SF_NI_POS, pk->data, pk->size, m.slot, 1 - (int)m.kind);
         } else {

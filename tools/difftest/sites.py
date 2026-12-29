@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Who draws, per tick: the original's draw trace against OpenSF's.
-  sites.py RESULTDIR SFPLAY A B      per frame A..B: draws of the original (by caller address, 0xADDR:n) and of OpenSF
-                                     (by function: callers' names), the original frame N lining up with OpenSF tick N + 1
+"""Who draws, per tick: the original's draw trace against OpenFlare's.
+  sites.py RESULTDIR SFPLAY A B      per frame A..B: draws of the original (by caller address, 0xADDR:n) and of OpenFlare
+                                     (by function: callers' names), the original frame N lining up with OpenFlare tick N + 1
   sites.py RESULTDIR SFPLAY --first  the first frame at which the two logs differ in the non-spark draws
-RESULTDIR has orig/draws.bin (tickrun.py TICKRUN_TRACE) and osf/draws.txt (sfplay OPENSF_RNG_TRACE).
+RESULTDIR has orig/draws.bin (tickrun.py TICKRUN_TRACE) and osf/draws.txt (sfplay OPENFLARE_RNG_TRACE).
 The HUD sparks (0x4039f0, 'S') are listed apart: their count depends on the frame's phase, not on the game state."""
 import bisect, collections, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -44,7 +44,7 @@ def main():
     recs = tr.load(os.path.join(res, "orig", "draws.bin"))
     tid = tr.logic(recs)
     if sys.argv[3] == "--title":
-        # the title loop's draws (0x4218c2) before the world: 10 or 11 from run to run (a plume ends on a timer); OpenSF's --skip-draws must match
+        # the title loop's draws (0x4218c2) before the world: 10 or 11 from run to run (a plume ends on a timer); OpenFlare's --skip-draws must match
         print(sum(1 for c, f, t, _ in recs if t == tid and c == 0x4218c2))
         return
     orig = collections.defaultdict(list)
@@ -75,7 +75,7 @@ def main():
                 return
             n += 1
         print("all %d/%d non-spark draws at the same index" % (n, len(o))
-              + ("" if n == len(o) else " (OpenSF stopped at tick %d, the next one is in frame %d)" % (max(osf), o[n][2])))
+              + ("" if n == len(o) else " (OpenFlare stopped at tick %d, the next one is in frame %d)" % (max(osf), o[n][2])))
         return
     if sys.argv[3] == "--cnt":
         # per frame, the non-spark draws without the walker goal roll (0x4546e8 / exec_move, sf_walker_goal: the companion follow and the enemies jitter roll, whose

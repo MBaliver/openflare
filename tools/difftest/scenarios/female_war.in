@@ -1,4 +1,4 @@
-# The female character (sex 0), Warrior: war_melee1.in with a woman (sprites of the blows, chart per state; her grunts 99..101 are not compared, OPENSF_SFX_LOG lists them)
+# The female character (sex 0), Warrior: war_melee1.in with a woman (sprites of the blows, chart per state; her grunts 99..101 are not compared, OPENFLARE_SFX_LOG lists them)
 # mksave: 6 15 weapon=0 scenario=1:0 sex=0
 # fixture: ゴブリン通常攻撃:1:0:900:0:25 ゴーレム通常攻撃:4:0:-1500:700:25
 0     move 320 246

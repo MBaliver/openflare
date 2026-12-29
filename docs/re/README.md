@@ -1,8 +1,8 @@
 # Engenharia reversa: o catálogo de funções
 
-Meta: ler todas as funções de jogo do ShadowFlare e implementar no OpenSF a
-partir do que foi lido, e não a partir de sintomas. O OpenSF deve ser para o
-ShadowFlare o que o OpenMW é para o Morrowind: com todas as opções do OpenSF
+Meta: ler todas as funções de jogo do ShadowFlare e implementar no OpenFlare a
+partir do que foi lido, e não a partir de sintomas. O OpenFlare deve ser para o
+ShadowFlare o que o OpenMW é para o Morrowind: com todas as opções do OpenFlare
 desligadas, o jogo é o original.
 
 ## Arquivos
@@ -27,13 +27,13 @@ funções alcançadas só por tabelas virtuais; o executável inteiro foi varrid
    menor `depth` (mais perto do tick do jogo, `0x41e4f0`), depois mais
    `callers`.
 2. Leia o decomp e as funções que ela chama. Nunca copie a saída do
-   decompilador para o OpenSF: escreva o que entendeu.
+   decompilador para o OpenFlare: escreva o que entendeu.
 3. Preencha `subsystem`, `name` (em inglês, `snake_case`, por exemplo
    `player_hit_roll`) e `summary` (uma linha), e mude `status` para `read`.
 4. Quando o comportamento estiver escrito em `docs/formats.md` (fórmulas,
    tabelas, campos, constantes, marcando o que é confirmado e o que é
    palpite), mude para `documented`.
-5. Quando o OpenSF fizer o mesmo, preencha `opensf` e mude para
+5. Quando o OpenFlare fizer o mesmo, preencha `openflare` e mude para
    `implemented`. Quando houver um teste sem janela que confira o
    comportamento, mude para `verified`.
 
@@ -44,4 +44,4 @@ funções alcançadas só por tabelas virtuais; o executável inteiro foi varrid
 
 A semeadura inicial marcou como `documented` toda função cujo endereço já
 aparecia em `docs/formats.md`. Uma passada de auditoria deve conferir essas
-linhas e preencher `name`, `summary` e `opensf`.
+linhas e preencher `name`, `summary` e `openflare`.

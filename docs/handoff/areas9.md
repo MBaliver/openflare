@@ -22,8 +22,8 @@ original runs in `$HOME/.cache/opensf-work/areas9/results`.
   - A live slot draws its y roll while `n*n*speed/200 < width - 3`.
   - The width is the HP *target* (+0x1a4 * 206 / +0x1a0), not the eased width.
 - **The original runs ~3 s past `end`** (`run_original.sh` sleeps 3 s for a Save and Exit, 90..120 frames). Every
-  area's "total" counted those frames, which OpenSF never ran. The new `OSF_END_EXTRA=MS` (run_osf.sh, sfplay env
-  `OPENSF_REPLAY_END_EXTRA`, harness only) keeps OpenSF running as long. I used 4500 for the areas. Opt-in, so the other
+  area's "total" counted those frames, which OpenFlare never ran. The new `OSF_END_EXTRA=MS` (run_osf.sh, sfplay env
+  `OPENFLARE_REPLAY_END_EXTRA`, harness only) keeps OpenFlare running as long. I used 4500 for the areas. Opt-in, so the other
   agents' scenario numbers do not change.
 - **sites.py** now also treats `bar_sparks` as a HUD spark. In this build it is a tail call out of `bar_step`, and 64
   sparks a tick were being counted as non-spark draws.
@@ -49,8 +49,8 @@ The other area runs are also complete: 00000003 1468/1468, 00000004 1444/1444, 0
 01000003 718/718, 01020001 908/908.
 
 ## Ends on the walker
-- **01000002**, frame 6, draw #118. From frame 1, after the same walker goal draws (0x4545d5 / 0x4545eb), enemy 47 (OpenSF
-  slot 42, near 86719,24163) wanders +14 x a tick in the original and -14 in OpenSF. OpenSF's approach then starts a
+- **01000002**, frame 6, draw #118. From frame 1, after the same walker goal draws (0x4545d5 / 0x4545eb), enemy 47 (OpenFlare
+  slot 42, near 86719,24163) wanders +14 x a tick in the original and -14 in OpenFlare. OpenFlare's approach then starts a
   choose (0x45cc2b) early. Left to the walker agent.
 
 ## Still open

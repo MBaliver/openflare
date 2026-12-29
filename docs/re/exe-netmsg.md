@@ -5,7 +5,7 @@ failed: `0x418640`, `0x419f60`), `RKC_NETWORK.dll` for the transport, `RK_FUNCTI
 Read 2026-12-10. Written from the code; nothing was run. "Confirmed" = read in the function; "guess" =
 inferred and marked. All integers are little-endian i32 unless a width is given. Offsets in packets are
 hex byte offsets from the start of the payload; offsets on objects (`player+0x..`) are in
-`r1-structs.md` / `r2-structs.md`. Where OpenSF would need hooks: `exe-netmsg-divergences.md`.
+`r1-structs.md` / `r2-structs.md`. Where OpenFlare would need hooks: `exe-netmsg-divergences.md`.
 
 Terms: **H** the host (mode 1), **C** a client (mode 2), **line** the TCP connection a packet travels
 on (0, 1, 2), **info** the message id, **slot** a player index 0..3 (0 = the host's own player).
@@ -34,7 +34,7 @@ with role 1, calls `RKC_NETWORK_SERVER::Initialize(3, 3, null, 0xf, 0, 0xf)` and
 **An earlier version of this section said "single player is host mode (mode 1)". That was wrong**: it was
 read from the first button of `0x4253c0` without noticing that the title's SINGLE MODE button is on the
 mode dialog `0x424d80` and writes 0. Interop test (`docs/net-design.md`, section 9): the original in
-CREATE GAME listens on 12648 and accepted an OpenSF client; the original in single player does not listen.
+CREATE GAME listens on 12648 and accepted an OpenFlare client; the original in single player does not listen.
 The code guarded by `mode == 1` (hit relays, death records, drops, net flags) therefore only runs when
 hosting. `PLAYMODE` (`0x4346b0`) returns this variable: 0 in single player, 1 host, 2 client.
 

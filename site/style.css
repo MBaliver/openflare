@@ -1,0 +1,49 @@
+:root { --bg:#0b0e09; --panel:#161b11; --line:#454028; --cream:#f1dfb4; --bronze:#d6a75c; --text:#e6e4d8; --soft:#b9b8a6;
+  --mono:ui-monospace,"Cascadia Mono","DejaVu Sans Mono",Menlo,Consolas,monospace; }
+* { box-sizing:border-box; }
+html { background:var(--bg); color:var(--text); font:1.0625rem/1.65 system-ui,"Segoe UI",Roboto,"Noto Sans",sans-serif; -webkit-text-size-adjust:100%; }
+body { margin:0; }
+main, .bar, .in, .band ul { max-width:66rem; margin:0 auto; padding:0 1.25rem; }
+a { color:var(--bronze); text-underline-offset:.2em; }
+a:focus-visible { outline:3px solid var(--cream); outline-offset:3px; }
+.vh { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.bar { text-align:right; padding-top:1rem; padding-bottom:1rem; color:var(--soft); }
+
+/* the floor of the game's maps, seen as the game sees it: tiles twice as wide as high */
+header { position:relative; text-align:center; border-block:1px solid var(--line); overflow:hidden; isolation:isolate; }
+header::before { content:""; position:absolute; inset:0; z-index:-1;
+  background:repeating-linear-gradient(26.565deg,#6f7a4a33 0 1px,transparent 1px 28.62px),repeating-linear-gradient(-26.565deg,#6f7a4a33 0 1px,transparent 1px 28.62px),radial-gradient(ellipse 60% 85% at 50% 40%,#3a3a1d,#161b10 60%,var(--bg));
+  mask-image:linear-gradient(#000 55%,#0006); }
+.in { padding-top:3.25rem; padding-bottom:2.75rem; }
+.word { display:block; width:min(100%,33rem); margin:0 auto; fill:var(--cream); filter:drop-shadow(0 3px 0 #0009); }
+h1 { font-size:clamp(1.35rem,3.6vw,1.9rem); line-height:1.25; margin:.2rem 0 1rem; color:var(--cream); text-wrap:balance; }
+header p { margin:0 auto 1.6rem; max-width:39em; font-size:1.1rem; text-wrap:pretty; }
+header .acts { margin:0 auto; display:flex; flex-wrap:wrap; justify-content:center; gap:.8rem; }
+.go { background:linear-gradient(#b88a48,#80582a); color:#fff8e6; border:1px solid var(--bronze); border-radius:5px; font-weight:650; font-size:1rem; text-decoration:none; padding:.7rem 1.35rem; text-shadow:0 1px 1px #0008; }
+.go:hover { background:linear-gradient(#c99a55,#926733); }
+.alt, .alt:hover { background:#0b0e09d9; } .alt:hover { border-color:var(--cream); }
+
+.band { background:var(--panel); border-bottom:1px solid var(--line); }
+.band ul { list-style:none; display:grid; grid-template-columns:repeat(4,1fr); gap:1rem 1.5rem; padding-top:1.1rem; padding-bottom:1.1rem; }
+.band li { font-size:.95rem; line-height:1.4; color:var(--soft); }
+.band b { display:block; font-size:1.6rem; line-height:1.2; color:var(--cream); }
+
+section { padding-top:3rem; }
+h2 { font-size:1.75rem; line-height:1.2; margin:0 0 .8rem; color:var(--cream); text-wrap:balance; }
+h3 { font-size:1.0625rem; line-height:1.35; margin:0 0 .35rem; color:var(--cream); }
+p, li { max-width:42em; }
+p { margin:0 0 1rem; }
+code { font-family:var(--mono); font-size:.88em; color:var(--bronze); overflow-wrap:anywhere; }
+figure { margin:2.5rem 0 0; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:1.25rem; }
+figure svg { display:block; width:100%; height:15rem; margin:.3rem 0; }
+.who { font-weight:650; margin:0; }
+.orig { color:#c9d3c0; } .ours { color:var(--bronze); }
+figcaption { color:var(--soft); font-size:.98rem; line-height:1.6; margin-top:.9rem; max-width:46em; }
+.facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr)); margin-top:1.2rem; background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+.facts div { padding:1.2rem 1.35rem; box-shadow:0 0 0 .5px var(--line); }
+.facts p { margin:0; color:var(--soft); }
+ol { padding-left:1.4rem; margin:0 0 1.4rem; } ol li { margin-bottom:.7rem; padding-left:.3rem; } ol li::marker { color:var(--bronze); font-weight:700; }
+dl { margin:1.2rem 0 0; } dt { font-weight:650; } dd { margin:.2rem 0 1.2rem; color:var(--soft); max-width:42em; }
+footer { margin-top:3rem; padding:1.5rem 0 2.5rem; border-top:1px solid var(--line); color:var(--soft); font-size:.95rem; }
+footer p { margin-bottom:.5rem; }
+@media (max-width:42rem) { .in { padding-top:2rem; padding-bottom:2rem; } .band ul { grid-template-columns:1fr 1fr; } figure { padding:1rem .8rem; } figure svg { height:11rem; } }

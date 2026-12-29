@@ -1,8 +1,8 @@
 # Warrior round 10 (warrior10): the "blow a tick early"
 
 Branch `worktree-agent-a126bbb2365d9a118` (from master e501d0f). Sandbox `~/.cache/opensf-work/warrior10`: game, pfx and
-seed come from baseline-1214. Fresh original runs are in `results/`. The master OpenSF runs are in `results/*/osf.before`,
-and the master binary is `before/sfplay`. A second sandbox, `osb/`, holds the OpenSF-only reruns of stored baseline
+seed come from baseline-1214. Fresh original runs are in `results/`. The master OpenFlare runs are in `results/*/osf.before`,
+and the master binary is `before/sfplay`. A second sandbox, `osb/`, holds the OpenFlare-only reruns of stored baseline
 runs (warp, warrior_road_b14). `batch.sh full|osf SCEN...` runs scenarios one after another (`DW=` picks the sandbox).
 
 ## Findings (original addresses)
@@ -12,10 +12,10 @@ runs (warp, warrior_road_b14). `batch.sh full|osf SCEN...` runs scenarios one af
 2. **warrior_road was not the harness.** A fresh run still gave 663 with master. At frame 249 the chain's lunge (step 2,
    state 0x11, `0x4372b0`) carries the Warrior into a gate of 00000001. The warp (`0x426200`, both branches, the
    map change at `0x42739d`) resets the player: busy `+0x2dc = 0`, state `+0x314 = 1` (stand, `0x434ef0`), pending
-   `+0x318 = 0`, counter `+0x308 = 0`. OpenSF kept playing the chain after the load. Fix: `sfplay.c`'s warp block makes
+   `+0x318 = 0`, counter `+0x308 = 0`. OpenFlare kept playing the chain after the load. Fix: `sfplay.c`'s warp block makes
    the player stand and clears the blow flags and the queued blow.
 3. **The original's load takes an engine tick of its own.** The warp is asked for in tick 249. Tick 250 is only the
-   load (item builds, no HUD sparks, no world). OpenSF loaded at the end of 249 and ran the world in its next tick, so
+   load (item builds, no HUD sparks, no world). OpenFlare loaded at the end of 249 and ran the world in its next tick, so
    input-timed events after a warp met the world one tick later than in the original. Fix: after a gate's load, the
    next tick is a rest tick (`warp_rest`: `wtick = 0`). A respawn still loads one frame ahead (`DEATH_WAIT - 1`,
    female9) and gets no rest tick. That case is not changed, because no stored run was available to check it.
@@ -23,9 +23,9 @@ runs (warp, warrior_road_b14). `batch.sh full|osf SCEN...` runs scenarios one af
    `+0x1264`, the angle `+0x1268` and the pending state `+0x318`. The dispatcher runs `+0x314` while `+0x2dc` is 1,
    otherwise it takes `+0x318`. Step 0 (`0x4364e0`) writes `+0x318 = 0xe` on entry. The last step (`0x4372b0`) and the
    swings (`0x435e60`) end with `+0x318 = 1`. So a press made during a chain is lost when the chain ends, which is what
-   OpenSF does.
+   OpenFlare does.
 5. **Open: boss_gargoyles frame 239.** At the kill the original makes one gold draw (`0x45a08c`/`0x45a0de`) before the
-   death effect (`0x45bfba`); OpenSF makes two (`sf_combat_gold_drop`). This was not investigated (drop code, not the
+   death effect (`0x45bfba`); OpenFlare makes two (`sf_combat_gold_drop`). This was not investigated (drop code, not the
    Warrior).
 
 ## Scores (non-spark draws agreeing, `sites.py --score`, same stored original run before and after)

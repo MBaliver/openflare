@@ -1,4 +1,4 @@
-# first.py RESDIR...: for the first shot, which OpenSF frame matches the compass, the HUD bars and the world
+# first.py RESDIR...: for the first shot, which OpenFlare frame matches the compass, the HUD bars and the world
 import sys,glob,os,numpy as np
 from PIL import Image
 L=lambda p: np.asarray(Image.open(p).convert('RGB')).astype(int)

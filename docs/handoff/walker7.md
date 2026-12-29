@@ -13,11 +13,11 @@ the positions of the player and the companion, which the staggers got wrong:
    `0x459690` at `0x459766` `+0x27c` unless state 10 with `+0x344 == 2`). The state functions (`0x435870`,
    `0x4616d0`, `0x45bb20`) turn time 0 into counter 0 of time 1: one full 120 push, then idle. Seen: two goblins hit
    the player in one tick, the first staggered (time 10), the second did not; the original pushed once on the first
-   one's angle. OpenSF pushed 10 ticks on the **second** goblin's angle (it took the angle from the last hit, not the
+   one's angle. OpenFlare pushed 10 ticks on the **second** goblin's angle (it took the angle from the last hit, not the
    staggering one). Fix: `game.hurt_zero` / `hurt_fx,hurt_fy` (play_game.c `game_player_struck` / `game_player_flinch`,
    sfplay.c), `sf_partner_ai_flinch`, `game_strike_dmg_ex`.
 2. **The companion's stagger push** (`0x4616d0`) is the player's formula: `(time - t) * 120 / time`, `0x4140a0` on
-   `+0x220`, swept mover mask 0xff, push delay `+0x250`. OpenSF pushed at most 12 units (thousandths vector).
+   `+0x220`, swept mover mask 0xff, push delay `+0x250`. OpenFlare pushed at most 12 units (thousandths vector).
    `partner_ai.c exec_hurt`, `sf_partner_ai_hurt` takes the push delay.
 3. **Stagger pushes are stopped by bodies** (`0x414990` with only_walls 0, mask 0xff in all three push states;
    seen: the original's player stopped 6 units into a 48-unit push, his box one unit above a goblin's). Player,

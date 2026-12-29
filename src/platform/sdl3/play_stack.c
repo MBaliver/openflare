@@ -1,4 +1,4 @@
-/* OpenSF "Stack Potions and Food" (OSF_X(stack_items); not in the original): consumables of one kind share a cell. A
+/* OpenFlare "Stack Potions and Food" (OSF_X(stack_items); not in the original): consumables of one kind share a cell. A
  * stack is one bag entry whose state counts the ones beyond the first (sf_econ_state.extra). In the .Ssv it is as many
  * records on the same cell, which the original loads, draws and writes back whole ("Two records on one cell" in
  * docs/formats.md), so nothing is lost there. The switch only governs making stacks: one already there stays one. */

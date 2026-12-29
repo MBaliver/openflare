@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Every sound effect asked for, the original against OpenSF.
-  sounds.py RESULTDIR...            one line a scenario: effects matched / original / OpenSF
+"""Every sound effect asked for, the original against OpenFlare.
+  sounds.py RESULTDIR...            one line a scenario: effects matched / original / OpenFlare
   sounds.py RESULTDIR --list        the unmatched ones: `frame orig|osf clip`, a pair a few ticks apart on one line
 RESULTDIR has orig/sound.log (tickrun.py TICKRUN_SOUND: `frame slot clip loop volume caller`) and osf/sound.log
-(OPENSF_SOUND_LOG: `tick clip`); the frame and the tick are the same number. Clip 500 (the music) and the title's
+(OPENFLARE_SOUND_LOG: `tick clip`); the frame and the tick are the same number. Clip 500 (the music) and the title's
 sounds of a loaded save (frame 0) are left out; only frames both runs reached are compared."""
 import collections, os, sys
 

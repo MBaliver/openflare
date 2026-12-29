@@ -2,7 +2,7 @@
 
 No fix is pending in the areas other agents were editing (player blow states, effect objects and
 missiles, warp list, help window, item tooltips): everything in the help window and tooltip guesses
-was settled and matched OpenSF already (see docs/formats.md, "Help"). What follows could not be
+was settled and matched OpenFlare already (see docs/formats.md, "Help"). What follows could not be
 settled from the binaries alone, with the reason, so that nobody mistakes it for confirmed.
 
 1. **Hit clips of bolts and spells** (formats.md "The player's blow", "An enemy's blow": "bolts and
@@ -28,7 +28,7 @@ settled from the binaries alone, with the reason, so that nobody mistakes it for
    order.
 8. **Does the original hold the world under the card table / `STARTVISUAL`?** The reads of `0x48ce6c`
    and `0x48d778` found are all input gates and the view-mode word, never an object tick, so the
-   original probably keeps the world running; OpenSF holds it. Not changed: the input paths (spell
+   original probably keeps the world running; OpenFlare holds it. Not changed: the input paths (spell
    keys, keyboard walk) were not audited for what they would do under a table.
 9. **Net**: which side receives `ROUTINNET`'s packet 0x22 / 6 (phase 5).
 
