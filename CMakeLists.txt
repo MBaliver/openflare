@@ -66,8 +66,18 @@ endif()
 
 if(NINTENDO_3DS)
   # devkitPro: cmake -B build3ds -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/3DS.cmake
-  add_executable(sf3ds src/platform/3ds/main.c)
-  target_link_libraries(sf3ds sfcore)
+  find_program(PICASSO picasso HINTS ${DEVKITPRO}/tools/bin $ENV{DEVKITPRO}/tools/bin REQUIRED)
+  find_program(BIN2S bin2s HINTS ${DEVKITPRO}/tools/bin $ENV{DEVKITPRO}/tools/bin REQUIRED)
+  enable_language(ASM)
+  set(G ${CMAKE_CURRENT_BINARY_DIR}/shader)
+  file(MAKE_DIRECTORY ${G})
+  add_custom_command(OUTPUT ${G}/gpu_shbin.s ${G}/gpu_shbin.h
+    COMMAND ${PICASSO} -o ${G}/gpu.shbin ${CMAKE_CURRENT_SOURCE_DIR}/src/platform/3ds/gpu.v.pica
+    COMMAND ${BIN2S} -H ${G}/gpu_shbin.h ${G}/gpu.shbin > ${G}/gpu_shbin.s
+    DEPENDS src/platform/3ds/gpu.v.pica VERBATIM)
+  add_executable(sf3ds src/platform/3ds/main.c src/platform/3ds/gpu.c ${G}/gpu_shbin.s ${G}/gpu_shbin.h)
+  target_include_directories(sf3ds PRIVATE ${G})
+  target_link_libraries(sf3ds sfcore citro3d ctru m)
   ctr_generate_smdh(sf3ds.smdh NAME "OpenFlare" DESCRIPTION "ShadowFlare map viewer" AUTHOR "OpenFlare")
   ctr_create_3dsx(sf3ds SMDH sf3ds.smdh)
   return()

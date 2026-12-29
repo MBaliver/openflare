@@ -41,7 +41,11 @@ static uint32_t add_px(uint32_t dst, uint32_t src, int alpha) {
     return out;
 }
 
-enum { MODE_ADD = 1, MODE_GREY = 2, MODE_NOKEY = 4 };
+enum { MODE_ADD = SF_QUAD_ADD, MODE_GREY = SF_QUAD_GREY, MODE_NOKEY = SF_QUAD_NOKEY };
+
+static sf_quad_fn g_quad_fn;
+
+void sf_blit_backend(sf_quad_fn fn) { g_quad_fn = fn; }
 
 /* One source pixel of an entry (palette index `v`, already unpacked) onto `px`. */
 static void put_px(uint32_t *px, const sf_upd *u, const sf_part *p, int pal, int v, int off,
@@ -109,13 +113,22 @@ static void draw_pattern_mode(sf_surface *dst, const sf_upd *u, int index, int a
         int dh = (int)((int64_t)(hsc + en->y) * psy / 1000) - 1 + ay - top + 1;
         if (dw <= 0 || dh <= 0) continue;
         if (left >= dst->w || top >= dst->h || left + dw <= 0 || top + dh <= 0) continue; /* off the picture: nothing to read */
-        if (!sf_part_need(p)) continue;
         /* entry flag bits 30 / 31 mirror the part in x / y (the packet's own bits are 0 here): the
          * engine copies the part flipped into its scratch DIB and draws from that. Only 8-bit parts
          * flip; a 1-bit or 4-bit part with a mirror bit draws nothing (TransferToDIBEx returns
          * before copying, 4.3 / 7.5). */
         int flipx = (en->a & 0x40000000) != 0, flipy = (en->a & (int32_t)0x80000000) != 0;
         if ((flipx || flipy) && p->bpp != 8) continue;
+        if (g_quad_fn) {
+            if (p->bpp != 8 && (dw != p->w || dh != p->h)) continue;
+            sf_quad q = { u, p, pal, p->bpp == 8 ? en->b & 0xFF : 0, left, top, dw, dh, flipx, flipy, alpha, mode,
+                          { 1000, 1000, 1000 } };
+            if (tinted) memcpy(q.tint, tint, sizeof q.tint);
+            if (p->bpp == 1) q.alpha = (g_shadow_trans ? 500 : 1000) * alpha / 1000;
+            g_quad_fn(&q);
+            continue;
+        }
+        if (!sf_part_need(p)) continue;
         int nokey = mode & MODE_NOKEY;
         if (dw == p->w && dh == p->h) {
             const int x0 = left < 0 ? -left : 0, x1 = p->w < dst->w - left ? p->w : dst->w - left;

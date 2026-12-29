@@ -1,0 +1,27 @@
+; Quads of the picture's own coordinates; the colour is the tint's factor and the opacity.
+.fvec proj[4]
+.constf consts(0.0, 1.0, 0.0009765625, 0.00392156862)
+.alias zeros consts.xxxx
+.alias ones consts.yyyy
+.alias texel consts.zzzz
+.alias byte consts.wwww
+.out outpos position
+.out outtc0 texcoord0
+.out outclr color
+.alias inpos v0
+.alias intc v1
+.alias incol v2
+.proc main
+    mov r0.xy, inpos.xy
+    mov r0.z, zeros
+    mov r0.w, ones
+    dp4 outpos.x, proj[0], r0
+    dp4 outpos.y, proj[1], r0
+    dp4 outpos.z, proj[2], r0
+    dp4 outpos.w, proj[3], r0
+    mul r1.xy, texel, intc.xy
+    mov outtc0.x, r1.x
+    add outtc0.y, ones, -r1.y
+    mul outclr, byte, incol
+    end
+.end

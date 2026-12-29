@@ -20,6 +20,23 @@ typedef struct {
     int pitch;     /* in pixels */
 } sf_surface;
 
+/* A renderer of its own (the 3DS's GPU): while one is set, every pattern drawn is handed over part by part, in drawing
+ * order, instead of being painted; the surface then only gives the view's size and its `px` is not touched. The
+ * part's pixels may not be in memory: the renderer calls sf_part_need when it has no copy. NULL = paint (the default). */
+enum { SF_QUAD_ADD = 1, SF_QUAD_GREY = 2, SF_QUAD_NOKEY = 4 };
+typedef struct {
+    const sf_upd *u;
+    const sf_part *part;
+    int pal, pal_off;     /* the palette, and what is added to an 8-bit index (mod 256) */
+    int x, y, w, h;       /* where it goes; w and h differ from the part's when it is scaled */
+    int flipx, flipy;
+    int alpha;            /* per mille, up to 2000 when added; a 1-bit part's shadow level is in it */
+    int mode;             /* SF_QUAD_* */
+    int16_t tint[3];      /* per mille, 1000 = unchanged */
+} sf_quad;
+typedef void (*sf_quad_fn)(const sf_quad *q);
+void sf_blit_backend(sf_quad_fn fn);
+
 /* Draws pattern `index` with its anchor at (ax, ay). palette < 0 uses the
  * pattern's own default. Index 0 is transparent. Shadow (1bpp) patterns are
  * drawn as a 50% darkening. */
