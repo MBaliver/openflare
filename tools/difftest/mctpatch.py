@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""mctpatch.py MCT [--spawn X Y] [--boss ATK HP] [--park R] [--list]
+"""mctpatch.py MCT [--spawn X Y] [--boss ATK HP [all]] [--park R] [--list]
 Patch a SANDBOX copy of a Scenario.Mct so a boss map is reachable in a short scenario (compare.sh's `# spawnat:` and
 `# bosspatch:` lines). The pristine file is kept as MCT.orig (made on first use) and every patch starts from it.
   --spawn X Y   spawn entry 0 moved to (X, Y)
-  --boss ATK HP every rank-100 enemy (tail word 8) gets melee and spell powers (words 24..26, 36..38, non-zero ones) ATK and HP (word 9) HP
+  --boss ATK HP every rank-100 enemy (tail word 8) gets melee and spell powers (words 24..26, 36..38, non-zero ones) ATK and HP (word 9) HP;
+                with `all` every enemy of the map does
   --park R      every enemy with a body within R of spawn 0 (after --spawn) moved onto the spot of the enemy farthest
                 from it, where they sleep: a field-object scenario then meets no walker (compare.sh's `# park: R`)
   --list        print the spawns and the enemies (id, char, AI, rank, HP, melee powers, position)"""
@@ -63,8 +64,9 @@ def main():
                 if d2(x) < r * r: struct.pack_into('<2i', b, x, *far)
         elif k == '--boss':
             atk, hp = int(a.pop(0)), int(a.pop(0)); dirty = True
+            every = a[:1] == ['all'] and a.pop(0)
             for _, _, t in en:
-                if i32(b, t + 32) != 100: continue
+                if not every and i32(b, t + 32) != 100: continue
                 struct.pack_into('<i', b, t + 36, hp)
                 for w in list(range(24, 27)) + list(range(36, 39)):
                     if i32(b, t + 4 * w): struct.pack_into('<i', b, t + 4 * w, atk)

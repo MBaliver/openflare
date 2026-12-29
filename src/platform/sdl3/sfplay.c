@@ -3155,7 +3155,7 @@ title_session:
     sf_wp path[MAX_PATH];
     int path_n = 0, path_i = 0;
     sf_walk pwalk = { .smooth = 0 };         /* the player's walker (0x454930): a fresh one for every waypoint; smooth = Fixed Walk Speed */
-    int pw_idx = -1, pw_stuck = 0, pw_repath = 0, pwalk_k = 0;
+    int pw_idx = -1, pw_stuck = 0, pw_repath = 0, pwalk_k = 0; /* pw_idx -1: the walker starts anew, as every click makes it */
     int32_t pw_gx = 0, pw_gy = 0;
     int run_toggle = inv.run_mode, show_objs = 1, show_judge = 0;
     int talk_hide = 0; /* ticks the tag, the light and the target box stay away: a talk is up, or was a tick ago */
@@ -4237,7 +4237,7 @@ title_session:
                                         partner_show_status(&game); /* 0x448b50 type 5 plays no sound */
                                     } else if (!PL_BUSY()) {
                                         talk_partner = 1;
-                                        walk_chase = 1; chase_walk = 1; chase_enemy = -1;
+                                        walk_chase = 1; chase_walk = 1; chase_enemy = -1; pw_idx = -1;
                                         ins.walk_hold = 0;
                                         path_n = player_path(&world.nav, px, py, game.partner.x,
                                                              game.partner.y, path, MAX_PATH);
@@ -4283,7 +4283,7 @@ title_session:
                                     }
                                 } else if (!PL_BUSY()) {
                                     use_obj_idx = hover_idx;
-                                    walk_chase = 1; chase_walk = 1; chase_enemy = -1;
+                                    walk_chase = 1; chase_walk = 1; chase_enemy = -1; pw_idx = -1;
                                     path_n = player_path(&world.nav, px, py, ho->x, ho->y, path, MAX_PATH);
                                     path_i = 0;
                                     repath_cd = 0.1f;
@@ -4299,7 +4299,7 @@ title_session:
                                     }
                                 } else if (!PL_BUSY()) {
                                     talk_npc_idx = hover_idx;
-                                    walk_chase = 1; chase_walk = 1; chase_enemy = -1;
+                                    walk_chase = 1; chase_walk = 1; chase_enemy = -1; pw_idx = -1;
                                     path_n = player_path(&world.nav, px, py, hn->x, hn->y, path, MAX_PATH);
                                     path_i = 0;
                                     repath_cd = 0.1f;
@@ -4311,7 +4311,7 @@ title_session:
                                     pickup_drop_idx = -1;
                                 } else if (!PL_BUSY()) {
                                     pickup_drop_idx = hover_idx;
-                                    walk_chase = 1; chase_walk = 1; chase_enemy = -1;
+                                    walk_chase = 1; chase_walk = 1; chase_enemy = -1; pw_idx = -1;
                                     path_n = player_path(&world.nav, px, py, hd->x, hd->y, path, MAX_PATH);
                                     path_i = 0;
                                     repath_cd = 0.1f;
@@ -4328,7 +4328,7 @@ title_session:
                                         pdir = sf_world_dir8(he->x - px, he->y - py);
                                     PL_ATK_BEGIN();
                                 } else if (!PL_BUSY()) {
-                                    walk_chase = 1; chase_walk = 1; chase_enemy = hover_idx;
+                                    walk_chase = 1; chase_walk = 1; chase_enemy = hover_idx; pw_idx = -1;
                                     path_n = player_path(&world.nav, px, py, he->x, he->y, path, MAX_PATH);
                                     path_i = 0;
                                     repath_cd = 0.1f;
@@ -4353,6 +4353,7 @@ title_session:
                                 path_n = player_path(&world.nav, px, py, gx, gy, path, MAX_PATH);
                                 path_i = 0;
                                 pw_repath = 0;
+                                pw_idx = -1;
                                 repath_cd = 0.1f;
                                 last_gx = gx;
                                 last_gy = gy;

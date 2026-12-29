@@ -18,7 +18,7 @@ M=$WORK/game/Scenario/00000001/Scenario.Mct; [ -n "${FIXTURE:-}" ] || { [ -f "$M
 for M in "$WORK"/game/Scenario/*/Scenario.Mct.orig; do
   case $M in */00000001/*) ;; *) [ -f "$M" ] && cp "$M" "${M%.orig}";; esac
 done
-# "# spawnat: SCENARIO X Y" moves spawn 0 of that map's sandbox copy to (X, Y); "# bosspatch: ATK HP" also weakens its
+# "# spawnat: SCENARIO X Y" moves spawn 0 of that map's sandbox copy to (X, Y); "# bosspatch: ATK HP [all]" also weakens its
 # rank-100 enemies (melee and spell powers ATK, HP HP) so a level-20 player lives to fight them
 SA=$(sed -n 's/^# spawnat: //p' "$IN" | head -1); BP=$(sed -n 's/^# bosspatch: //p' "$IN" | head -1)
 PK=$(sed -n 's/^# park: //p' "$IN" | head -1)   # "# park: R": the enemies within R of the new spawn sleep far away (mctpatch.py)

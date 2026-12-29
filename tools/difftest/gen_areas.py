@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """gen_areas.py GAME OUTDIR: input scripts for the areas and enemies of chapters 2 to 4 (GAME is only read).
   cXXXXXXXX.in   every map from 02000000 on (and the 99xxxxxx ones chapter 1 lacks): stand, then walk to the nearest enemy
-  k<MODEL>_<n>.in  every kind of enemy (model + AI list + missile) chapter 1 does not have: the spawn moved next to one of them"""
+  k<MODEL>_<n>.in  every kind of enemy (model + AI list + missile) chapter 1 does not have: the spawn moved next to one of them
+  b<MODEL>.in      bosses: of each model, the one with most HP among those whose name stands only once in these maps; all enemies of the map weakened
+                   (a boss kills a level 70 player in five seconds); the player hits back"""
 import math, os, struct, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
@@ -17,7 +19,7 @@ def click(dx, dy):   # the screen point 225 px from the player toward the world 
     return round(320 + px * 225 / n), round(246 + py * 200 / n)
 
 HEAD = '# mksave: 6 %d weapon=0 scenario=%d:0\n0 move 320 246\n1000 shot s0\n'
-kinds, ch1kinds, maps = {}, set(), []
+kinds, ch1kinds, maps, named = {}, set(), [], {}
 for s in sorted(os.listdir(G + '/Scenario')):
     f = f'{G}/Scenario/{s}/Scenario.Mct'
     if not (len(s) == 8 and s.isdigit() and os.path.exists(f)): continue
@@ -30,7 +32,9 @@ for s in sorted(os.listdir(G + '/Scenario')):
         body.append((i32(b, x), i32(b, x + 4)))
         kind = (i32(b, r + 4), bytes(b[t + 64:t + 96]).split(b'\0')[0], w[45])
         if n in CH1: ch1kinds.add(kind)
-        else: kinds.setdefault(kind, (n, body[-1]))
+        else:
+            kinds.setdefault(kind, (n, body[-1]))
+            named.setdefault(b[r + 12:r + 12 + i32(b, r + 8)], []).append((w[9], i32(b, r + 4), n, body[-1]))
     if n not in CH1: maps.append((n, spawn, body))
 lvl = lambda n: {2: 45, 3: 70, 4: 95}.get(n // 1000000, 95)
 for n, spawn, body in maps:
@@ -51,4 +55,10 @@ for k in new:
     o = ''.join('%d shot s%d\n' % (3000 + 3000 * j, j + 1) for j in range(5))
     open(f'{OUT}/k{k[0]:04d}_{i}.in', 'w').write(
         f'# enemy model {k[0]}, AI {k[1].decode("cp932", "replace")}, missile {k[2]}\n# spawnat: {n:08d} {x - 300} {y - 300}\n' + HEAD % (lvl(n), n) + o + '17500 end\n')
-print(len(maps), 'maps', len(new), 'kinds, chapter 1 has', len(ch1kinds))
+bosses = {}
+for l in named.values():
+    if len(l) == 1: bosses[l[0][1]] = max(bosses.get(l[0][1], (0,)), l[0])
+for m, (hp, _, n, (x, y)) in bosses.items():
+    o = ''.join('%d click 320 306\n%d shot s%d\n' % (2000 + 2000 * j, 3500 + 2000 * j, j + 1) for j in range(9))
+    open(f'{OUT}/b{m:04d}.in', 'w').write(f'# boss of model {m}, {hp} HP\n# spawnat: {n:08d} {x - 300} {y - 300}\n# bosspatch: 60 500 all\n' + HEAD % (lvl(n), n) + o + '22000 end\n')
+print(len(maps), 'maps', len(new), 'kinds, chapter 1 has', len(ch1kinds), len(bosses), 'bosses')

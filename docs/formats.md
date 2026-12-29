@@ -5502,5 +5502,18 @@ tick log looks like a difference of the engine. What the round found:
 - **Where a map has no ground the original does not clear the picture**: rain, shots and the compass stay and pile up (`k0015_1`, a spot off
   the map that no player reaches). OpenSF clears to black, on purpose.
 
+Boss fights (`b<MODEL>`, 22 scenes: of each model the strongest enemy with a name of its own, every enemy of the map weakened with
+`# bosspatch: 60 500 all`, so the fight lasts). The first round parted from the original in five of them:
+
+- **Ice on a petrified body** (`0x44469f` for the player, `0x459690` for an enemy). A hit with mark 1 (ice) asks only whether the body is
+  busy and its stagger time is not zero. A petrified stagger keeps its time, so the ice takes the stone's place at once, whatever the stagger
+  roll said: one `rand()` for the effect, clip `0x77`, the time of the stagger that runs. The body then thaws: the next hit zeroes its time.
+- **A petrifying hit counts for the next hit of the same tick**: that one no longer zeroes the time nor restarts the stagger.
+- **Shots of one tick are numbered backwards.** A shot is a record put at the head of the effect list (`0x42fdc0`, `0x42fbb0`); the pass
+  (`0x42fd60`) makes the option objects from the head on, and `0x4298c0` orders them by number. Of two arrows let fly in one tick that land in one
+  tick, the later one strikes first, and the last strike decides the stagger.
+- OpenSF's own fault: a click on an enemy kept the start point of the walk before it, so the walker could take the goal for passed
+  and strike from out of reach. Every click now starts the walker anew.
+
 Left: a talk that starts on the first step of a walk has a second footstep on the next tick; the clips a script asks for after a talk's answer
 play one tick (33 ms) earlier in OpenSF; one picture (`c02250000` w0) names the farther of two archers that both only touch the pick box.

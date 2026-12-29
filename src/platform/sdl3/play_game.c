@@ -2480,6 +2480,10 @@ static int32_t game_blow_def(sf_game *g, int32_t def) {
 
 /* What lands on the player after the shields. melee: an enemy's blow (from
  * e), else an OPTION object's (missile, spell, trap). */
+/* Is the player petrified as 0x443cb0 sees him (state 4, +0x15f0 = 2)? A petrifying hit counts at once, so the next hit of the same
+ * tick already finds him so (the main loop raises `frozen` only when it starts the stagger). */
+static int game_petrified(const sf_game *g) { return g->hurt_new ? g->hurt_mark == SF_MARK_FREEZE : g->frozen; }
+
 /* Rolls the player's stagger for a hit that took HP. */
 static void game_player_flinch(sf_game *g, int dmg, const sf_stagger_attack *a, int elem_level) {
     int mark = g->hit_mark;
@@ -2492,7 +2496,15 @@ static void game_player_flinch(sf_game *g, int dmg, const sf_stagger_attack *a, 
     };
     sf_stagger st = sf_combat_stagger_player(&g->ct, &sf_crt, hp_max, dmg, a, elem_level,
                                              &res, g->hurt_mode, g->hit_magic);
-    if (!st.staggered || g->frozen) return; /* a petrified stagger runs its course, the roll made all the same (0x443cb0) */
+    if (game_petrified(g)) { /* the stagger runs its course, the roll made all the same (0x443cb0) */
+        if (mark == SF_MARK_CHILL) { /* but its time still stands, so the ice takes the stone's place whatever the roll said (0x44469f) */
+            g->hurt_mark = mark;
+            g->frozen = 0;
+            game_chill(g, 1, g->px, g->py, g->hurt_time);
+        }
+        return;
+    }
+    if (!st.staggered) return;
     g->hurt_new = 1;
     g->hurt_zero = 0;     /* this stagger's own time stands */
     g->hurt_fx = g->hit_fx; /* the push runs away from this blow's point (+0x1580), not a later hit's */
@@ -2549,7 +2561,7 @@ static int game_player_struck(sf_game *g, int dmg, int melee, enemy_t *e,
     }
     /* 0x443cb0 zeroes the stagger time (+0x324) here, before the HP test, unless petrified; a stagger the roll
      * below does not restart then runs one tick of time 1 (0x435870): a full push, and it ends */
-    if (!g->frozen) g->hurt_zero = 1;
+    if (!game_petrified(g)) g->hurt_zero = 1;
     /* Counter Burst & SF_OPT_REFLECT: after the damage, while the player is alive (a death
      * save item counts: the engine has used it by then). 0x443cb0 takes the HP off per hit
      * (+0x1a4 -= D at the Energy Shield step, then tests `HP < 1` before this branch), so the
@@ -3574,11 +3586,15 @@ static int game_strike_dmg_ex(sf_game *g, enemy_t *e, int dmg, double dx, double
         e->anim_t = 0.0f;
         e->state_timer = 5.0f;
         /* 0x459690: the ice on the body (the stagger's effect draw) does not wait for the HP check */
-        if (st.staggered && e->brain && st.time > 0 && mark == SF_MARK_CHILL)
-            game_chill(g, 2 + (int)(e - g->w->enemies), e->x, e->y, st.time);
+        if (((st.staggered && e->brain && st.time > 0) || frozen) && mark == SF_MARK_CHILL)
+            game_chill(g, 2 + (int)(e - g->w->enemies), e->x, e->y, frozen ? e->hit_time : st.time);
         if (!e->has_es) enemy_cry(g, e); /* a stray bat has no dying state (game_corpse_tick) */
         game_enemy_dies(g, e);
         return 1;
+    }
+    if (frozen && mark == SF_MARK_CHILL) { /* a petrified body still has its stagger time: the ice takes the stone's place (0x459690) */
+        e->mark = mark;
+        game_chill(g, 2 + (int)(e - g->w->enemies), e->x, e->y, e->hit_time);
     }
     if (st.staggered) {
         e->state = ST_HIT;
@@ -4921,6 +4937,26 @@ static void game_volley_tick(sf_game *g, missile_t *b) {
     b->vol_t++;
 }
 
+/* The shots asked for in the objects' part of this tick are records at the head of the effect list (0x42fdc0), and the pass makes their
+ * objects from the head on: the last one asked for gets the lowest number. The numbers are the order the objects tick in, so of
+ * two shots let fly in one tick that land in one tick, the later one strikes first. */
+static void shots_numbered(sf_world *w) {
+    missile_t *s[MAX_MISSILES];
+    int n = 0;
+    for (int i = 0; i < MAX_MISSILES; i++) {
+        missile_t *b = &w->missiles[i];
+        if (!missile_live(b) || b->born != w->obj_tick || b->by_pass || (b->kind == MS_FX && !b->trap)) continue;
+        int j = n++;
+        for (; j > 0 && s[j - 1]->serial > b->serial; j--) s[j] = s[j - 1];
+        s[j] = b;
+    }
+    for (int i = 0, j = n - 1; i < j; i++, j--) {
+        const uint32_t t = s[i]->serial;
+        s[i]->serial = s[i]->record = s[j]->serial;
+        s[j]->serial = s[j]->record = t;
+    }
+}
+
 /* The effects' part of a tick (0x42fd60): the effect list, newest first (every new effect is put
  * at the head, 0x42fbb0), so the spell objects, the blasted mines and the miss texts run in
  * the opposite order to their making. One made during this pass starts at the next tick. */
@@ -4930,6 +4966,7 @@ void game_tick_effects(sf_game *g) {
     struct eff_ent { uint32_t serial; int kind, idx; } e[MAXE];
     int n = 0;
     sf_world *w = g->w;
+    shots_numbered(w);
     for (int i = 0; i < MAX_RUNS; i++)
         if (w->runs[i].active) { e[n].serial = w->runs[i].eff_serial; e[n].kind = 0; e[n++].idx = i; }
     for (int i = 0; i < MAX_MINE_RUNS; i++)
