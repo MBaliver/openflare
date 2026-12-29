@@ -5109,17 +5109,18 @@ void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
         if (g_hud && g_hud->quest_flash > 0 && ib->has_tbd) {
             char name[96];
             if (quest_banner_name(g_hud, ib, i18n, name, sizeof name)) {
-                /* The engine's line is the name inside two double-byte corner brackets (12 px cells; the
-                 * glyphs are drawn as quotes in the half of the cell they fill): its text ends 4 px left of
+                /* The engine's line is the name inside two double-byte corner brackets (0x8175, 0x8176; 12 px cells;
+                 * without the engine's font, quotes in the half of the cell they fill): its text ends 4 px left of
                  * the icons and sits at y 0x170, the shadow at +1, +1. */
                 int nw = text_px_width(name), qy = s->h - 112;
                 int qx = s->w + icon_off - 4 - 12 - nw;
-                draw_text(s, qx + 1 - 6, qy + 1, "\"", 0xFF000000u);
-                draw_text(s, qx + 1, qy + 1, name, 0xFF000000u);
-                draw_text(s, qx + 1 + nw, qy + 1, "\"", 0xFF000000u);
-                draw_text(s, qx - 6, qy, "\"", 0xFFE0E0E0u);
-                draw_text(s, qx, qy, name, 0xFFE0E0E0u);
-                draw_text(s, qx + nw, qy, "\"", 0xFFE0E0E0u);
+                const int raw = raw_text();
+                for (int k = 1; k >= 0; k--) {
+                    uint32_t col = k ? 0xFF000000u : 0xFFE0E0E0u;
+                    draw_text(s, qx + k - (raw ? 12 : 6), qy + k, raw ? "\x81\x75" : "\"", col);
+                    draw_text(s, qx + k, qy + k, name, col);
+                    draw_text(s, qx + k + nw, qy + k, raw ? "\x81\x76" : "\"", col);
+                }
             }
         }
     }

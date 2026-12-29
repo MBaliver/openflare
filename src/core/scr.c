@@ -125,6 +125,12 @@ static void host_command(sf_scr *vm, const sf_scs_cmd *cmd) {
     vm->host.command(vm->host.user, cmd->opcode, args, n);
 }
 
+/* A clip heard wherever the player is: SETQUESTFLAG's 0x41 (a quest taken) and 0x42 (completed), 0x4346b0 case 0x3e. */
+static void jingle(sf_scr *vm, int32_t clip) {
+    const int32_t a[4] = { clip, 1, -1, -1 };
+    if (vm->host.command) vm->host.command(vm->host.user, SF_SCS_OP_PLAYSOUND, a, 4);
+}
+
 static int run_routin(sf_scr *vm, int32_t id) {
     for (int i = 0; i < vm->scs->nstatus; i++) {
         const sf_scs_status *st = &vm->scs->status[i];
@@ -335,10 +341,14 @@ static int exec(sf_scr *vm, const sf_scs_cmd *cmd, int32_t target) {
         if (q < 0 || q >= SF_SCR_NQUEST) return 1;
         if (v != 2) {
             vm->g->quest[q] = v;
+            jingle(vm, 0x41);
         } else if (!vm->g->quest_done[q]) {
             /* A quest can only be completed once, and only if it was taken. */
             vm->g->quest_done[q] = 1;
-            if (vm->g->quest[q] == 1) vm->g->quest[q] = 2;
+            if (vm->g->quest[q] == 1) {
+                vm->g->quest[q] = 2;
+                jingle(vm, 0x42);
+            }
             /* the host tells everyone (0x41be40 with map -1, who -1): the clients play the quest jingle */
             if (n >= 3 && eval(vm, &o[2]) != 0 && vm->host.net_store && query(vm, SF_SCR_Q_PLAY_MODE, 0, 0) == 1)
                 vm->host.net_store(vm->host.user, -1, q);
