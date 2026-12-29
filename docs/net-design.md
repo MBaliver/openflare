@@ -263,6 +263,9 @@ Method of section 9, now kept as `tools/difftest/interop.sh` (and `interop_proxy
   pixel (error 2; the texts of 1 and 3 come from the exe's table).
 * Three OpenSF players on localhost, in and out of each other's maps, under the address and undefined-behaviour sanitizers: no reports.
 
+* **An item the host cannot take** (2026-12-29, a full bag): 0xc for the old number, then 0xb with the next number and the same place. OpenSF as the
+  host sent nothing before; now both hosts' messages agree, numbers included.
+
 Not seen against the original: info 0x30 (Increased-Power) and the town scripts' 0x21 / 0x22 (OpenSF-to-OpenSF and by layout only).
 
 ## 9g. Soft and hard mods (OpenSF's own)
