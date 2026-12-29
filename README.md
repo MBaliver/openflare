@@ -126,7 +126,7 @@ build/sfplay --female "$SF"                          # a new game as the female 
 - [x] The blackjack table behind `STARTCARDGAME` (unused by the shipped scripts; `--crop-card TICKS HITS` plays it)
 - [x] OpenSF's own options (ESC > OpenSF Options), each marked by what it does in a network game: *soft* ones work, also with players of the original; *hard* ones only with "Hard Mods in Network Games" on (off by default) and the same hard ones on for every player; *solo* ones are off there
 - [x] Network play with the original, both ways: a host and up to three guests (`docs/net-design.md`)
-- [ ] Chapters 2 to 4: all 209 maps load and play; the comparison with the original is not finished
+- [x] Chapters 2 to 4: all 209 maps load and play, compared with the original in 245 scenes (more bosses and chests to record)
 - [ ] Nobody has played the whole campaign from end to end yet
 - [ ] 3DS front-end: stage 1 done, `sf3ds` (a map viewer on the real core); the game itself is next
 

@@ -491,8 +491,9 @@ i32 has_layers
 [has_layers != 0] i32 nlayers, 10 bytes per layer (i32 mask + 3×i16 tint)
 ```
 
-`char_id >= 1000000` indexes `Character/PARTNER/<char_id - 1000000>/`; smaller
-IDs index `Character/PEOPLE/<char_id>/` (for NPCs) or `Character/ENEMY/<char_id>/`.
+The IDs index `Character/PEOPLE/<char_id>/` (NPCs) or `Character/ENEMY/<char_id>/`. The towns' animals, 1000000 to 1000002,
+are people too: `Character/PEOPLE/01000000` to `01000002`, three charts each, not the companions of `Character/PARTNER`
+(corrected 2026-12-29 against the original's picture: Hawk of 03900005 sits, the companion's chart 0 flies).
 
 ## Item database, `Item.Ibn` (confirmed container/records; tail offsets partially mapped)
 
@@ -5486,3 +5487,20 @@ all at once, so a click could be lost. It now keeps the script's gaps, and `keys
 
 **What is left, all of it explained**: the last draw of a run that ends in the middle of a tick (the recorder stops); the full-screen
 picture scene (`visual`) and three shots taken late (`idle_fast` q01, `osx_consdata` c00, `w01040000_0` a02, equal to OpenSF's pictures 10, 12 and 15 ticks on); the "OpenSF Options" button on the ESC window, which is OpenSF's.
+
+## Differential run, chapters 2 to 4 (2026-12-29)
+
+245 scenes (`gen_areas.py`: every map from 02000000 on, every new kind of enemy; and talks, shops and lessons by hand). All `rand()` draws are
+equal, in order and in tick. 38 recordings made on a busy machine were made again: a late picture, a lost click or a hole in the
+tick log looks like a difference of the engine. What the round found:
+
+- **The sounds of an enemy's animation** (`0x45a2a0`) go by the *state's* row of the table, not by the chart drawn: a run (chart 9) asks for
+  the walk's row (`0x45b7c0` passes 1). So models 8, 9 and 22 run in silence, and the scorpions (7, 20) do not.
+- An attack or a cast scans its cell 0 on the tick the state begins (`+0x1f0 = -1`, `0x45a2f0`, `0x45ac90`): the Wisp's sound is there.
+- `SETQUESTFLAG` (`0x4346b0` case `0x3e`) plays clip `0x41` when it sets a quest to anything but 2, and `0x42` when a quest that was taken (1) becomes 2.
+- The quest's line over the bar is the format `0x8175 %s 0x8176`: double-byte corner brackets, 12 px each.
+- **Where a map has no ground the original does not clear the picture**: rain, shots and the compass stay and pile up (`k0015_1`, a spot off
+  the map that no player reaches). OpenSF clears to black, on purpose.
+
+Left: a talk that starts on the first step of a walk has a second footstep on the next tick; the clips a script asks for after a talk's answer
+play one tick (33 ms) earlier in OpenSF; one picture (`c02250000` w0) names the farther of two archers that both only touch the pick box.

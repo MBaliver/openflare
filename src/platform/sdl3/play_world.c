@@ -71,18 +71,15 @@ void world_place_hole(sf_world *w, int slot, int mi) {
 }
 
 static int get_npc_asset(sf_world *w, const char *gamedir, int32_t char_id) {
-    int is_partner = char_id >= 1000000;
-    int32_t folder_id = is_partner ? char_id - 1000000 : char_id;
     for (int i = 0; i < w->n_npc_cache; i++)
         if (w->npc_cache[i].char_id == char_id) return i;
     if (w->n_npc_cache >= MAX_CACHE) return -1;
     char dir[1536];
-    snprintf(dir, sizeof dir, "%s/Character/%s/%08d",
-             gamedir, is_partner ? "PARTNER" : "PEOPLE", folder_id);
+    /* the people's own folder, 01000000..01000002 included: the animals of the towns, with other charts than PARTNER's */
+    snprintf(dir, sizeof dir, "%s/Character/PEOPLE/%08d", gamedir, (int)char_id);
     char_assets *dst = &w->npc_cache[w->n_npc_cache];
     if (load_char(dir, "Animation", dst) != 0) return -1;
     dst->char_id = char_id;
-    dst->is_partner = is_partner;
     return w->n_npc_cache++;
 }
 

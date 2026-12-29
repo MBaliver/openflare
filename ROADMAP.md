@@ -7,7 +7,7 @@ executável original, rodando os dois lado a lado; "jogado" quer dizer visto por
 uma pessoa numa janela de verdade. O que já está feito fica resumido em uma linha
 por área; os detalhes estão no `git log` e em `docs/formats.md`.
 
-## Onde estamos (2026-12-25)
+## Onde estamos (2026-12-29)
 
 Como se confere: `tools/difftest` roda o original e o OpenSF com o mesmo roteiro de
 teclas e cliques, em 146 cenas (todos os 36 cenários, chefes, magias, golpes,
@@ -32,8 +32,8 @@ janelas, loja, morte, epílogo), e compara tique a tique cada sorteio do
 ## Próximos passos, em ordem
 
 1. Jogar a campanha de ponta a ponta numa janela de verdade
-2. Capítulos 2 a 4: os 209 mapas carregam e jogam. Falta fechar a comparação com o original: últimas diferenças de
-   imagem, 12 gravações do original a refazer, mais chefes, baús e chuva (`~/.cache/opensf-work/baseline-ch24`)
+2. Capítulos 2 a 4: ✔ os 209 mapas e todos os tipos novos de inimigo conferidos (245 cenas, 2026-12-29: mesmos sorteios; o que
+   sobrou de imagem e som está no fim de `docs/formats.md`). Falta gravar mais chefes e baús (`~/.cache/opensf-work/baseline-ch24`)
 3. O cliente de lobby da comunidade ShadowFlare Brasil
 
 Regra dos mods (`docs/net-design.md` 9g): o motor tem paridade com o jogo. *Softmods* não atrapalham o crossplay com o
