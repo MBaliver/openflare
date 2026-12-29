@@ -20,8 +20,9 @@
     dp4 outpos.z, proj[2], r0
     dp4 outpos.w, proj[3], r0
     mul r1.xy, texel, intc.xy
-    mov outtc0.x, r1.x
-    add outtc0.y, ones, -r1.y
+    add r1.y, ones, -r1.y
+    mov r1.zw, zeros
+    mov outtc0, r1 ; all four: the real GPU may hang on an output left half written
     mul outclr, byte, incol
     end
 .end
