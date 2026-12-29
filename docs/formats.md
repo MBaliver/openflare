@@ -3151,7 +3151,10 @@ same as the text boxes': R, G, B, confirmed from RKC_UPDIB's string-packet colou
 ## The dropped item (ground-item object, tick `0x458930`) — confirmed from the disassembly (2026-12-10)
 
 - **Which object:** node type 3 (id 30000000), made by `0x427970(map, item, mode, id)`; every caller passes mode 0
-  (`+0xc8`), so every drop bounces. The tick takes the item's position (`item +0x48 / +0x4c`) as `+0x18 / +0x1c`, a
+  (`+0xc8`), so every drop bounces. The items a map lays down itself (`0x4292c8`) are made with mode 1 (`0x429353`): settled, no
+  bounce, no sound. An item the player clicks and cannot take (bag full, second of a special kind, ...) is taken off the map and dropped
+  again at its spot (`0x4526a0`: `0x449ef0` returns 0, then `0x427970`), so it bounces and sounds anew. Its name tag is the base
+  name while it is not identified (`0x40ee70`). The tick takes the item's position (`item +0x48 / +0x4c`) as `+0x18 / +0x1c`, a
   judgement rectangle `(-20, -20, 19, 19)` (`+0x20`) and looks the ground model up in the character table by
   `(kind 4, item +0x34)`; **the character is the item's ground file and the animation is `item +0x38` = `ground_pat`**
   (OpenSF's choice was right).
@@ -3607,7 +3610,8 @@ Source: ShadowFlare.exe 0x456550 (text box setup), 0x456bb0 (its drawing),
   TALKPARTNERSTATUS passes): the balloon points 65 up from the feet; `label_y` is not the balloon's offset. **Confirmed (`0x430f80` op 2, 2026-12-11):** the speaker id is looked up in the map's object list (`0x4299e0`) and the original adds, unchanged, the word `+0xe8` of that object's body (also stored at the TALK block's `+0x28`). For an enemy that word is its defense stat (`docs/re/r2-structs.md`), for the player the experience accumulator (`0x434347`); OpenSF's minus `label_y` for an enemy and 80 for the player and objects are stand-ins for those two cases. A scan of the 36 shipped scripts finds every TALK with speaker -1 and y -1 (9 bound to NPC statuses, 202 inside routines whose speaker is the id the routine runs with) and all 211 resolve to NPCs, so the enemy and player cases never occur in the shipped data.
 - Lines (0x456550, confirmed 2026-12-11): the text splits at every CR, LF or CRLF and each break makes a line, an
   empty one included, menus too (OpenSF used to squeeze the blank lines out of a menu balloon); a trailing break
-  does not add a line, two do; no word wrap. The '~' pairs are removed from the width and kept as the choices.
+  does not add a line, two do; no word wrap (the longest shipped line has 83 characters; OpenSF broke at 66 until 2026-12-29, now only a
+  translation's). The '~' pairs are removed from the width and kept as the choices.
 - Choice hit test (0x457bb0, confirmed): a choice owns the cells from its first to its last character,
   `x in [col0 * 6 + 4, (col1 + 1) * 6 + 3]`, `y in [row * 12 + 4, (row + 1) * 12 + 3]` from the box's corner.
 - The companion's status balloon (0x4507a0 creates it, 0x4506b0 ticks it; confirmed 2026-12-11): the sheet box
@@ -4678,7 +4682,7 @@ has not yet crossed 5000, so the player's walk differs by a few units), and by t
 
 
 
-**Companion start spot and first frame (differential run, 2026-12-11).** Read from the original's memory (companion object `16000000 + player`, position at +0x18/+0x1c, facing at +0x10, state at +0x164): after the first load and after a warp alike the companion stands exactly on the player's spawn spot with the player's facing, state 2, INACTIVE; it walks to the player only later. OpenSF does the same (`partner_place_on_player`), and the companion sprite is pixel-identical in the fight and warp scenarios. The first rendered frame has already run one tick (the entry script has hidden its objects); drawing before the first tick shows them raw. A shop-buy scenario was not added: no shop is reachable by clicks within the scripted warp scenario.
+**Companion start spot and first frame (differential run, 2026-12-11).** Read from the original's memory (companion object `16000000 + player`, position at +0x18/+0x1c, facing at +0x10, state at +0x164): after the first load and after a warp alike the companion stands exactly on the player's spawn spot with the player's facing, state 2, INACTIVE; it walks to the player only later (a jump within one map differs: `0x426200`, 200 units beside him). OpenSF does the same (`partner_place_on_player`), and the companion sprite is pixel-identical in the fight and warp scenarios. The first rendered frame has already run one tick (the entry script has hidden its objects); drawing before the first tick shows them raw. A shop-buy scenario was not added: no shop is reachable by clicks within the scripted warp scenario.
 
 ## Effect records 0x429ec0 .. 0x42d380, read in full (audit 2026-12-11)
 
@@ -5490,7 +5494,7 @@ picture scene (`visual`) and three shots taken late (`idle_fast` q01, `osx_consd
 
 ## Differential run, chapters 2 to 4 (2026-12-29)
 
-245 scenes (`gen_areas.py`: every map from 02000000 on, every new kind of enemy; and talks, shops and lessons by hand). All `rand()` draws are
+312 scenes in all. First 245 (`gen_areas.py`: every map from 02000000 on, every new kind of enemy; and talks, shops and lessons by hand). All `rand()` draws are
 equal, in order and in tick. 38 recordings made on a busy machine were made again: a late picture, a lost click or a hole in the
 tick log looks like a difference of the engine. What the round found:
 
@@ -5515,5 +5519,18 @@ Boss fights (`b<MODEL>`, 22 scenes: of each model the strongest enemy with a nam
 - OpenSF's own fault: a click on an enemy kept the start point of the walk before it, so the walker could take the goal for passed
   and strike from out of reach. Every click now starts the walker anew.
 
-Left: a talk that starts on the first step of a walk has a second footstep on the next tick; the clips a script asks for after a talk's answer
+Objects, people, zones and chests (`o<MAP>_<TARGET>`, 45 scenes written by `gen_objs.c`: one of each kind of script). What they showed:
+
+- **A person may use the chart without a direction** (8): chapter 4's Injured Demon, the only one in the shipped maps. OpenSF cut the direction to
+  0..7 and did not draw him at all.
+- **A chase of a person who walks aims at his spot of each tick** (`0x454310` case 1), as that of an enemy does.
+- **A chase that arrives still counts the tick in the walk's or the run's state** (`0x4351f0` plays the footstep before it asks the walker), so a
+  chase of one step sounds twice: the walk's step, then the run's.
+- **A jump within one map puts the companion 200 units beside the player** (`0x426200`, see `partner_place_facing`); a warp to another map puts it on
+  his spot, since the object is still on the old map when `0x426200` looks for it.
+- Lines of talk over 66 characters, items laid down by the map, items that cannot be taken, the name of an unidentified item on the ground: see the sections
+  on the talk balloon and the dropped item.
+- Identify's wait (`+0x1624`), not the held bow (`+0x1620`), is what keeps a click from taking an item (`0x449240`, `0x443490`).
+
+Left: the clips a script asks for after a talk's answer
 play one tick (33 ms) earlier in OpenSF; one picture (`c02250000` w0) names the farther of two archers that both only touch the pick box.

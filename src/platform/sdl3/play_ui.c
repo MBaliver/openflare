@@ -4947,7 +4947,7 @@ void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
             if (d->amount > 0) {
                 snprintf(buf, sizeof buf, "%d %s", (int)d->amount, sf_tr(i18n, "ui.gold", "Gold"));
             } else {
-                const char *raw = d->item->name ? d->item->name : "";
+                const char *raw = item_label(d->item, &d->st);
                 snprintf(key, sizeof key, "item.%s", raw);
                 snprintf(buf, sizeof buf, "%s", sf_tr(i18n, key, raw));
             }
@@ -5017,7 +5017,7 @@ void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
         } else if (hover_kind == 4 && hover_idx >= 0 && hover_idx < MAX_DROPS) {
             const drop_t *d = &w->drops[hover_idx];
             hx = d->x; hy = d->y;
-            raw_name = (d->item && d->item->name) ? d->item->name : "";
+            raw_name = item_label(d->item, &d->st); /* an unidentified one goes by its base name */
             prefix = "item";
             fg = item_rarity_color(d->item ? d->item->rarity : 0);
             if (d->amount > 0) {
@@ -5110,16 +5110,17 @@ void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
             char name[96];
             if (quest_banner_name(g_hud, ib, i18n, name, sizeof name)) {
                 /* The engine's line is the name inside two double-byte corner brackets (0x8175, 0x8176; 12 px cells;
-                 * without the engine's font, quotes in the half of the cell they fill): its text ends 4 px left of
+                 * without the game's font, quotes in the half of the cell they fill): its text ends 4 px left of
                  * the icons and sits at y 0x170, the shadow at +1, +1. */
                 int nw = text_px_width(name), qy = s->h - 112;
                 int qx = s->w + icon_off - 4 - 12 - nw;
-                const int raw = raw_text();
                 for (int k = 1; k >= 0; k--) {
                     uint32_t col = k ? 0xFF000000u : 0xFFE0E0E0u;
-                    draw_text(s, qx + k - (raw ? 12 : 6), qy + k, raw ? "\x81\x75" : "\"", col);
+                    if (g_font) font_cell2(s, qx + k - 12, qy + k, 0x81, 0x75, col);
+                    else draw_text(s, qx + k - 6, qy + k, "\"", col);
                     draw_text(s, qx + k, qy + k, name, col);
-                    draw_text(s, qx + k + nw, qy + k, raw ? "\x81\x76" : "\"", col);
+                    if (g_font) font_cell2(s, qx + k + nw, qy + k, 0x81, 0x76, col);
+                    else draw_text(s, qx + k + nw, qy + k, "\"", col);
                 }
             }
         }

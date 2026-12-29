@@ -24,6 +24,7 @@ Pillow. About 40 s a run of the original, one scenario ~ 1.5 min.
 | `compare.sh INPUT [--no-run] [--only orig\|osf]` | both, then `compare.py` -> `report.md`; `enemy.sh` does it for a scenario with `# fixture:` lines |
 | `record.sh SCEN...` | records originals afresh into `$DIFFTEST_BASE/results`; can run several at once |
 | `round.sh OUT JOBS [SCEN...]` | OpenSF against those recordings, `JOBS` at a time (all 145 by default); one verdict line each |
+| `gen_areas.py GAME OUT`, `gen_objs.c` | write the scenes of chapters 2 to 4: every map, every new enemy, a boss of each model; every new kind of scripted object, person or zone, and chests |
 | `net2.sh SCEN OUT` | two OpenSF on 127.0.0.1: the host plays the scenario, the client watches; both position logs |
 | `compare.py`, `waitscene.py` | the comparison; the "LOADING is over" detector |
 | `tickrun.py`, `patch_trace.py`, `xin.py` | starts the original and reads its memory; the `rand()` and sound trace of the sandbox exe; the input injector |

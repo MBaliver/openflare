@@ -4307,7 +4307,7 @@ title_session:
                             } else if (hover_kind == 4 && hover_idx >= 0) {
                                 drop_t *hd = &world.drops[hover_idx];
                                 if (click_in_reach(px_f, py_f, hd->x, hd->y, DROP_RECT)) {
-                                    if (!ins.hold_flag) game_pickup(&game, hd, &au); /* 0x449240: not while +0x1620 is set */
+                                    if (!game.identify_pick) game_pickup(&game, hd, &au); /* 0x449240: not while Identify waits for its item (+0x1624) */
                                     pickup_drop_idx = -1;
                                 } else if (!PL_BUSY()) {
                                     pickup_drop_idx = hover_idx;
@@ -5135,11 +5135,17 @@ title_session:
              * whatever the run toggle says: the click handler asks only the run key (0x449240, cfg +0x5c), the held
              * button's handler takes the toggle from the second tick on. */
             int chase_gap = -1;
+            if (chase_walk && in_s.b[IN_LEFT].held > 1) chase_walk = 0;
+            const int run_now = chase_walk ? keys_held(KA_RUN_HOLD) : running;
             if (!OSF_OPT(path_assist)) {
                 int32_t cx = (int32_t)llround(px_f), cy = (int32_t)llround(py_f);
                 if (talk_npc_idx >= 0 && talk_npc_idx < MAX_NPCS) {
                     const npc_t *tn = &world.npcs[talk_npc_idx];
                     chase_gap = sf_ai_gap(cx, cy, PLAYER_RECT, tn->x, tn->y, tn->rect);
+                    if (path_n == 1 && pw_idx == path_i) { /* he may be walking: the goal is his spot of this tick */
+                        pw_gx = path[0].x = tn->x;
+                        pw_gy = path[0].y = tn->y;
+                    }
                 } else if (use_obj_idx >= 0 && use_obj_idx < MAX_SOBJS) {
                     const sobj_t *to = &world.sobjs[use_obj_idx];
                     chase_gap = sf_ai_gap(cx, cy, PLAYER_RECT, to->x, to->y, to->rect);
@@ -5168,10 +5174,10 @@ title_session:
                 }
             }
           if (chase_end) {
-            /* arrived: no step this tick */
+            /* arrived: no step this tick, but the walk's or run's state still counts it, footstep and all (0x4351f0
+             * plays it before it asks the walker: a chase of one step sounds twice, walking and then running) */
+            player_walk_anim(&game, &au, &panim, &panim_t, &pwalk_k, run_now ? P_ANIM_RUN : P_ANIM_WALK, run_now, pw_walk);
           } else {
-            if (chase_walk && in_s.b[IN_LEFT].held > 1) chase_walk = 0;
-            const int run_now = chase_walk ? keys_held(KA_RUN_HOLD) : running;
             double step = player_stride(&game, run_now, pw_walk); /* one 33 ms tick */
             /* click-to-move is the engine's walker (0x454930, mode 0) toward each waypoint of
              * the path: the body's box over the exact walls and the other bodies */
@@ -5243,7 +5249,7 @@ title_session:
                 pickup_drop_idx = -1;
             } else {
                 if (click_in_reach(px_f, py_f, td->x, td->y, DROP_RECT) && (OSF_OPT(path_assist) || chase_end)) {
-                    game_pickup(&game, td, &au);
+                    if (!game.identify_pick) game_pickup(&game, td, &au); /* 0x443490 */
                     pickup_drop_idx = -1;
                     path_n = path_i = 0;
                 } else if (chase_end && !OSF_OPT(path_assist)) {
@@ -5395,6 +5401,7 @@ title_session:
                         sf_nav_cell_center(&world.nav, jx, jy, &px, &py);
                     game.px = px;
                     game.py = py;
+                    partner_arrive(&game, px, py, pdir, net_from_map == (int)game.warp_scen);
                 }
                 px_f = (double)px; py_f = (double)py;
                 if (pnet.io) /* 0x41c9a0: info 0xe (or the hard position on the same map), the barrier is waited for */

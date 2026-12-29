@@ -634,7 +634,8 @@ static int world_load(sf_world *w, int net_mode, sf_item_bank *ib, const char *g
             int ai = get_npc_asset(&nw, gamedir, src->char_id);
             if (ai < 0) continue;
             nw.npcs[nc] = (npc_t){
-                .active = 1, .x = src->x, .y = src->y, .dir = src->dir & 7,
+                .active = 1, .x = src->x, .y = src->y,
+                .dir = src->dir == 8 ? 8 : src->dir & 7, /* 8: the chart without a direction (chapter 4's Injured Demon) */
                 .asset_idx = ai, .mct_idx = i, .mct_id = src->id,
                 .state = 1, .movable = 1, /* 0x45d020 / 0x45d5d0: idle, free, frame 0 */
                 .shown = src->show != 0, .mean = src->mean != 0,
@@ -738,6 +739,7 @@ static int world_load(sf_world *w, int net_mode, sf_item_bank *ib, const char *g
             fprintf(stderr, "ground item %d (%d:%d) not placed\n", (int)mi->id, (int)mi->kind, (int)mi->item);
             continue;
         }
+        nw.drops[slot].fall = (sf_drop_fall){ .phase = 2 }; /* mode 1 (0x429353): it lies there, no bounce and no sound */
         int32_t span = mi->gold_max - mi->gold_min + 1;
         if (mi->kind == SF_ITEM_MISC && mi->item == 0) /* gold: 0x429390 */
             nw.drops[slot].amount = mi->gold_min + (span > 0 ? sf_crt_rand() % span : 0);
@@ -1160,6 +1162,7 @@ int game_load_world(sf_game *g, const char *gamedir, const char *target, int32_t
     /* The map stays in memory. A network client takes its maps from the host's snapshot instead. */
     if (g->net_mode) pnet_release_map(target); /* the host joins its clients there: their map becomes its own */
     hover_tick_clear();
+    const int same = g->w->has_mct && scen_number(g->w->scenario_id) == scen_number(target);
     int back = 0;
     char left[sizeof g->w->scenario_id] = "";
     if (g->net_mode != 2) {
@@ -1194,9 +1197,7 @@ int game_load_world(sf_game *g, const char *gamedir, const char *target, int32_t
         g->shake_t = -1;
         g->shake_x = g->shake_y = 0;
         partner_setup(g);
-        /* the original's companion starts on the player's own spot with the player's facing after
-         * the first load and after a warp alike (read from its memory, warp scenario) */
-        if (g->partner.active) partner_place_on_player(g, g->px, g->py, *pdir);
+        partner_arrive(g, g->px, g->py, *pdir, same);
     }
     if (back) {
         if (g->has_vm) sf_scr_run(&g->vm, SF_SCS_ST_ENTRYSCENARIO, -1);

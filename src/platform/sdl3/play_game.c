@@ -649,7 +649,8 @@ static void draw_frame(sf_surface *s, const sf_upd *u, int x, int y, int w, int 
 /* Camera of the frame being shown, for balloons that follow their speaker. */
 int g_cam_x, g_cam_y;
 
-enum { BALLOON_COLS = DLG_COLS < 66 ? DLG_COLS : 66, BALLOON_ROWS = 28, BALLOON_LINE_H = 12 };
+/* BALLOON_COLS: where a translation's line is broken; the longest line of the shipped scripts has 83 characters */
+enum { BALLOON_COLS = 66, BALLOON_ROWS = 28, BALLOON_LINE_H = 12 };
 
 const sf_upd *g_balloon_art;
 
@@ -668,7 +669,7 @@ static int balloon_layout(const sf_dlg *d, char lines[][DLG_COLS + 1],
                           sf_ui_rect *pan, int *rows) {
     /* The engine's text box (0x456550) keeps every line, blank ones too, menus
      * included: the height counts a line per line break. */
-    int n = dlg_wrap_ex(d->text, BALLOON_COLS, lines, DLG_MAX_LINES, 0), widest = 1, x, y;
+    int n = dlg_wrap_ex(d->text, d->translated ? BALLOON_COLS : DLG_COLS, lines, DLG_MAX_LINES, 0), widest = 1, x, y;
     for (int i = 0; i < n; i++) {
         int len = 0;
         for (const char *c = lines[i]; *c; c++) len += *c != '~';
@@ -1176,6 +1177,7 @@ void game_talk(void *user, const sf_scr_talk *t) {
     memset(d, 0, sizeof *d);
     if (tr == raw) scs_text_to_ascii(d->text, sizeof d->text, fmt);
     else tr_text_to_latin1(d->text, sizeof d->text, fmt);
+    d->translated = tr != raw;
     int marks = 0;
     for (const char *c = d->text; *c; c++) marks += *c == '~';
     d->nitems = marks / 2;
@@ -2056,9 +2058,7 @@ static int32_t pickup_gold(sf_game *g, const sf_item *git, int32_t amount, int *
  *  - the rest goes to the first free backpack spot.
  * Returns 1 if the drop is gone. The clip: 0x30 for a belt or backpack spot, the
  * item's own for the hand and special lists, none for gold topped up or a mine. */
-int game_pickup(sf_game *g, drop_t *d, sf_audio *au) {
-    if (!d->active || !d->item) return 0;
-    if (g->net_mode == 2 && pnet_pickup_request(g, d)) return 0; /* the host decides who gets it (info 0xc) */
+static int pickup_take(sf_game *g, drop_t *d, sf_audio *au) {
     sf_inv *inv = g->inv;
     const sf_item *it = d->item;
     int clip = -1, gone = 0;
@@ -2119,6 +2119,21 @@ int game_pickup(sf_game *g, drop_t *d, sf_audio *au) {
     return 1;
 }
 
+/* A click takes a drop (0x4526a0). What the player could not take is dropped again where it lay: it bounces and
+ * sounds as a new one does, and a host tells the others so (info 0xc, then 0xb). */
+int game_pickup(sf_game *g, drop_t *d, sf_audio *au) {
+    if (!d->active || !d->item) return 0;
+    if (g->net_mode == 2 && pnet_pickup_request(g, d)) return 0; /* the host decides who gets it (info 0xc) */
+    if (pickup_take(g, d, au)) return 1;
+    if (g->net_mode == 1) {
+        pnet_picked_up(g, d);
+        d->net_id = -1;
+    }
+    sf_drop_fall_init(&d->fall);
+    d->halo = 0;
+    return 0;
+}
+
 static int gold_room(const sf_inv *inv, const sf_item *git) { /* could pickup_gold take any of it? */
     int gx, gy;
     for (int i = 0; i < inv->bag_count; i++)
@@ -2137,7 +2152,7 @@ int game_auto_gold(sf_game *g, int32_t px, int32_t py, sf_audio *au) {
         drop_t *d = &g->w->drops[i];
         if (d->active && d->item && d->item->cat == SF_ITEM_MISC && d->item->id == 0 && d->fall.phase == 2 &&
             sf_ai_gap(d->x, d->y, DROP_RECT, px, py, PLAYER_RECT) <= 0 &&
-            (g->net_mode != 2 || gold_room(g->inv, d->item))) /* else the host's grant puts it down again, every tick */
+            gold_room(g->inv, d->item)) /* else it is put down again, every tick */
             n += game_pickup(g, d, au);
     }
     return n;
@@ -5896,7 +5911,8 @@ void partner_place(sf_game *g, int32_t px, int32_t py) {
 /* 0x426200 (the companion's object `16000000 + player`): after a move the companion stands 200 units from the
  * player at angle(facing) - 2.094394666 rad, angle = {315, 0, 45, 90, 135, 180, 225, 270}[facing] degrees
  * (0x413fd0: facing 1 and anything out of range give 0), x + cos * 200, y - sin * 200 truncated (0x4140a0), with
- * no walkable test. Not used by game_load_world: the original's memory shows the wolf on the player after a warp, see partner_place_on_player. */
+ * no walkable test. Only a jump within one map does it: 0x426200 looks the object up on the map gone to, and it is
+ * still on the old one otherwise. */
 void partner_place_facing(sf_game *g, int32_t px, int32_t py, int dir) {
     static const int DEG[8] = { 315, 0, 45, 90, 135, 180, 225, 270 };
     partner_t *pt = &g->partner;
@@ -5911,7 +5927,7 @@ void partner_place_facing(sf_game *g, int32_t px, int32_t py, int dir) {
 
 /* The first load of a session (read from the original's memory on a loaded save, 2026-12-11): the companion's
  * object is made on the player's own spot (x, y of the spawn, no offset, no walkable search) with the player's
- * facing in `+0x10`; every world load (first or warp) uses this, as read from the original's memory. */
+ * facing in `+0x10`; the first load and a warp to another map use this, as read from the original's memory. */
 void partner_place_on_player(sf_game *g, int32_t px, int32_t py, int dir) {
     partner_t *pt = &g->partner;
     int32_t hp_rem = pt->ai.hp_rem;
@@ -5919,6 +5935,13 @@ void partner_place_on_player(sf_game *g, int32_t px, int32_t py, int dir) {
     pt->ai.hp_rem = hp_rem;
     if (dir >= 0 && dir < 8) pt->ai.facing = pt->ai.draw_dir = dir;
     partner_sync_fields(pt);
+}
+
+/* Where the companion stands once the player is at (px, py): `same` = he jumped within the map. */
+void partner_arrive(sf_game *g, int32_t px, int32_t py, int dir, int same) {
+    if (!g->partner.active) return;
+    if (same) partner_place_facing(g, px, py, dir);
+    else partner_place_on_player(g, px, py, dir);
 }
 
 void partner_toggle_passive(sf_game *g) {

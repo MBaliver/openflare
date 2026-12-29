@@ -399,6 +399,7 @@ typedef struct {
     int32_t wx, wy;       /* the speaker's world position */
     int lift;             /* the balloon's point this far above the speaker's feet */
     int status;           /* the companion's status balloon (0x4507a0): re-anchored each tick by 0x4575f0 */
+    int translated;       /* its lines are ours to break; the game's own are never wrapped (0x456550) */
     int thought;          /* window 1: the bubble tail (Hukidasi 5) in place of the speech tail */
 } sf_dlg;
 
@@ -1350,6 +1351,7 @@ int pet_test(sf_game *g, const char *base, const char *tmp); /* --test-pet: 0 = 
 void partner_place(sf_game *g, int32_t px, int32_t py);
 void partner_place_facing(sf_game *g, int32_t px, int32_t py, int dir);
 void partner_place_on_player(sf_game *g, int32_t px, int32_t py, int dir);
+void partner_arrive(sf_game *g, int32_t px, int32_t py, int dir, int same);
 void partner_tick(sf_game *g, int32_t px, int32_t py, int *kills, sf_audio *au);
 void partner_toggle_passive(sf_game *g);
 void partner_order_attack(sf_game *g, int enemy_idx);

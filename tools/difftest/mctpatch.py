@@ -59,7 +59,7 @@ def main():
             sx, sy = next(struct.unpack_from('<2i', b, sp + 8 + 16 * i) for i in range(i32(b, sp)) if i32(b, sp + 4 + 16 * i) == 0)
             body = [x for s, x, t in en if i32(b, s + 4) >= 0]
             d2 = lambda x: (i32(b, x) - sx) ** 2 + (i32(b, x + 4) - sy) ** 2
-            far = struct.unpack_from('<2i', b, max(body, key=d2))
+            far = struct.unpack_from('<2i', b, max(body, key=d2, default=0))  # (no body: nobody to move)
             for x in body:
                 if d2(x) < r * r: struct.pack_into('<2i', b, x, *far)
         elif k == '--boss':
