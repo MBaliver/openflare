@@ -168,7 +168,7 @@ void item_bank_init(sf_item_bank *b, const char *gamedir) {
         const sf_pattern *fp = b->font.npatterns > 0 ? &b->font.patterns[0] : NULL;
         const sf_part *pt = fp && fp->nentries > 0 && fp->entries[0].part >= 0 &&
                             fp->entries[0].part < b->font.nparts ? &b->font.parts[fp->entries[0].part] : NULL;
-        if (pt && pt->bpp == 8 && pt->w >= 96 && pt->h >= 192 && pt->pixels) {
+        if (pt && pt->bpp == 8 && pt->w >= 96 && pt->h >= 192 && sf_part_need(pt)) {
             g_font = &b->font;
         } else {
             sf_upd_free(&b->font);
@@ -180,7 +180,7 @@ void item_bank_init(sf_item_bank *b, const char *gamedir) {
         const sf_pattern *fp = b->font0.npatterns > 0 ? &b->font0.patterns[0] : NULL;
         const sf_part *pt = fp && fp->nentries > 0 && fp->entries[0].part >= 0 &&
                             fp->entries[0].part < b->font0.nparts ? &b->font0.parts[fp->entries[0].part] : NULL;
-        if (pt && pt->bpp == 8 && pt->w >= 96 && pt->h >= 192 && pt->pixels) {
+        if (pt && pt->bpp == 8 && pt->w >= 96 && pt->h >= 192 && sf_part_need(pt)) {
             g_font0 = &b->font0;
         } else {
             sf_upd_free(&b->font0);

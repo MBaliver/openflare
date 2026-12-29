@@ -197,7 +197,7 @@ static void font_blit(sf_surface *s, int x, int y, const sf_part *pt, int sx, in
     if (w > pt->w - sx) w = pt->w - sx;
     if (h > s->h - dy) h = s->h - dy;
     if (h > pt->h - sy) h = pt->h - sy;
-    if (w < 1 || h < 1) return;
+    if (w < 1 || h < 1 || !sf_part_need(pt)) return;
     for (int r = 0; r < h; r++) {
         const uint8_t *src = pt->pixels + (long)(pt->h - 1 - (sy + r)) * pt->stride + sx;
         for (int k = 0; k < w; k++)
@@ -224,7 +224,7 @@ static void font_cell2(sf_surface *s, int x, int y, unsigned char lead, unsigned
     int pi = face->patterns[pat].entries[0].part;
     if (pi < 0 || pi >= face->nparts) return;
     const sf_part *pt = &face->parts[pi];
-    if (pt->bpp != 8 || !pt->pixels) return;
+    if (pt->bpp != 8 || !sf_part_need(pt)) return;
     font_blit(s, x, y, pt, (trail & 15) * 12, (trail >> 4) * 12, 12, col);
 }
 
@@ -3474,7 +3474,7 @@ static int g_dark_level = 1000;
 /* A light's sheet added with its middle at (cx, cy) of the view; n > 1: buf is the view reduced n times, and takes the
  * value at the middle of each block. */
 static void dark_light(uint8_t *buf, int bw, int bh, const sf_part *p, int cx, int cy, int n) {
-    if (p->bpp != 8 || !p->pixels) return;
+    if (p->bpp != 8 || !sf_part_need(p)) return;
     if (n > 1) {
         const int left = cx - p->w / 2, top = cy - p->h / 2;
         for (int y = top > 0 ? top / n : 0; y < bh && y * n + n / 2 < top + p->h; y++) {
@@ -3551,7 +3551,7 @@ static void draw_darkness(sf_surface *s, const sf_upd *dk, const sf_world *w, co
         buf = nb; bcap = (size_t)s->w * (size_t)s->h;
     }
     const sf_part *amb = &dk->parts[0];
-    if (amb->bpp != 8 || amb->w != DARK_W || amb->h != DARK_H || !amb->pixels) return;
+    if (amb->bpp != 8 || amb->w != DARK_W || amb->h != DARK_H || !sf_part_need(amb)) return;
     int psx, psy;
     sf_obl_world_to_pixel(px, py, &psx, &psy);
     psx -= cam_x;

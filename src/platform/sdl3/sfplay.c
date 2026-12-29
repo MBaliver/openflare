@@ -850,6 +850,10 @@ int main(int argc, char **argv) {
     if (test_script) return script_selftest(gamedir);
     if (test_title) return play_title_selftest(gamedir) | play_select_selftest(gamedir);
 
+    /* OPENFLARE_STREAM=KB: pictures read from their files as they are needed, at most this much kept (what the 3DS does) */
+    const char *stream_kb = getenv("OPENFLARE_STREAM");
+    if (stream_kb) sf_upd_stream(atol(stream_kb) * 1024);
+
     /* An original save picks the scenario, spawn point, max HP and gear. */
     sf_ssv save;
     int has_save = 0;
@@ -893,7 +897,7 @@ int main(int argc, char **argv) {
             const sf_pattern *fp = font_upd.npatterns > 0 ? &font_upd.patterns[0] : NULL;
             const sf_part *pt = fp && fp->nentries > 0 && fp->entries[0].part >= 0 &&
                                 fp->entries[0].part < font_upd.nparts ? &font_upd.parts[fp->entries[0].part] : NULL;
-            if (pt && pt->bpp == 8 && pt->w >= 96 && pt->h >= 192 && pt->pixels) {
+            if (pt && pt->bpp == 8 && pt->w >= 96 && pt->h >= 192 && sf_part_need(pt)) {
                 has_font = 1;
                 g_font = &font_upd;
             } else {
@@ -906,7 +910,7 @@ int main(int argc, char **argv) {
             const sf_pattern *fp = font0_upd.npatterns > 0 ? &font0_upd.patterns[0] : NULL;
             const sf_part *pt = fp && fp->nentries > 0 && fp->entries[0].part >= 0 &&
                                 fp->entries[0].part < font0_upd.nparts ? &font0_upd.parts[fp->entries[0].part] : NULL;
-            if (pt && pt->bpp == 8 && pt->w >= 96 && pt->h >= 192 && pt->pixels) {
+            if (pt && pt->bpp == 8 && pt->w >= 96 && pt->h >= 192 && sf_part_need(pt)) {
                 has_font0 = 1;
                 g_font0 = &font0_upd;
             } else {
@@ -3256,6 +3260,7 @@ title_session:
     }
     for (;;) {
         uint64_t now_ns;
+        sf_upd_trim();
         /* 0x41e4f0 (0x41e825): a warp asked for in an earlier frame (a gate, a script, the respawn) is loaded by the
          * next tick as all it does */
         const int warp_waiting = game.warp_pending || respawn;
@@ -5884,6 +5889,12 @@ done:
     if (game.has_wait_icon) { sf_upd_free(&game.wait_icon); game.has_wait_icon = 0; }
     if (game.card_loaded) { sf_upd_free(&game.card_upd); game.card_loaded = 0; }
     free_char(&game.partner.ca);
+    if (sf_upd_streaming()) {
+        sf_upd_stats st;
+        sf_upd_stream_stats(&st);
+        fprintf(stderr, "stream: %.1f MB of pixels held, peak %.1f, %ld reads (%.1f MB), %ld errors\n",
+                (double)st.bytes / 1048576.0, (double)st.peak / 1048576.0, st.reads, (double)st.read_bytes / 1048576.0, st.errors);
+    }
     game_stash_clear();
     world_free(&world);
     free_char(&pl);

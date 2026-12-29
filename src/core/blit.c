@@ -108,6 +108,8 @@ static void draw_pattern_mode(sf_surface *dst, const sf_upd *u, int index, int a
         int dw = (int)((int64_t)(wsc + en->x) * psx / 1000) - 1 + ax - left + 1;
         int dh = (int)((int64_t)(hsc + en->y) * psy / 1000) - 1 + ay - top + 1;
         if (dw <= 0 || dh <= 0) continue;
+        if (left >= dst->w || top >= dst->h || left + dw <= 0 || top + dh <= 0) continue; /* off the picture: nothing to read */
+        if (!sf_part_need(p)) continue;
         /* entry flag bits 30 / 31 mirror the part in x / y (the packet's own bits are 0 here): the
          * engine copies the part flipped into its scratch DIB and draws from that. Only 8-bit parts
          * flip; a 1-bit or 4-bit part with a mirror bit draws nothing (TransferToDIBEx returns
@@ -617,7 +619,7 @@ static int pattern_pick(const sf_upd *u, int index, int ax, int ay, int x0, int 
         const sf_entry *en = &pt->entries[e];
         if (en->part < 0 || en->part >= u->nparts) continue;
         const sf_part *p = &u->parts[en->part];
-        if (!p->pixels) continue;
+        if (!sf_part_need(p)) continue;
         int left = ax + en->x, top = ay + en->y;
         int xa = x0 > left ? x0 : left, xb = x1 < left + p->w - 1 ? x1 : left + p->w - 1;
         int ya = y0 > top ? y0 : top, yb = y1 < top + p->h - 1 ? y1 : top + p->h - 1;
@@ -959,11 +961,13 @@ void sf_sort_objects(sf_obj *objs, int n) {
 }
 
 void sf_draw_backdrop(sf_surface *dst, const sf_map *land, int cam_x, int cam_y, sf_par_fn par) {
+    if (sf_upd_streaming()) par = NULL;
     draw_scene_objects(dst, land, NULL, 0, cam_x, cam_y, 1, 1, par);
 }
 
 void sf_draw_scene(sf_surface *dst, const sf_map *map, const sf_actor *actors, int nactors,
                    int cam_x, int cam_y, int ground, sf_par_fn par) {
+    if (sf_upd_streaming()) par = NULL; /* streamed parts are read by one thread */
     draw_scene_objects(dst, map, actors, nactors, cam_x, cam_y, ground, 0, par);
 }
 
@@ -1199,6 +1203,7 @@ static int zt_setup(int n, int gw, int gh, const sf_map *map, const sf_map *land
 int sf_draw_zoomed(sf_surface *dst, int n, const sf_map *map, const sf_map *land, const sf_actor *actors, int nactors,
                    int cam_x, int cam_y, sf_par_fn par) {
     const int s = TILE / n;
+    if (sf_upd_streaming()) return -1;
     if (zt_setup(n, (dst->w + s - 1) / s + 1, (dst->h + s - 1) / s + 1, map, land) != 0) return -1;
     const int gw = g_zt.gw, gh = g_zt.gh, tx0 = div_floor(cam_x, TILE), ty0 = div_floor(cam_y, TILE);
 
