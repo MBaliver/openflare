@@ -197,10 +197,13 @@ static piece *find(const sf_quad *q, int mask) {
 
 /* ---- Quads ---- */
 
+static int g_stopped;
+void gpu_stop(void) { g_stopped = 1; }
+
 static void picture_open(void) {
     if (g_open_picture) return;
     g_open_picture = 1;
-    C3D_FrameBegin(C3D_FRAME_SYNCDRAW); /* the GPU is done with the last picture: its pages may change */
+    if (!g_stopped) C3D_FrameBegin(C3D_FRAME_SYNCDRAW); /* the GPU is done with the last picture: its pages may change */
     g_picture++;
     g_vcur ^= 1;
     g_nverts = g_nbatch = 0;
@@ -431,6 +434,7 @@ static void show(C3D_RenderTarget *to, float x, float y, float w, float h, int t
 }
 
 void gpu_present(int view_x, int view_y, int view_w, int view_h, int world_seen) {
+    if (g_stopped) { g_open_picture = 0; return; }
     picture_open();
     GSPGPU_FlushDataCache(g_vbuf[g_vcur], (u32)g_nverts * sizeof(vertex));
     C3D_BindProgram(&g_prog);

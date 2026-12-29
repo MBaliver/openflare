@@ -16,6 +16,7 @@
 
 #include "blit.h"
 #include "gpu.h"
+#include "pad.h"
 #include "upd.h"
 
 #define ROOT "sdmc:/3ds/openflare"
@@ -101,30 +102,56 @@ static void send_button(int b, bool down) {
     SDL_PushEvent(&ev);
 }
 
-static const struct { u32 pad; SDL_Keycode key; SDL_Scancode sc; } PADS[] = {
-    { KEY_START, SDLK_ESCAPE, SDL_SCANCODE_ESCAPE },
-    { KEY_SELECT, SDLK_N, SDL_SCANCODE_N },       /* the map */
-    { KEY_X, SDLK_I, SDL_SCANCODE_I },            /* items */
-    { KEY_Y, SDLK_M, SDL_SCANCODE_M },            /* magic */
-    { KEY_L, SDLK_R, SDL_SCANCODE_R },            /* run / walk */
-    { KEY_ZL, SDLK_S, SDL_SCANCODE_S },           /* status */
-    { KEY_DUP, SDLK_1, SDL_SCANCODE_1 },          /* the belt */
-    { KEY_DRIGHT, SDLK_2, SDL_SCANCODE_2 },
-    { KEY_DDOWN, SDLK_3, SDL_SCANCODE_3 },
-    { KEY_DLEFT, SDLK_4, SDL_SCANCODE_4 },
+/* The keys of the pad's buttons, alone and with R held. A, B, X, Y alone and L are in scan(). */
+static const struct { u32 pad; SDL_Keycode key, with_r; } TAPS[] = {
+    { KEY_START, SDLK_ESCAPE, SDLK_H },   /* menu; help */
+    { KEY_SELECT, SDLK_N, SDLK_Q },       /* map; missions */
+    { KEY_ZL, SDLK_I, SDLK_X },           /* items; special items */
+    { KEY_ZR, SDLK_S, SDLK_M },           /* status; magic */
+    { KEY_DUP, SDLK_1, SDLK_5 },          /* the belt */
+    { KEY_DRIGHT, SDLK_2, SDLK_6 },
+    { KEY_DDOWN, SDLK_3, SDLK_7 },
+    { KEY_DLEFT, SDLK_4, SDLK_8 },
+    { KEY_X, 0, SDLK_I },                 /* the first model has no ZL and ZR */
+    { KEY_Y, 0, SDLK_M },
+    { KEY_B, 0, SDLK_S },
+    { KEY_A, 0, SDLK_SPACE },             /* the companion fights or waits */
+    { KEY_L, 0, SDLK_F9 },                /* the plain attack in place of a spell */
+};
+static const struct { u32 pad; SDL_Keycode key; SDL_Scancode sc; } WALK[] = {
     { KEY_CPAD_UP, SDLK_UP, SDL_SCANCODE_UP },
     { KEY_CPAD_DOWN, SDLK_DOWN, SDL_SCANCODE_DOWN },
     { KEY_CPAD_LEFT, SDLK_LEFT, SDL_SCANCODE_LEFT },
     { KEY_CPAD_RIGHT, SDLK_RIGHT, SDL_SCANCODE_RIGHT },
 };
 
-/* A touch is the left button, with R or B held the right one. A and ZR press them where the arrow already is; the C stick
- * moves it. */
+static void tap(SDL_Keycode k) {
+    SDL_Scancode sc = SDL_GetScancodeFromKey(k, NULL);
+    send_key(k, sc, true);
+    send_key(k, sc, false);
+}
+
+/* The world takes the pad (pad.h): A acts on the nearest thing, X picks up, Y casts. Otherwise A is a click at the arrow. */
+static int g_world, g_act;
+
+int pad_world(int world) {
+    g_world = world;
+    return world ? g_act : 0;
+}
+
+void pad_click(int x, int y, int button) {
+    send_motion((float)x, (float)y);
+    send_button(button, true);
+    send_button(button, false);
+}
+
+/* A touch is the left button, with R held the right one; the C stick moves the arrow. */
 static void scan(void) {
     static int touch_btn;
     if (g_scanned) return;
     g_scanned = 1;
     if (!aptMainLoop()) {
+        gpu_stop();
         SDL_Event ev;
         SDL_zero(ev);
         ev.type = SDL_EVENT_QUIT;
@@ -132,13 +159,30 @@ static void scan(void) {
         return;
     }
     hidScanInput();
-    u32 held = hidKeysHeld();
-    for (size_t i = 0; i < sizeof PADS / sizeof *PADS; i++) send_key(PADS[i].key, PADS[i].sc, (held & PADS[i].pad) != 0);
+    u32 held = hidKeysHeld(), down = hidKeysDown();
+    const bool r = held & KEY_R;
+    for (size_t i = 0; i < sizeof WALK / sizeof *WALK; i++) send_key(WALK[i].key, WALK[i].sc, (held & WALK[i].pad) != 0);
+    for (size_t i = 0; i < sizeof TAPS / sizeof *TAPS; i++) {
+        SDL_Keycode k = r ? TAPS[i].with_r : TAPS[i].key;
+        if (down & TAPS[i].pad && k) tap(k);
+    }
+    if (!r && down & KEY_B) tap(g_world ? SDLK_R : SDLK_ESCAPE); /* run or walk; back */
+    if (!r && down & KEY_L) { /* the next spell */
+        SDL_Event ev;
+        SDL_zero(ev);
+        ev.type = SDL_EVENT_MOUSE_WHEEL;
+        ev.wheel.y = -1;
+        ev.wheel.integer_y = -1;
+        ev.wheel.mouse_x = g_mx;
+        ev.wheel.mouse_y = g_my;
+        SDL_PushEvent(&ev);
+    }
+    g_act = r ? 0 : held & KEY_A ? PAD_ACT : held & KEY_X ? PAD_TAKE : held & KEY_Y ? PAD_CAST : 0;
     if (held & KEY_TOUCH) {
         touchPosition t;
         hidTouchRead(&t);
         send_motion((float)t.px * 2.0f, (float)t.py * 2.0f);
-        if (!touch_btn) touch_btn = held & (KEY_R | KEY_B) ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
+        if (!touch_btn) touch_btn = r ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
         send_button(touch_btn, true);
         return;
     }
@@ -155,8 +199,12 @@ static void scan(void) {
             send_motion(x < 0 ? 0 : x > 639 ? 639 : x, y < 0 ? 0 : y > 479 ? 479 : y);
         }
     }
-    send_button(SDL_BUTTON_LEFT, (held & KEY_A) != 0);
-    send_button(SDL_BUTTON_RIGHT, (held & KEY_ZR) != 0);
+    static u32 spent; /* a button held since the world had it does not click in the window it opened */
+    spent = g_world ? held : spent & held;
+    if (!g_world) {
+        send_button(SDL_BUTTON_LEFT, !r && (held & ~spent & KEY_A) != 0);
+        send_button(SDL_BUTTON_RIGHT, !r && (held & ~spent & KEY_Y) != 0);
+    }
 }
 
 void SDL_PumpEvents(void) { scan(); }

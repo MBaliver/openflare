@@ -2891,6 +2891,48 @@ void find_hover(const sf_world *w, const sf_item_bank *ib, int cam_x, int cam_y,
     }
 }
 
+/* For a pad: the nearest thing to the player on the screen of the kinds asked for (bit = the hover's kind: 1 enemy, 2 person,
+ * 3 usable scenery, 4 item), and a point of the screen where a click takes that very thing. An enemy counts as half as far. */
+int near_target(const sf_world *w, const sf_item_bank *ib, int cam_x, int cam_y, int32_t px, int32_t py, unsigned kinds,
+                int *sx, int *sy) {
+    enum { TRIES = 4 };
+    struct { double d; int kind, idx, x, y; } best[TRIES];
+    int n = 0;
+#define NEAR(k, i, wx, wy) do { \
+        int qx, qy; \
+        sf_obl_world_to_pixel(wx, wy, &qx, &qy); \
+        qx -= cam_x; qy -= cam_y; \
+        if (qx < 0 || qx >= SCREEN_W || qy < 0 || qy >= SCREEN_H - HUD_H) break; \
+        double d = sf_geom_hypot((double)((wx) - px), (double)((wy) - py)) * ((k) == 1 ? 0.5 : 1.0); \
+        int at = n < TRIES ? n++ : TRIES; \
+        while (at > 0 && best[at - 1].d > d) { if (at < TRIES) best[at] = best[at - 1]; at--; } \
+        if (at < TRIES) { best[at].d = d; best[at].kind = (k); best[at].idx = (i); best[at].x = qx; best[at].y = qy; } \
+    } while (0)
+    for (int i = 0; i < MAX_ENEMIES && kinds & 2u; i++) {
+        const enemy_t *e = &w->enemies[i];
+        if (e->active && e->state != ST_DEAD && !e->hole && !e->mean_off) NEAR(1, i, e->x, e->y);
+    }
+    for (int i = 0; i < MAX_NPCS && kinds & 4u; i++)
+        if (w->npcs[i].active && w->npcs[i].shown && w->npcs[i].mean && w->npcs[i].name[0]) NEAR(2, i, w->npcs[i].x, w->npcs[i].y);
+    for (int i = 0; i < MAX_SOBJS && kinds & 8u; i++)
+        if (w->sobjs[i].active && w->sobjs[i].shown && w->sobjs[i].mean && w->sobjs[i].usable) NEAR(3, i, w->sobjs[i].x, w->sobjs[i].y);
+    for (int i = 0; i < MAX_DROPS && kinds & 16u; i++)
+        if (w->drops[i].active && w->drops[i].fall.phase == 2) NEAR(4, i, w->drops[i].x, w->drops[i].y);
+#undef NEAR
+    static const int UP[] = { 24, 8, 40, 0, 60, 80, -10 }; /* above its feet */
+    for (int t = 0; t < n; t++)
+        for (size_t u = 0; u < sizeof UP / sizeof *UP; u++) {
+            int k, i, x = best[t].x, y = best[t].y - UP[u];
+            if (y < 0 || y >= SCREEN_H - HUD_H) continue;
+            find_hover(w, ib, cam_x, cam_y, x, y, &k, &i);
+            if (k != best[t].kind || i != best[t].idx) continue;
+            *sx = x;
+            *sy = y;
+            return k;
+        }
+    return 0;
+}
+
 /* The tick's own list: the engine makes it at the start of a tick (0x40ede0, before the player, the enemies and the
  * scroll) and names and lights its top at the end (0x40ee70), so the tag is of the picture shown before this one. */
 static in_hover g_tick_hv[HV_MAX];

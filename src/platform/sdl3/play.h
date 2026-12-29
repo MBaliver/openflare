@@ -1480,6 +1480,8 @@ int screenshot_write(const char *dir, const sf_surface *s, char *out, size_t out
 int save_shot_write(const char *save_name);
 void find_hover(const sf_world *w, const sf_item_bank *ib, int cam_x, int cam_y, int mx, int my,
                 int *out_kind, int *out_idx);
+int near_target(const sf_world *w, const sf_item_bank *ib, int cam_x, int cam_y, int32_t px, int32_t py, unsigned kinds,
+                int *sx, int *sy);
 void hover_tick(const sf_world *w, const sf_item_bank *ib, int cam_x, int cam_y, int mx, int my);
 void hover_tick_clear(void);
 void hover_view(int mode); /* SF_VIEW_*: what the open windows leave of the world */

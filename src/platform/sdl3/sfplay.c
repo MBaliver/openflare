@@ -126,6 +126,7 @@
 #include "play_gamedir.h"
 #ifdef __3DS__
 #include "gpu.h"
+#include "pad.h"
 #endif
 
 int SCREEN_W = 640;
@@ -1069,6 +1070,7 @@ title_session:
         g_hud = NULL;
 
 #ifdef __3DS__
+        pad_world(0);
         gpu_forget(); /* the last session's pictures are gone */
 #endif
         int menu_done = 0;
@@ -3993,6 +3995,30 @@ title_session:
         if (sel_spell != sel_seen) { mag_none = 0; sel_seen = sel_spell; } /* a hotkey or the wheel chose */
         if (ticked) {
             chase_end = 0;
+#ifdef __3DS__
+            { /* the pad's buttons act on what is nearest; with a window open they are the arrow's */
+                static int pad_wait;
+                const int world_free = !warp_waiting && !dead && !menu_open && !dlg.open && !inv.shop && !inv.held && !inv.open &&
+                                       !inv.special_open && !inv.sheet_open && !inv.magic_open && !inv.store_open &&
+                                       !inv.gprompt.open && !game.card_on && !game.identify_pick && !game.map_open &&
+                                       !g_win.missions && !g_win.help && !g_win.dye && !g_win.warp && !au.vol_open && game.vis_len < 0;
+                const int act = pad_world(world_free);
+                if (pad_wait > 0) pad_wait--;
+                if (!act) pad_wait = 0;
+                else if (!pad_wait) {
+                    int tx, ty, k = near_target(&world, &items, cam_x, cam_y, px, py, act == PAD_ACT ? 0x1Eu : act == PAD_TAKE ? 0x10u : 0x2u,
+                                                &tx, &ty);
+                    if (!k && act == PAD_CAST) { /* nobody near: the spell goes where the player stands */
+                        sf_obl_world_to_pixel(px, py, &tx, &ty);
+                        tx -= cam_x;
+                        ty -= cam_y;
+                        k = -1;
+                    }
+                    if (k) pad_click(tx, ty, act == PAD_CAST ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT);
+                    pad_wait = k == 1 || k == 4 || k == -1 ? 8 : 1 << 30; /* held: again; a talk or a lever once a press */
+                }
+            }
+#endif
             in_poll(&in_s, SCREEN_W, SCREEN_H);
             if (warp_waiting) /* the tick that loads a map reads the buttons and does nothing with them: its click is lost */
                 for (int bi = 0; bi < 2; bi++) in_s.b[bi].pressed = in_s.b[bi].released = 0;

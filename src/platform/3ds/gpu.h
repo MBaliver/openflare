@@ -13,6 +13,7 @@ typedef struct {
 /* `pages`: how many 1024 x 1024 pages (2 MB each) it may take; both: draw on the bottom screen too. 0 on success.
  * From here on the core's drawing on sf_blit_screen's surface comes here. */
 int gpu_init(int pages, int both);
+void gpu_stop(void); /* the program is being closed: the screens are gone, and waiting for their next picture would never end */
 void gpu_exit(void);
 /* Forgets every texture piece: call it when a pattern file has been freed. */
 void gpu_forget(void);

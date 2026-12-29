@@ -212,7 +212,6 @@ int main(void) {
                    VIEW_W[view], VIEW_W[view] * TOP_H / TOP_W, is_new ? "X: CPU speed" : "");
         }
     }
-    C3D_FrameSync();
     if (loaded) sf_map_free(&m);
     for (int i = 0; i < nnames; i++) free(names[i]);
 out:

@@ -91,6 +91,7 @@ if(NINTENDO_3DS)
       src/platform/3ds/sdl3ds.c src/platform/3ds/net_none.c src/platform/3ds/gpu.c ${G}/gpu_shbin.s ${G}/gpu_shbin.h)
     target_include_directories(openflare PRIVATE ${G} ${G}/sdl ${P} src/platform/3ds)
     target_link_libraries(openflare sfcore citro3d ctru m)
+    target_compile_options(openflare PRIVATE -Wno-format) # int32_t is long here, as wide as the int of %d
     ctr_generate_smdh(openflare.smdh NAME "OpenFlare" DESCRIPTION "ShadowFlare" AUTHOR "MBaliver")
     ctr_create_3dsx(openflare SMDH openflare.smdh)
   endif()
