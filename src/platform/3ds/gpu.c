@@ -9,12 +9,17 @@
 #include "gpu_shbin.h"
 
 enum {
+    SCR_W = 640, SCR_H = 480, /* the game's screen */
     PAGE = 1024,         /* a page's side; RGBA5551, 2 MB */
     MAX_PAGES = 16,
-    MAX_QUADS = 6144,
+    MAX_QUADS = 8192,
     SLOTS = 8192,        /* of the hash table, a power of two */
     PROBES = 16,
     MAX_SHELVES = 128,
+    MAX_BATCHES = 1024,
+    WHITE = 8,           /* a white square in every page's corner: one colour is drawn from there */
+    SHADES = 2,
+    KEY_MASK = 1 << 30, KEY_IMAGE = 1 << 29, /* a sheet as white on nothing; a picture without a pattern file */
 };
 
 typedef struct { int16_t x, y; int16_t u, v; uint8_t col[4]; } vertex;
@@ -48,8 +53,14 @@ static shaderProgram_s g_prog;
 static int g_uproj;
 static C3D_AttrInfo g_attr;
 static vertex *g_vbuf[2];
-static int g_vcur, g_nverts, g_batch_start;
-static struct { int page, add; uint32_t plus; } g_state;
+static int g_vcur, g_nverts;
+
+enum { BLEND_OVER, BLEND_ADD, BLEND_SHADE };
+typedef struct { C3D_Tex *tex; int blend, layer; uint32_t plus; int start, count; } batch;
+static batch g_batch[MAX_BATCHES];
+static int g_nbatch, g_layer, g_open_picture, g_cur_page;
+static C3D_RenderTarget *g_bottom;
+static struct { C3D_Tex tex; int made, w, h, used; } g_shade[SHADES];
 static gpu_stats g_stats, g_last;
 
 /* ---- Texture pieces ---- */
@@ -60,7 +71,10 @@ static uint32_t morton(uint32_t x, uint32_t y) { /* inside an 8 x 8 tile */
 
 static void page_clear(page *p) {
     p->gen = ++g_gen;
-    p->nshelves = p->bottom = 0;
+    p->nshelves = 0;
+    p->bottom = WHITE;
+    memset(p->tex.data, 0xFF, WHITE * WHITE * 2);
+    GSPGPU_FlushDataCache(p->tex.data, WHITE * WHITE * 2);
 }
 
 /* Room for w x h in a page's shelves. */
@@ -91,6 +105,8 @@ static int place(int w, int h, int *x, int *y) {
         page *p = &g_page[g_npages];
         if (C3D_TexInit(&p->tex, PAGE, PAGE, GPU_RGBA5551)) {
             C3D_TexSetFilter(&p->tex, GPU_LINEAR, GPU_LINEAR);
+            memset(p->tex.data, 0, PAGE * PAGE * 2);
+            GSPGPU_FlushDataCache(p->tex.data, PAGE * PAGE * 2);
             page_clear(p);
             p->made = 1;
             return page_place(p, w, h, x, y) ? g_npages++ : -1;
@@ -108,13 +124,16 @@ static int place(int w, int h, int *x, int *y) {
 
 /* The part's pixels in the page, with a border one pixel wide that repeats its edge (clear for a keyed part's clear
  * pixels), so that the filter never takes a neighbour's. */
-static void upload(const sf_quad *q, page *pg, int px, int py) {
+static void upload(const sf_quad *q, page *pg, int px, int py, int mask) {
     const sf_part *p = q->part;
     const int nokey = (q->mode & SF_QUAD_NOKEY) && p->bpp != 1;
     uint16_t lut[256];
     if (p->bpp == 1) {
         lut[0] = 0;
         lut[1] = 1;
+    } else if (mask) {
+        for (int i = 1; i < 256; i++) lut[i] = 0xFFFF;
+        lut[0] = 0;
     } else {
         for (int i = 0; i < 256; i++) {
             const uint8_t *c = q->u->palettes[q->pal][(i + q->pal_off) & 0xFF];
@@ -141,51 +160,63 @@ static void upload(const sf_quad *q, page *pg, int px, int py) {
     GSPGPU_FlushDataCache(data + t0 * PAGE * 8, (u32)(t1 - t0 + 1) * PAGE * 8 * 2);
 }
 
-static piece *find(const sf_quad *q) {
-    const sf_part *p = q->part;
-    uint32_t variant = p->bpp == 1 ? 0 : (uint32_t)q->pal << 10 | (uint32_t)q->pal_off << 2 |
-                       (q->mode & SF_QUAD_NOKEY ? 1u : 0u) | (q->mode & SF_QUAD_GREY ? 2u : 0u);
-    uint32_t h = ((uint32_t)(uintptr_t)p >> 3) * 2654435761u ^ variant * 40503u;
+/* Where `key` is, or a slot for it with *hit = 0. */
+static piece *slot_of(const void *key, uint32_t variant, int *hit) {
+    uint32_t h = ((uint32_t)(uintptr_t)key >> 3) * 2654435761u ^ variant * 40503u;
     h ^= h >> 15;
     piece *spare = NULL;
     for (int k = 0; k < PROBES; k++) {
         piece *e = &g_piece[(h + (uint32_t)k) & (SLOTS - 1)];
         int good = e->part && e->gen == g_page[e->page].gen;
-        if (good && e->part == p && e->variant == variant) return e;
+        if (good && e->part == key && e->variant == variant) { *hit = 1; return e; }
         if (!good && !spare) spare = e;
     }
-    if (!spare) spare = &g_piece[h & (SLOTS - 1)];
-    int x, y;
-    if (p->w + 2 > PAGE || p->h + 2 > PAGE || !sf_part_need(p)) return NULL;
-    int n = place(p->w + 2, p->h + 2, &x, &y);
+    *hit = 0;
+    return spare ? spare : &g_piece[h & (SLOTS - 1)];
+}
+
+static int room(int w, int h, int *x, int *y) {
+    return w + 2 > PAGE || h + 2 > PAGE - WHITE ? -1 : place(w + 2, h + 2, x, y);
+}
+
+static piece *find(const sf_quad *q, int mask) {
+    const sf_part *p = q->part;
+    uint32_t variant = mask ? KEY_MASK : p->bpp == 1 ? 0 : (uint32_t)q->pal << 10 | (uint32_t)q->pal_off << 2 |
+                       (q->mode & SF_QUAD_NOKEY ? 1u : 0u) | (q->mode & SF_QUAD_GREY ? 2u : 0u);
+    int hit, x, y;
+    piece *e = slot_of(p, variant, &hit);
+    if (hit) return e;
+    if (!sf_part_need(p)) return NULL;
+    int n = room(p->w, p->h, &x, &y);
     if (n < 0) return NULL;
-    upload(q, &g_page[n], x, y);
+    upload(q, &g_page[n], x, y, mask);
     g_stats.uploads++;
-    *spare = (piece){ p, variant, g_page[n].gen, (uint16_t)n, (uint16_t)(x + 1), (uint16_t)(y + 1) };
-    return spare;
+    *e = (piece){ p, variant, g_page[n].gen, (uint16_t)n, (uint16_t)(x + 1), (uint16_t)(y + 1) };
+    return e;
 }
 
 /* ---- Quads ---- */
 
-static void flush(void) {
-    int n = g_nverts - g_batch_start;
-    if (n > 0) {
-        C3D_DrawArrays(GPU_TRIANGLES, g_batch_start, n);
-        g_stats.batches++;
-    }
-    g_batch_start = g_nverts;
+static void picture_open(void) {
+    if (g_open_picture) return;
+    g_open_picture = 1;
+    C3D_FrameBegin(C3D_FRAME_SYNCDRAW); /* the GPU is done with the last picture: its pages may change */
+    g_picture++;
+    g_vcur ^= 1;
+    g_nverts = g_nbatch = 0;
+    g_shade[0].used = g_shade[1].used = 0;
+    g_stats.quads = g_stats.batches = g_stats.uploads = g_stats.dropped = 0;
 }
 
-static void set_state(int pg, int add, uint32_t plus) {
-    if (pg == g_state.page && add == g_state.add && plus == g_state.plus) return;
-    flush();
-    if (pg != g_state.page) C3D_TexBind(0, &g_page[pg].tex);
-    if (add != g_state.add)
-        C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, add ? GPU_ONE : GPU_ONE_MINUS_SRC_ALPHA, GPU_ZERO, GPU_ONE);
-    if (plus != g_state.plus) C3D_TexEnvColor(C3D_GetTexEnv(1), plus);
-    g_state.page = pg;
-    g_state.add = add;
-    g_state.plus = plus;
+/* The batch the next quad goes to; NULL = the picture is full. */
+static batch *batch_for(C3D_Tex *tex, int blend, uint32_t plus) {
+    if (g_nverts + 6 > MAX_QUADS * 6) return NULL;
+    batch *b = g_nbatch ? &g_batch[g_nbatch - 1] : NULL;
+    if (b && b->tex == tex && b->blend == blend && b->plus == plus && b->layer == g_layer) return b;
+    if (g_nbatch == MAX_BATCHES) return NULL;
+    b = &g_batch[g_nbatch++];
+    *b = (batch){ tex, blend, g_layer, plus, g_nverts, 0 };
+    return b;
 }
 
 static uint8_t to_byte(int per_mille) {
@@ -193,17 +224,46 @@ static uint8_t to_byte(int per_mille) {
     return (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v);
 }
 
-static void quad(const sf_quad *q) {
-    if (g_nverts + 6 > MAX_QUADS * 6) { g_stats.dropped++; return; }
-    piece *e = find(q);
+/* x, y, w, h on the screen, u, v, uw, vh in the texture (a negative size mirrors it), cut to the box and the screen. */
+static void put(const sf_box *c, C3D_Tex *tex, int blend, uint32_t plus, const uint8_t col[4],
+                int x, int y, int w, int h, int u, int v, int uw, int vh) {
+    int l = c->x > 0 ? c->x : 0, t = c->y > 0 ? c->y : 0, r = c->x + c->w, b = c->y + c->h;
+    int x1 = x + w, y1 = y + h, u1 = u + uw, v1 = v + vh;
+    if (r > SCR_W) r = SCR_W;
+    if (b > SCR_H) b = SCR_H;
+    if (x >= r || y >= b || x1 <= l || y1 <= t) return;
+    if (x < l) { u += uw * (l - x) / w; x = l; }
+    if (x1 > r) { u1 -= uw * (x1 - r) / w; x1 = r; }
+    if (y < t) { v += vh * (t - y) / h; y = t; }
+    if (y1 > b) { v1 -= vh * (y1 - b) / h; y1 = b; }
+    batch *k = batch_for(tex, blend, plus);
+    if (!k) { g_stats.dropped++; return; }
+    vertex *o = g_vbuf[g_vcur] + g_nverts;
+    const int16_t X0 = (int16_t)x, Y0 = (int16_t)y, X1 = (int16_t)x1, Y1 = (int16_t)y1;
+    const int16_t U0 = (int16_t)u, V0 = (int16_t)v, U1 = (int16_t)u1, V1 = (int16_t)v1;
+    o[0] = (vertex){ X0, Y0, U0, V0, { col[0], col[1], col[2], col[3] } };
+    o[1] = (vertex){ X0, Y1, U0, V1, { col[0], col[1], col[2], col[3] } };
+    o[2] = (vertex){ X1, Y0, U1, V0, { col[0], col[1], col[2], col[3] } };
+    o[3] = o[2];
+    o[4] = o[1];
+    o[5] = (vertex){ X1, Y1, U1, V1, { col[0], col[1], col[2], col[3] } };
+    g_nverts += 6;
+    k->count += 6;
+    g_stats.quads++;
+}
+
+static void be_quad(const sf_box *clip, const sf_quad *q) {
+    picture_open();
+    piece *e = find(q, 0);
     if (!e) { g_stats.dropped++; return; }
     g_page[e->page].used = g_picture;
+    g_cur_page = e->page;
 
     /* A strength up to 1000 darkens (c * t), above it goes towards white (c + (255 - c) * d): both are c * k + plus,
      * here with the opacity multiplied in (the blend is source + screen * (1 - opacity)).
      * An added part above 1000 goes towards white once more. */
     int alpha = q->alpha, extra = 0;
-    uint8_t k[3];
+    uint8_t k[4];
     uint32_t plus = 0;
     if (alpha > 1000) { extra = alpha - 1000; alpha = 1000; }
     for (int i = 0; i < 3; i++) {
@@ -217,27 +277,97 @@ static void quad(const sf_quad *q) {
         k[i] = to_byte(mul * alpha / 1000);
         plus |= (uint32_t)to_byte(add * alpha / 1000) << (8 * i);
     }
-    set_state(e->page, q->mode & SF_QUAD_ADD ? 1 : 0, plus);
-
-    int16_t x0 = (int16_t)q->x, y0 = (int16_t)q->y, x1 = (int16_t)(q->x + q->w), y1 = (int16_t)(q->y + q->h);
-    int16_t u0 = (int16_t)e->x, v0 = (int16_t)e->y, u1 = (int16_t)(e->x + q->part->w), v1 = (int16_t)(e->y + q->part->h);
-    if (q->flipx) { int16_t t = u0; u0 = u1; u1 = t; }
-    if (q->flipy) { int16_t t = v0; v0 = v1; v1 = t; }
-    uint8_t a = to_byte(alpha);
-    vertex *v = g_vbuf[g_vcur] + g_nverts;
-    v[0] = (vertex){ x0, y0, u0, v0, { k[0], k[1], k[2], a } };
-    v[1] = (vertex){ x0, y1, u0, v1, { k[0], k[1], k[2], a } };
-    v[2] = (vertex){ x1, y0, u1, v0, { k[0], k[1], k[2], a } };
-    v[3] = v[2];
-    v[4] = v[1];
-    v[5] = (vertex){ x1, y1, u1, v1, { k[0], k[1], k[2], a } };
-    g_nverts += 6;
-    g_stats.quads++;
+    k[3] = to_byte(alpha);
+    const int w = q->part->w, h = q->part->h;
+    put(clip, &g_page[e->page].tex, q->mode & SF_QUAD_ADD ? BLEND_ADD : BLEND_OVER, plus, k, q->x, q->y, q->w, q->h,
+        q->flipx ? e->x + w : e->x, q->flipy ? e->y + h : e->y, q->flipx ? -w : w, q->flipy ? -h : h);
 }
+
+static void colour(uint32_t argb, int alpha, uint8_t k[4]) {
+    if (alpha > 1000) alpha = 1000;
+    for (int i = 0; i < 3; i++) k[i] = (uint8_t)((argb >> (16 - 8 * i) & 255u) * (unsigned)alpha / 1000u);
+    k[3] = to_byte(alpha);
+}
+
+static void be_fill(const sf_box *clip, int x, int y, int w, int h, uint32_t argb, int alpha) {
+    uint8_t k[4];
+    picture_open();
+    colour(argb, alpha, k);
+    g_page[g_cur_page].used = g_picture;
+    put(clip, &g_page[g_cur_page].tex, BLEND_OVER, 0, k, x, y, w, h, WHITE / 2, WHITE / 2, 0, 0);
+}
+
+static void be_glyph(const sf_box *clip, const sf_part *sheet, int sx, int sy, int w, int h, int x, int y, uint32_t argb, int alpha) {
+    uint8_t k[4];
+    sf_quad q = { .part = sheet };
+    picture_open();
+    piece *e = find(&q, 1);
+    if (!e) { g_stats.dropped++; return; }
+    g_page[e->page].used = g_picture;
+    g_cur_page = e->page;
+    colour(argb, alpha, k);
+    put(clip, &g_page[e->page].tex, BLEND_OVER, 0, k, x, y, w, h, e->x + sx, e->y + sy, w, h);
+}
+
+static void be_image(const sf_box *clip, const uint32_t *px, int w, int h, int x, int y, int alpha) {
+    static const uint8_t white[4] = { 255, 255, 255, 255 };
+    uint8_t k[4];
+    uint32_t sum = (uint32_t)(w * h); /* the same memory may hold another picture later */
+    int hit, tx, ty;
+    picture_open();
+    for (int i = 0; i < w * h; i += 97) sum = sum * 31u + px[i];
+    piece *e = slot_of(px, KEY_IMAGE | (sum & (KEY_IMAGE - 1)), &hit);
+    if (!hit) {
+        int n = room(w, h, &tx, &ty);
+        if (n < 0) { g_stats.dropped++; return; }
+        uint16_t *data = g_page[n].tex.data;
+        for (int j = -1; j <= h; j++)
+            for (int i = -1; i <= w; i++) {
+                uint32_t c = px[(j < 0 ? 0 : j >= h ? h - 1 : j) * w + (i < 0 ? 0 : i >= w ? w - 1 : i)];
+                int X = tx + 1 + i, Y = ty + 1 + j;
+                data[((Y >> 3) * (PAGE / 8) + (X >> 3)) * 64 + morton((uint32_t)X, (uint32_t)Y)] =
+                    (uint16_t)((c >> 19 & 31u) << 11 | (c >> 11 & 31u) << 6 | (c >> 3 & 31u) << 1 | 1u);
+            }
+        GSPGPU_FlushDataCache(data + (ty >> 3) * PAGE * 8, (u32)(((ty + h + 1) >> 3) - (ty >> 3) + 1) * PAGE * 8 * 2);
+        g_stats.uploads++;
+        *e = (piece){ (const void *)px, KEY_IMAGE | (sum & (KEY_IMAGE - 1)), g_page[n].gen, (uint16_t)n, (uint16_t)(tx + 1), (uint16_t)(ty + 1) };
+    }
+    g_page[e->page].used = g_picture;
+    g_cur_page = e->page;
+    for (int i = 0; i < 4; i++) k[i] = (uint8_t)(white[i] * alpha / 1000);
+    put(clip, &g_page[e->page].tex, BLEND_OVER, 0, k, x, y, w, h, e->x, e->y, w, h);
+}
+
+/* The values become an 8-bit texture the screen is multiplied by. One of each size a picture: the darkness, the map's mask. */
+static void be_shade(const sf_box *clip, const uint8_t *v, int w, int h, int x, int y, int n) {
+    static const uint8_t white[4] = { 255, 255, 255, 255 };
+    const int i = n > 1 ? 0 : 1, tw = i ? 512 : 128, th = i ? 512 : 64;
+    picture_open();
+    if (w > tw || h > th || g_shade[i].used) { g_stats.dropped++; return; }
+    if (!g_shade[i].made) {
+        if (!C3D_TexInit(&g_shade[i].tex, (u16)tw, (u16)th, GPU_L8)) { g_stats.dropped++; return; }
+        C3D_TexSetFilter(&g_shade[i].tex, i ? GPU_NEAREST : GPU_LINEAR, i ? GPU_NEAREST : GPU_LINEAR);
+        g_shade[i].made = 1;
+    }
+    g_shade[i].used = 1;
+    uint8_t *data = g_shade[i].tex.data;
+    for (int Y = 0; Y < th && Y <= h; Y++)
+        for (int X = 0; X < tw && X <= w; X++)
+            data[((Y >> 3) * (tw / 8) + (X >> 3)) * 64 + (int)morton((uint32_t)X, (uint32_t)Y)] =
+                v[(Y < h ? Y : h - 1) * w + (X < w ? X : w - 1)];
+    GSPGPU_FlushDataCache(data, (u32)(tw * th));
+    /* the shader counts texels of a page: these are its texture's */
+    const int fu = PAGE / tw, fv = PAGE / th;
+    put(clip, &g_shade[i].tex, BLEND_SHADE, 0, white, x, y, w * n, h * n, 0, 0, w * fu, h * fv);
+}
+
+static void be_layer(int layer) { g_layer = layer; }
+
+static const sf_backend BACKEND = { be_quad, be_fill, be_glyph, be_image, be_shade, be_layer };
 
 /* ---- The picture ---- */
 
-int gpu_init(int pages) {
+int gpu_init(int pages, int both) {
     g_max_pages = pages < 1 ? 1 : pages > MAX_PAGES ? MAX_PAGES : pages;
     if (!C3D_Init(C3D_DEFAULT_CMDBUF_SIZE)) return -1;
     g_top = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, -1);
@@ -246,6 +376,12 @@ int gpu_init(int pages) {
     if (!g_top || !g_vbuf[0] || !g_vbuf[1] || !g_dvlb) return -1;
     C3D_RenderTargetSetOutput(g_top, GFX_TOP, GFX_LEFT,
                               GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8) | GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGB8));
+    if (both) {
+        g_bottom = C3D_RenderTargetCreate(240, 320, GPU_RB_RGBA8, -1);
+        if (!g_bottom) return -1;
+        C3D_RenderTargetSetOutput(g_bottom, GFX_BOTTOM, GFX_LEFT,
+                                  GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8) | GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGB8));
+    }
     shaderProgramInit(&g_prog);
     shaderProgramSetVsh(&g_prog, &g_dvlb->DVLE[0]);
     g_uproj = shaderInstanceGetUniformLocation(g_prog.vertexShader, "proj");
@@ -253,6 +389,9 @@ int gpu_init(int pages) {
     AttrInfo_AddLoader(&g_attr, 0, GPU_SHORT, 2);
     AttrInfo_AddLoader(&g_attr, 1, GPU_SHORT, 2);
     AttrInfo_AddLoader(&g_attr, 2, GPU_UNSIGNED_BYTE, 4);
+    int x, y;
+    if (place(1, 1, &x, &y) != 0) return -1; /* page 0, for what is drawn before any part */
+    sf_blit_backend(&BACKEND);
     return 0;
 }
 
@@ -260,27 +399,47 @@ void gpu_forget(void) {
     for (int i = 0; i < g_npages; i++) page_clear(&g_page[i]);
 }
 
-void gpu_begin(int view_w, int view_h) {
-    C3D_FrameBegin(C3D_FRAME_SYNCDRAW); /* the GPU is done with the last picture: its pages may change */
-    g_picture++;
-    g_vcur ^= 1;
-    g_nverts = g_batch_start = 0;
-    g_stats.quads = g_stats.batches = g_stats.uploads = g_stats.dropped = 0;
+static void state(const batch *b, const batch *was) {
+    if (!was || b->tex != was->tex) C3D_TexBind(0, b->tex);
+    if (!was || b->blend != was->blend) {
+        if (b->blend == BLEND_SHADE)
+            C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ZERO, GPU_SRC_COLOR, GPU_ZERO, GPU_ONE);
+        else
+            C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, b->blend == BLEND_ADD ? GPU_ONE : GPU_ONE_MINUS_SRC_ALPHA, GPU_ZERO, GPU_ONE);
+        /* where the shade is 0 nothing may be skipped */
+        C3D_AlphaTest(b->blend != BLEND_SHADE, GPU_GREATER, 0);
+    }
+    if (!was || b->plus != was->plus) C3D_TexEnvColor(C3D_GetTexEnv(1), b->plus);
+}
 
-    C3D_RenderTargetClear(g_top, C3D_CLEAR_ALL, 0x000000FF, 0);
-    C3D_FrameDrawOn(g_top);
+/* The picture's rectangle (x, y, w, h) over a whole screen; layers up to `top_layer`. */
+static void show(C3D_RenderTarget *to, float x, float y, float w, float h, int top_layer) {
+    C3D_Mtx m;
+    const batch *was = NULL;
+    C3D_RenderTargetClear(to, C3D_CLEAR_ALL, 0x000000FF, 0);
+    C3D_FrameDrawOn(to);
+    Mtx_OrthoTilt(&m, x, x + w, y + h, y, 0.0f, 1.0f, true);
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, g_uproj, &m);
+    for (int i = 0; i < g_nbatch; i++) {
+        const batch *b = &g_batch[i];
+        if (b->layer > top_layer || !b->count) continue;
+        state(b, was);
+        C3D_DrawArrays(GPU_TRIANGLES, b->start, b->count);
+        g_stats.batches++;
+        was = b;
+    }
+}
+
+void gpu_present(int view_x, int view_y, int view_w, int view_h, int world_seen) {
+    picture_open();
+    GSPGPU_FlushDataCache(g_vbuf[g_vcur], (u32)g_nverts * sizeof(vertex));
     C3D_BindProgram(&g_prog);
     C3D_SetAttrInfo(&g_attr);
     C3D_BufInfo *buf = C3D_GetBufInfo();
     BufInfo_Init(buf);
     BufInfo_Add(buf, g_vbuf[g_vcur], sizeof(vertex), 3, 0x210);
-    C3D_Mtx m;
-    Mtx_OrthoTilt(&m, 0.0f, (float)view_w, (float)view_h, 0.0f, 0.0f, 1.0f, true);
-    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, g_uproj, &m);
     C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
     C3D_CullFace(GPU_CULL_NONE);
-    C3D_AlphaTest(true, GPU_GREATER, 0);
-
     C3D_TexEnv *env = C3D_GetTexEnv(0);
     C3D_TexEnvInit(env);
     C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
@@ -291,16 +450,12 @@ void gpu_begin(int view_w, int view_h) {
     C3D_TexEnvOpRgb(env, GPU_TEVOP_RGB_SRC_COLOR, GPU_TEVOP_RGB_SRC_ALPHA, GPU_TEVOP_RGB_SRC_COLOR);
     C3D_TexEnvFunc(env, C3D_RGB, GPU_MULTIPLY_ADD);
     for (int i = 2; i < 6; i++) C3D_TexEnvInit(C3D_GetTexEnv(i));
-    g_state.page = g_state.add = -1;
-    g_state.plus = 0xFFFFFFFFu;
-    sf_blit_backend(quad);
-}
 
-void gpu_end(void) {
-    flush();
-    sf_blit_backend(NULL);
-    GSPGPU_FlushDataCache(g_vbuf[g_vcur], (u32)g_nverts * sizeof(vertex));
+    show(g_top, (float)view_x, (float)view_y, (float)view_w, (float)view_h, world_seen ? SF_LAYER_WORLD : SF_LAYER_UI);
+    if (g_bottom) show(g_bottom, 0.0f, 0.0f, SCR_W, SCR_H, SF_LAYER_UI);
     C3D_FrameEnd(0);
+    g_open_picture = 0;
+    g_layer = SF_LAYER_WORLD;
     g_last = g_stats;
     g_last.pages = g_npages;
 }
@@ -308,6 +463,8 @@ void gpu_end(void) {
 void gpu_get_stats(gpu_stats *out) { *out = g_last; }
 
 void gpu_exit(void) {
+    sf_blit_backend(NULL);
+    for (int i = 0; i < SHADES; i++) if (g_shade[i].made) C3D_TexDelete(&g_shade[i].tex);
     for (int i = 0; i < g_npages; i++) C3D_TexDelete(&g_page[i].tex);
     g_npages = 0;
     shaderProgramFree(&g_prog);

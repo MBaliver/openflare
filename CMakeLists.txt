@@ -78,6 +78,22 @@ if(NINTENDO_3DS)
   add_executable(sf3ds src/platform/3ds/main.c src/platform/3ds/gpu.c ${G}/gpu_shbin.s ${G}/gpu_shbin.h)
   target_include_directories(sf3ds PRIVATE ${G})
   target_link_libraries(sf3ds sfcore citro3d ctru m)
+  # The game itself: the PC's front-end on a small stand-in for SDL (sdl3ds.c). SDL3_INCLUDE = the folder with SDL3/SDL.h.
+  find_path(SDL3_INCLUDE SDL3/SDL.h PATHS /usr/include /usr/local/include NO_CMAKE_FIND_ROOT_PATH)
+  if(SDL3_INCLUDE)
+    file(MAKE_DIRECTORY ${G}/sdl)
+    file(CREATE_LINK ${SDL3_INCLUDE}/SDL3 ${G}/sdl/SDL3 SYMBOLIC) # not all of /usr/include
+    set(P src/platform/sdl3)
+    add_executable(openflare ${P}/sfplay.c ${P}/play_audio.c ${P}/play_world.c ${P}/play_game.c ${P}/play_ui.c ${P}/play_keys.c
+      ${P}/play_pet.c ${P}/play_par.c ${P}/play_region.c ${P}/play_stack.c ${P}/play_input.c ${P}/play_title.c ${P}/play_select.c
+      ${P}/play_mode.c ${P}/play_endgame.c ${P}/play_replay.c ${P}/play_scrtest.c ${P}/play_actor.c ${P}/play_net.c
+      ${P}/play_netpage.c ${P}/play_gamedir.c
+      src/platform/3ds/sdl3ds.c src/platform/3ds/net_none.c src/platform/3ds/gpu.c ${G}/gpu_shbin.s ${G}/gpu_shbin.h)
+    target_include_directories(openflare PRIVATE ${G} ${G}/sdl ${P} src/platform/3ds)
+    target_link_libraries(openflare sfcore citro3d ctru m)
+    ctr_generate_smdh(openflare.smdh NAME "OpenFlare" DESCRIPTION "ShadowFlare" AUTHOR "MBaliver")
+    ctr_create_3dsx(openflare SMDH openflare.smdh)
+  endif()
   ctr_generate_smdh(sf3ds.smdh NAME "OpenFlare" DESCRIPTION "ShadowFlare map viewer" AUTHOR "OpenFlare")
   ctr_create_3dsx(sf3ds SMDH sf3ds.smdh)
   return()

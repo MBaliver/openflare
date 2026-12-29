@@ -65,6 +65,7 @@ static void eg_draw_photo(sf_surface *s, int x0, int y0) {
     fill_rect(s, x0 - 3, y0 - 3, SAVE_SHOT_W + 6, SAVE_SHOT_H + 6, 0xFF140C08u);
     stroke_rect(s, x0 - 3, y0 - 3, SAVE_SHOT_W + 6, SAVE_SHOT_H + 6, 0xFFC0A050u);
     stroke_rect(s, x0 - 1, y0 - 1, SAVE_SHOT_W + 2, SAVE_SHOT_H + 2, 0xFF584420u);
+    if (sf_blit_image(s, g_world_shot, SAVE_SHOT_W, SAVE_SHOT_H, x0, y0, 1000)) return;
     for (int y = 0; y < SAVE_SHOT_H; y++) {
         int dy = y0 + y;
         if (dy < 0 || dy >= s->h) continue;

@@ -754,6 +754,7 @@ static void title_tick_step(title_state *st, sf_audio *au) {
  * against what is already in the view (documented in formats.md). */
 static void draw_thumb_alpha(sf_surface *dst, const title_save_slot *sl, int ax, int ay, int alpha) {
     if (!sl->has_thumb || !sl->thumb_px || alpha <= 0 || alpha > 1000) return;
+    if (sf_blit_image(dst, sl->thumb_px, sl->thumb_w, sl->thumb_h, ax, ay, alpha)) return;
     for (int y = 0; y < sl->thumb_h; y++) {
         int dy = ay + y;
         if (dy < 0 || dy >= dst->h) continue;

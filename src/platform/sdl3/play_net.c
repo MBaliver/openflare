@@ -1492,6 +1492,7 @@ static uint32_t fade_col(const uint8_t c[3], int alpha) { /* no alpha text here:
 }
 
 static void fill_box(sf_surface *s, int x, int y, int w, int h, uint32_t col, int alpha) {
+    if (sf_blit_fill(s, x, y, w, h, col, alpha)) return;
     for (int yy = y < 0 ? 0 : y; yy < y + h && yy < s->h; yy++)
         for (int xx = x < 0 ? 0 : x; xx < x + w && xx < s->w; xx++) {
             uint32_t *d = &s->px[(long)yy * s->pitch + xx], o = 0xFF000000u;

@@ -1,4 +1,5 @@
-/* The core's drawing on the 3DS's GPU: parts become pieces of a few texture pages, quads go out in batches. */
+/* The core's drawing on the 3DS's GPU: parts become pieces of a few texture pages. The game draws one 640 x 480 picture;
+ * it is recorded and shown twice, the world on the top screen and all of it at half size on the bottom one. */
 #ifndef SF_GPU_H
 #define SF_GPU_H
 
@@ -9,16 +10,15 @@ typedef struct {
     int pages, evictions;   /* pages in memory; pages emptied since the start */
 } gpu_stats;
 
-/* `pages`: how many 1024 x 1024 pages (2 MB each) it may take. 0 on success. */
-int gpu_init(int pages);
+/* `pages`: how many 1024 x 1024 pages (2 MB each) it may take; both: draw on the bottom screen too. 0 on success.
+ * From here on the core's drawing on sf_blit_screen's surface comes here. */
+int gpu_init(int pages, int both);
 void gpu_exit(void);
 /* Forgets every texture piece: call it when a pattern file has been freed. */
 void gpu_forget(void);
-
-/* One picture on the top screen, `view_w` x `view_h` of the game's pixels spread over it. The core's sf_draw_*
- * calls go between the two. */
-void gpu_begin(int view_w, int view_h);
-void gpu_end(void);
+/* Shows what was drawn since the last call: that rectangle of the picture on the top screen, without the windows and
+ * texts when `world_only`. */
+void gpu_present(int view_x, int view_y, int view_w, int view_h, int world_only);
 void gpu_get_stats(gpu_stats *out);
 
 #endif

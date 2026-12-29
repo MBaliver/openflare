@@ -87,6 +87,7 @@ static void blend_rect(sf_surface *s, int x, int y, int w, int h,
                        uint8_t cr, uint8_t cg, uint8_t cb, int alpha) {
     if (alpha <= 0) return;
     if (alpha > 1000) alpha = 1000;
+    if (sf_blit_fill(s, x, y, w, h, 0xFF000000u | (uint32_t)cr << 16 | (uint32_t)cg << 8 | cb, alpha)) return;
     int x0 = x < 0 ? 0 : x;
     int y0 = y < 0 ? 0 : y;
     int x1 = x + w > s->w ? s->w : x + w;

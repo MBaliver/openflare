@@ -8163,7 +8163,7 @@ static void game_rain_tick(sf_game *g) {
 }
 
 static void blend_px(sf_surface *s, int x, int y, uint32_t rgb, int alpha) {
-    if (x < 0 || y < 0 || x >= s->w || y >= s->h) return;
+    if (x < 0 || y < 0 || x >= s->w || y >= s->h || sf_blit_fill(s, x, y, 1, 1, rgb, alpha)) return;
     uint32_t *p = s->px + (long)y * s->pitch + x, d = *p, o = 0;
     for (int sh = 0; sh < 24; sh += 8) {
         int dc = (int)(d >> sh & 255), sc = (int)(rgb >> sh & 255);

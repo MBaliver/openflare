@@ -957,7 +957,19 @@ void draw_automap(sf_surface *s, sf_game *g, int32_t px, int32_t py) {
          * 1 bit -> 24 bit: only index 1, the hidden pixels, is copied, in the mask file's palette 1 = black),
          * clipped to the window. It draws nothing where the mask DIB is not, so the picture shows there. */
         if (g->has_map_pic) sf_draw_pattern_nokey(&clip, &g->map_pic, 0, x0 - CX, y0 - CY, -1, 1000, NULL);
-        for (int y = 0; y < CH; y++) { /* hidden ground stays black */
+        const int gpu = sf_blit_on(&clip);
+        if (gpu && g->mask.seen) { /* the same as a sheet of 0 (hidden) and 255 */
+            static uint8_t *hide;
+            if (!hide) hide = malloc(CW * CH);
+            for (int y = 0; hide && y < CH; y++)
+                for (int x = 0; x < CW; x++) {
+                    int mx = CX + x - x0, my = CY + y - y0;
+                    hide[y * CW + x] = mx < 0 || my < 0 || mx >= g->mask.w || my >= g->mask.h ||
+                                       g->mask.seen[(long)my * g->mask.w + mx] ? 255 : 0;
+                }
+            if (hide) sf_blit_shade(&clip, hide, CW, CH, 0, 0, 1);
+        }
+        for (int y = 0; !gpu && y < CH; y++) { /* hidden ground stays black */
             int my = CY + y - y0;
             if (!g->mask.seen || my < 0 || my >= g->mask.h) continue;
             uint32_t *row = clip.px + (long)y * clip.pitch;

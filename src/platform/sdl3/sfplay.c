@@ -124,6 +124,9 @@
 #include "play_replay.h"
 #include "play_endgame.h"
 #include "play_gamedir.h"
+#ifdef __3DS__
+#include "gpu.h"
+#endif
 
 int SCREEN_W = 640;
 static int g_atk_starts; /* --test-input-live: the blows the click routine started */
@@ -336,6 +339,9 @@ static void cam_snap_px(sf_camera *c, double px_f, double py_f, int map_w, int m
  * half, one in the left half at the centre of the right half; both (or a full-width window) leave the
  * scroll where it was. */
 static int cam_view_mode(const sf_game *g) {
+#ifdef __3DS__
+    return SF_VIEW_FULL; /* the windows are on the other screen and hide nothing */
+#endif
     int right = g->inv && (g->inv->open || g->inv->special_open);
     int left = g->inv && (g->inv->shop || g->inv->store_open || g->inv->sheet_open || g->inv->magic_open);
     left |= g->map_open || g_win.warp; /* 0x48ce64, 0x48ce50 */
@@ -368,8 +374,8 @@ static int waiting_load(const char *gamedir, sf_upd *u) {
 }
 
 static void loading_draw(uint32_t *fb, const sf_upd *u, int arrow) {
-    for (int i = 0; i < SCREEN_W * SCREEN_H; i++) fb[i] = 0xFF000000u;
     sf_surface s = { fb, SCREEN_W, SCREEN_H, SCREEN_W };
+    fill_rect(&s, 0, 0, SCREEN_W, SCREEN_H, 0xFF000000u);
     int ox = (SCREEN_W - 640) / 2, oy = (SCREEN_H - 480) / 2;
     if (u->npatterns > 3) {
         sf_draw_pattern_nokey(&s, u, 1, ox, oy, -1, 1000, NULL);
@@ -1034,6 +1040,7 @@ int main(int argc, char **argv) {
                                 SDL_TEXTUREACCESS_STREAMING, SCREEN_W, SCREEN_H);
         SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_NEAREST);
         fb = malloc(sizeof(uint32_t) * SCREEN_W * SCREEN_H);
+        sf_blit_screen(fb, SCREEN_W, SCREEN_H);
         sdl_ready = 1;
     }
 
@@ -1061,6 +1068,9 @@ title_session:
         g_world_shot_ok = 0;
         g_hud = NULL;
 
+#ifdef __3DS__
+        gpu_forget(); /* the last session's pictures are gone */
+#endif
         int menu_done = 0;
         if (test_slot >= 0) { /* --test-slot: the Title Screen loads slot N by itself, once */
             snprintf(title_save_buf, sizeof title_save_buf, "%s/Save/%04d.Ssv", gamedir, test_slot);
@@ -3156,6 +3166,7 @@ title_session:
                                 SDL_TEXTUREACCESS_STREAMING, SCREEN_W, SCREEN_H);
         SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_NEAREST);
         fb = malloc(sizeof(uint32_t) * SCREEN_W * SCREEN_H);
+        sf_blit_screen(fb, SCREEN_W, SCREEN_H);
         sdl_ready = 1;
     } else {
         audio_load_bgm(&au, gamedir, bgm_idx);
@@ -3207,7 +3218,12 @@ title_session:
     uint64_t prev_ns = clock_fps > 0 ? 0 : SDL_GetTicksNS(), tick_ns = TICK_NS, fake_ns = 0;
     /* The original draws a tick on one of two screen buffers in turn and never clears it: where the map has no ground, what
      * stood there two ticks ago shows (k0015_1). Its own screen size only; a wider view shows such spots in ordinary play. */
-    static uint32_t old_pic[3][640 * 480]; /* the two buffers, and the tick's picture so far */
+#ifdef __3DS__
+    enum { OLD_PICS = 0 }; /* its screen is not painted by the CPU: there is no old picture */
+#else
+    enum { OLD_PICS = 1 };
+#endif
+    static uint32_t old_pic[3][OLD_PICS ? 640 * 480 : 1]; /* the two buffers, and the tick's picture so far */
     int old_cur = 0, old_lost = 2; /* the pictures still to be dropped: the loading picture goes over the one before it and the first after it (0x48d8d4) */
     memset(old_pic, 0, sizeof old_pic);
     long world_ticks = 0;     /* ticks the world has run: the one counter */
@@ -4597,6 +4613,7 @@ title_session:
                 fb = nfb;
                 tex = ntex;
                 SCREEN_W = w;
+                sf_blit_screen(fb, SCREEN_W, SCREEN_H);
                 SDL_SetRenderLogicalPresentation(ren, SCREEN_W, SCREEN_H,
                                                  SDL_LOGICAL_PRESENTATION_LETTERBOX);
                 SDL_SetWindowFullscreen(win, video.full != 0);
@@ -5733,7 +5750,7 @@ title_session:
             prehud_ctx pc = { &game, &pl, &items, weapon_layer, px, py, (int)cur_mx, (int)cur_my };
             render_set_prehud(prehud_draw, &pc);
             g_tip_defer = items.has_cursor; /* drawn after the game's arrow, below */
-            if (ticked) { /* the picture of the tick before is finished: it stays in its buffer, the other one's turn */
+            if (ticked && OLD_PICS) { /* the picture of the tick before is finished: it stays in its buffer, the other one's turn */
                 if (old_lost > 0) {
                     old_lost--;
                     memset(old_pic[old_cur], 0, sizeof old_pic[0]);
@@ -5742,7 +5759,7 @@ title_session:
                 }
                 old_cur ^= 1;
             }
-            g_under = SCREEN_W == 640 ? old_pic[old_cur] : NULL;
+            g_under = OLD_PICS && SCREEN_W == 640 ? old_pic[old_cur] : NULL;
             g_alt_tags = OSF_X(alt_tags) && keys_held(KA_SHOW_DROPS);
             render_frame(&s, &world, &items, &pl, &inv, dpx, dpy, pdraw_dir, pchart, pframe,
                          weapon_layer, php, pmax_hp, path, path_n, path_i, cam_x, cam_y,
@@ -5850,7 +5867,7 @@ title_session:
         if (replay && replay_shot(replay, fb, SCREEN_W, (SCREEN_W - 640) / 2, (SCREEN_H - 480) / 2))
             fprintf(stderr, "replay: shot at tick %ld (world ticks %ld, %.0f ms)\n", replay_ticks, world_ticks,
                     (double)SDL_GetTicks());
-        if (ticked && SCREEN_W == 640) memcpy(old_pic[2], fb, sizeof old_pic[2]);
+        if (ticked && OLD_PICS && SCREEN_W == 640) memcpy(old_pic[2], fb, sizeof old_pic[2]);
         SDL_UpdateTexture(tex, NULL, fb, SCREEN_W * 4);
 
         const char *bgm_name = au.bgm.count > 0 ? au.bgm.clips[0].name : "none";

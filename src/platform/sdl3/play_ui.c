@@ -166,6 +166,7 @@ const sf_upd *g_font;
 static int g_text_alpha = 1000;
 
 static void glyph_px(sf_surface *s, long idx, uint32_t col) {
+    if (sf_blit_fill(s, (int)(idx % s->pitch), (int)(idx / s->pitch), 1, 1, col, g_text_alpha > 1000 ? 1000 : g_text_alpha)) return;
     if (g_text_alpha >= 1000) { s->px[idx] = col; return; }
     uint32_t d = s->px[idx], o = 0xFF000000u, a = (uint32_t)(g_text_alpha < 0 ? 0 : g_text_alpha);
     for (int sh = 0; sh < 24; sh += 8)
@@ -197,7 +198,9 @@ static void font_blit(sf_surface *s, int x, int y, const sf_part *pt, int sx, in
     if (w > pt->w - sx) w = pt->w - sx;
     if (h > s->h - dy) h = s->h - dy;
     if (h > pt->h - sy) h = pt->h - sy;
-    if (w < 1 || h < 1 || !sf_part_need(pt)) return;
+    if (w < 1 || h < 1) return;
+    if (sf_blit_glyph(s, pt, sx, sy, w, h, dx, dy, col, g_text_alpha > 1000 ? 1000 : g_text_alpha)) return;
+    if (!sf_part_need(pt)) return;
     for (int r = 0; r < h; r++) {
         const uint8_t *src = pt->pixels + (long)(pt->h - 1 - (sy + r)) * pt->stride + sx;
         for (int k = 0; k < w; k++)
@@ -376,6 +379,7 @@ int ci_starts_with(const char *s, const char *prefix) {
 }
 
 void fill_rect(sf_surface *s, int x, int y, int w, int h, uint32_t col) {
+    if (sf_blit_fill(s, x, y, w, h, col, 1000)) return;
     for (int yy = y; yy < y + h; yy++) {
         if (yy < 0 || yy >= s->h) continue;
         uint32_t *row = s->px + (long)yy * s->pitch;
@@ -873,6 +877,7 @@ int item_move_sfx(const sf_item *it, int mode) {
 }
 
 static void blend_rect_alpha(sf_surface *s, int x, int y, int w, int h, uint32_t col, int alpha) {
+    if (sf_blit_fill(s, x, y, w, h, col, alpha)) return;
     int x0 = x < 0 ? 0 : x, y0 = y < 0 ? 0 : y;
     int x1 = x + w > s->w ? s->w : x + w, y1 = y + h > s->h ? s->h : y + h;
     for (int yy = y0; yy < y1; yy++) {
@@ -2631,7 +2636,7 @@ play_opt g_opt = { 1, 1, 1, 2, { 4, 2, 3, 1, 0 }, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 
  * half-size of the engine's pick box around the cursor: 0, 12, 16, 24, 48. */
 
 
-int opt_prio_ok(const int *p) {
+int opt_prio_ok(const int32_t *p) {
     int seen = 0;
     for (int i = 0; i < 5; i++) {
         if (p[i] < 0 || p[i] > 4) return 0;
@@ -3536,6 +3541,15 @@ static void dark_multiply_rows(void *arg, int y0, int y1) {
 
 static void draw_darkness(sf_surface *s, const sf_upd *dk, const sf_world *w, const partner_t *pt,
                           int32_t px, int32_t py, int cam_x, int cam_y, int n) {
+    sf_surface small;
+    const sf_surface *whole = NULL;
+    if (sf_blit_on(s)) { /* the renderer multiplies: a value for each 8 x 8 pixels, smoothed by its filter */
+        enum { N = 8 };
+        small = (sf_surface){ NULL, (s->w + N - 1) / N, (s->h + N - 1) / N, 0 };
+        whole = s;
+        s = &small;
+        n = N;
+    }
     static uint8_t *buf;
     static int *col;
     static size_t bcap, ccap;
@@ -3595,6 +3609,11 @@ static void draw_darkness(sf_surface *s, const sf_upd *dk, const sf_world *w, co
     for (int i = 0; i < 256; i++) { /* the sheet's grey palette, bent by the level */
         int d = g_dark_level - 1000;
         job.lut[i] = (uint8_t)(i + (d > 0 ? (255 - i) * d : i * d) / 1000);
+    }
+    if (whole) {
+        for (int i = 0; i < s->w * s->h; i++) buf[i] = job.lut[buf[i]];
+        sf_blit_shade(whole, buf, s->w, s->h, 0, 0, n);
+        return;
     }
     if (out) par_rows(s->h, dark_multiply_rows, &job);
     else dark_multiply_rows(&job, 0, s->h);
@@ -4488,7 +4507,8 @@ void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
         zoom_mouse(&wcx, &wcy, &wmx, &wmy);
     }
     const sf_par_fn par = ws->w > s->w ? par_rows : NULL; /* threads only for a zoomed-out view */
-    if (par) par(ws->h, view_clear_rows, ws);
+    if (sf_blit_fill(ws, 0, 0, ws->w, ws->h, 0xFF000000u, 1000)) {}
+    else if (par) par(ws->h, view_clear_rows, ws);
     else if (!tiled && g_under && ws->px == s->px && s->pitch == s->w) memcpy(s->px, g_under, (size_t)s->w * (size_t)s->h * sizeof *s->px);
     else if (!tiled) view_clear_rows(ws, 0, ws->h);
 
@@ -4869,6 +4889,7 @@ void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
             fill_rect(ws, wx - wcx - 2, wy - wcy - 2, 5, 5, 0xFF40FF60u);
         }
     }
+    sf_blit_layer(SF_LAYER_UI);
     if (ws->px != s->px) zoom_blit(s, ws); /* the HUD from here on is 1:1 on the screen */
 
     /* No bar over damaged enemies: the original only shows its HP in the hover tag
@@ -5228,6 +5249,7 @@ static void win_game_text(sf_surface *s, const sf_i18n *i18n, const char *key, i
 }
 
 static void blend_rect(sf_surface *s, int x, int y, int w, int h, uint32_t col, int alpha) {
+    if (sf_blit_fill(s, x, y, w, h, col, alpha)) return;
     for (int yy = y < 0 ? 0 : y; yy < y + h && yy < s->h; yy++)
         for (int xx = x < 0 ? 0 : x; xx < x + w && xx < s->w; xx++) {
             uint32_t *p = &s->px[(long)yy * s->pitch + xx], d = *p, o = 0xFF000000u;

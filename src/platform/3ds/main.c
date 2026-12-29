@@ -65,16 +65,17 @@ static int open_map(sf_map *m, const char *name) {
 static cost draw(const sf_map *m, int view_w, int cam_x, int cam_y, int objs) {
     cost c;
     int view_h = view_w * TOP_H / TOP_W;
-    sf_surface s = { NULL, view_w, view_h, view_w };
+    static uint32_t none[640 * 480]; /* never painted: it only says where things go */
+    sf_surface s = { none, view_w, view_h, 640 };
+    sf_blit_screen(none, 640, 480);
     sf_upd_trim();
-    gpu_begin(view_w, view_h);
     u64 t = svcGetSystemTick();
     if (m) {
         sf_draw_ground(&s, m, cam_x, cam_y);
         if (objs) sf_draw_objects(&s, m, cam_x, cam_y);
     }
     c.cpu = ms_since(t);
-    gpu_end();
+    gpu_present(0, 0, view_w, view_h, 1);
     c.busy = C3D_GetProcessingTime();
     c.gpu = C3D_GetDrawingTime();
     return c;
@@ -147,7 +148,7 @@ int main(void) {
     consoleInit(GFX_BOTTOM, NULL);
     /* the first model's application memory is 64 MB in all; a New one keeps more of what it has read */
     sf_upd_stream(is_new ? 16 * 1024 * 1024 : 4 * 1024 * 1024);
-    if (gpu_init(is_new ? 8 : 4)) {
+    if (gpu_init(is_new ? 8 : 4, 0)) {
         printf("The GPU could not be set up.\n\nSTART: quit\n");
         while (aptMainLoop() && !(hidScanInput(), hidKeysDown() & KEY_START)) gspWaitForVBlank();
         gfxExit();

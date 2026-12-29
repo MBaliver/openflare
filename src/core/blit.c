@@ -43,9 +43,64 @@ static uint32_t add_px(uint32_t dst, uint32_t src, int alpha) {
 
 enum { MODE_ADD = SF_QUAD_ADD, MODE_GREY = SF_QUAD_GREY, MODE_NOKEY = SF_QUAD_NOKEY };
 
-static sf_quad_fn g_quad_fn;
+static const sf_backend *g_be;
+static const uint32_t *g_screen;
+static int g_screen_w, g_screen_h;
 
-void sf_blit_backend(sf_quad_fn fn) { g_quad_fn = fn; }
+void sf_blit_backend(const sf_backend *b) { g_be = b; }
+
+void sf_blit_screen(const uint32_t *px, int w, int h) {
+    g_screen = px;
+    g_screen_w = w;
+    g_screen_h = h;
+}
+
+/* Is it the screen or a piece of it, with a renderer set? A piece's place follows from where its pixels would be. */
+static int on_screen(const sf_surface *s, sf_box *clip) {
+    if (!g_be || !g_screen || s->pitch != g_screen_w) return 0;
+    uintptr_t a = (uintptr_t)s->px, b = (uintptr_t)g_screen;
+    if (a < b || a >= b + (uintptr_t)g_screen_w * (uintptr_t)g_screen_h * 4) return 0;
+    int at = (int)((a - b) / 4);
+    *clip = (sf_box){ at % g_screen_w, at / g_screen_w, s->w, s->h };
+    return 1;
+}
+
+int sf_blit_on(const sf_surface *s) {
+    sf_box c;
+    return on_screen(s, &c);
+}
+
+int sf_blit_fill(const sf_surface *s, int x, int y, int w, int h, uint32_t argb, int alpha) {
+    sf_box c;
+    if (!on_screen(s, &c)) return 0;
+    if (w > 0 && h > 0 && alpha > 0) g_be->fill(&c, c.x + x, c.y + y, w, h, argb, alpha);
+    return 1;
+}
+
+int sf_blit_glyph(const sf_surface *s, const sf_part *sheet, int sx, int sy, int w, int h, int x, int y, uint32_t argb, int alpha) {
+    sf_box c;
+    if (!on_screen(s, &c)) return 0;
+    if (w > 0 && h > 0 && alpha > 0) g_be->glyph(&c, sheet, sx, sy, w, h, c.x + x, c.y + y, argb, alpha);
+    return 1;
+}
+
+int sf_blit_image(const sf_surface *s, const uint32_t *px, int w, int h, int x, int y, int alpha) {
+    sf_box c;
+    if (!on_screen(s, &c)) return 0;
+    if (w > 0 && h > 0 && alpha > 0) g_be->image(&c, px, w, h, c.x + x, c.y + y, alpha);
+    return 1;
+}
+
+int sf_blit_shade(const sf_surface *s, const uint8_t *v, int w, int h, int x, int y, int n) {
+    sf_box c;
+    if (!on_screen(s, &c)) return 0;
+    g_be->shade(&c, v, w, h, c.x + x, c.y + y, n);
+    return 1;
+}
+
+void sf_blit_layer(int layer) {
+    if (g_be) g_be->layer(layer);
+}
 
 /* One source pixel of an entry (palette index `v`, already unpacked) onto `px`. */
 static void put_px(uint32_t *px, const sf_upd *u, const sf_part *p, int pal, int v, int off,
@@ -101,6 +156,8 @@ static void draw_pattern_mode(sf_surface *dst, const sf_upd *u, int index, int a
     /* a build rect with w or h of 0 draws nothing */
     if (pt->rect[2] == 0 || pt->rect[3] == 0) return;
     int tinted = tint && (tint[0] != 1000 || tint[1] != 1000 || tint[2] != 1000);
+    sf_box clip;
+    const int handed = on_screen(dst, &clip);
 
     for (int e = 0; e < pt->nentries; e++) {
         const sf_entry *en = &pt->entries[e];
@@ -119,13 +176,13 @@ static void draw_pattern_mode(sf_surface *dst, const sf_upd *u, int index, int a
          * before copying, 4.3 / 7.5). */
         int flipx = (en->a & 0x40000000) != 0, flipy = (en->a & (int32_t)0x80000000) != 0;
         if ((flipx || flipy) && p->bpp != 8) continue;
-        if (g_quad_fn) {
+        if (handed) {
             if (p->bpp != 8 && (dw != p->w || dh != p->h)) continue;
-            sf_quad q = { u, p, pal, p->bpp == 8 ? en->b & 0xFF : 0, left, top, dw, dh, flipx, flipy, alpha, mode,
+            sf_quad q = { u, p, pal, p->bpp == 8 ? en->b & 0xFF : 0, clip.x + left, clip.y + top, dw, dh, flipx, flipy, alpha, mode,
                           { 1000, 1000, 1000 } };
             if (tinted) memcpy(q.tint, tint, sizeof q.tint);
             if (p->bpp == 1) q.alpha = (g_shadow_trans ? 500 : 1000) * alpha / 1000;
-            g_quad_fn(&q);
+            g_be->quad(&clip, &q);
             continue;
         }
         if (!sf_part_need(p)) continue;

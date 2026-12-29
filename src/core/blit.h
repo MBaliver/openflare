@@ -20,13 +20,13 @@ typedef struct {
     int pitch;     /* in pixels */
 } sf_surface;
 
-/* A renderer of its own (the 3DS's GPU): while one is set, every pattern drawn is handed over part by part, in drawing
- * order, instead of being painted; the surface then only gives the view's size and its `px` is not touched. The
- * part's pixels may not be in memory: the renderer calls sf_part_need when it has no copy. NULL = paint (the default). */
+/* A renderer of its own (the 3DS's GPU). While one is set, everything drawn on the screen's surface (sf_blit_screen) or on
+ * a piece of it is handed over in drawing order instead of being painted; surfaces elsewhere in memory are painted as
+ * always. The screen's own pixels are then not kept up, so nothing may be read back from them. */
 enum { SF_QUAD_ADD = 1, SF_QUAD_GREY = 2, SF_QUAD_NOKEY = 4 };
 typedef struct {
     const sf_upd *u;
-    const sf_part *part;
+    const sf_part *part;  /* its pixels may not be in memory: sf_part_need when there is no copy of them */
     int pal, pal_off;     /* the palette, and what is added to an 8-bit index (mod 256) */
     int x, y, w, h;       /* where it goes; w and h differ from the part's when it is scaled */
     int flipx, flipy;
@@ -34,8 +34,30 @@ typedef struct {
     int mode;             /* SF_QUAD_* */
     int16_t tint[3];      /* per mille, 1000 = unchanged */
 } sf_quad;
-typedef void (*sf_quad_fn)(const sf_quad *q);
-void sf_blit_backend(sf_quad_fn fn);
+typedef struct { int x, y, w, h; } sf_box; /* the surface drawn on, in the screen's pixels: what clips it */
+typedef struct {
+    void (*quad)(const sf_box *clip, const sf_quad *q);
+    /* a rectangle of one colour, `alpha` per mille of it */
+    void (*fill)(const sf_box *clip, int x, int y, int w, int h, uint32_t argb, int alpha);
+    /* the cell w x h at (sx, sy) of an 8-bit sheet: one colour where the index is not 0 */
+    void (*glyph)(const sf_box *clip, const sf_part *sheet, int sx, int sy, int w, int h, int x, int y, uint32_t argb, int alpha);
+    /* a picture that is not in a pattern file */
+    void (*image)(const sf_box *clip, const uint32_t *px, int w, int h, int x, int y, int alpha);
+    /* what is there times v / 255, a value for each n x n pixels */
+    void (*shade)(const sf_box *clip, const uint8_t *v, int w, int h, int x, int y, int n);
+    void (*layer)(int layer); /* SF_LAYER_*: what is drawn from now on belongs to */
+} sf_backend;
+enum { SF_LAYER_WORLD = 0, SF_LAYER_UI = 1 };
+void sf_blit_backend(const sf_backend *b); /* NULL = paint (the default) */
+void sf_blit_screen(const uint32_t *px, int w, int h);
+
+/* For what draws without patterns: 1 = the renderer took it, 0 = paint it. */
+int sf_blit_on(const sf_surface *s);
+int sf_blit_fill(const sf_surface *s, int x, int y, int w, int h, uint32_t argb, int alpha);
+int sf_blit_glyph(const sf_surface *s, const sf_part *sheet, int sx, int sy, int w, int h, int x, int y, uint32_t argb, int alpha);
+int sf_blit_image(const sf_surface *s, const uint32_t *px, int w, int h, int x, int y, int alpha);
+int sf_blit_shade(const sf_surface *s, const uint8_t *v, int w, int h, int x, int y, int n);
+void sf_blit_layer(int layer);
 
 /* Draws pattern `index` with its anchor at (ax, ay). palette < 0 uses the
  * pattern's own default. Index 0 is transparent. Shadow (1bpp) patterns are

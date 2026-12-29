@@ -1,0 +1,563 @@
+/* The little of SDL3 that the game (src/platform/sdl3) uses, on libctru: the same game source runs on both.
+ * The "window" is the game's 640 x 480 picture; the touch screen shows all of it at half size, so a touch at (x, y) is
+ * the mouse at (2x, 2y). Drawing does not come through here (gpu.c); presenting does. */
+#include <3ds.h>
+#include <citro3d.h>
+#include <malloc.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <SDL3/SDL.h>
+
+#include "blit.h"
+#include "gpu.h"
+#include "upd.h"
+
+#define ROOT "sdmc:/3ds/openflare"
+#define GAMEDIR ROOT "/ShadowFlare"
+
+u32 __stacksize__ = 3 * 1024 * 1024; /* out of the heap: main holds 1.1 MB of tables, world_load 0.8 MB, render_frame 0.2 MB */
+
+struct SDL_Window { int unused; };
+struct SDL_Renderer { int unused; };
+static struct SDL_Window g_window;
+static struct SDL_Renderer g_renderer;
+static SDL_Texture g_texture;
+static bool g_new;
+
+/* ---- Time ---- */
+
+Uint64 SDL_GetTicksNS(void) {
+    static u64 t0;
+    u64 t = svcGetSystemTick();
+    if (!t0) t0 = t;
+    t -= t0;
+    return t / SYSCLOCK_ARM11 * 1000000000ull + t % SYSCLOCK_ARM11 * 1000000000ull / SYSCLOCK_ARM11;
+}
+Uint64 SDL_GetTicks(void) { return SDL_GetTicksNS() / 1000000; }
+
+static int g_scanned; /* the buttons have been read since the last picture or wait */
+
+void SDL_DelayNS(Uint64 ns) { g_scanned = 0; svcSleepThread((s64)ns); }
+void SDL_Delay(Uint32 ms) { SDL_DelayNS((Uint64)ms * 1000000); }
+
+/* ---- Events ---- */
+
+enum { QUEUE = 64 };
+static SDL_Event g_queue[QUEUE];
+static int g_qhead, g_qlen;
+static float g_mx = 320, g_my = 240;
+static Uint32 g_buttons;
+static bool g_keys[SDL_SCANCODE_COUNT];
+static SDL_Keymod g_mod;
+
+bool SDL_PushEvent(SDL_Event *ev) {
+    if (g_qlen == QUEUE) return false;
+    g_queue[(g_qhead + g_qlen++) % QUEUE] = *ev;
+    return true;
+}
+
+static void send_key(SDL_Keycode key, SDL_Scancode sc, bool down) {
+    SDL_Event ev;
+    SDL_zero(ev);
+    if (g_keys[sc] == down) return;
+    g_keys[sc] = down;
+    if (sc == SDL_SCANCODE_LSHIFT) g_mod = down ? SDL_KMOD_LSHIFT : SDL_KMOD_NONE;
+    ev.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+    ev.key.key = key;
+    ev.key.scancode = sc;
+    ev.key.down = down;
+    ev.key.mod = g_mod;
+    SDL_PushEvent(&ev);
+}
+
+static void send_motion(float x, float y) {
+    SDL_Event ev;
+    if (x == g_mx && y == g_my) return;
+    SDL_zero(ev);
+    ev.type = SDL_EVENT_MOUSE_MOTION;
+    ev.motion.x = g_mx = x;
+    ev.motion.y = g_my = y;
+    ev.motion.state = g_buttons;
+    SDL_PushEvent(&ev);
+}
+
+static void send_button(int b, bool down) {
+    SDL_Event ev;
+    if (((g_buttons & SDL_BUTTON_MASK(b)) != 0) == down) return;
+    g_buttons ^= SDL_BUTTON_MASK(b);
+    SDL_zero(ev);
+    ev.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+    ev.button.button = (Uint8)b;
+    ev.button.down = down;
+    ev.button.clicks = 1;
+    ev.button.x = g_mx;
+    ev.button.y = g_my;
+    SDL_PushEvent(&ev);
+}
+
+static const struct { u32 pad; SDL_Keycode key; SDL_Scancode sc; } PADS[] = {
+    { KEY_START, SDLK_ESCAPE, SDL_SCANCODE_ESCAPE },
+    { KEY_SELECT, SDLK_N, SDL_SCANCODE_N },       /* the map */
+    { KEY_X, SDLK_I, SDL_SCANCODE_I },            /* items */
+    { KEY_Y, SDLK_M, SDL_SCANCODE_M },            /* magic */
+    { KEY_L, SDLK_R, SDL_SCANCODE_R },            /* run / walk */
+    { KEY_ZL, SDLK_S, SDL_SCANCODE_S },           /* status */
+    { KEY_DUP, SDLK_1, SDL_SCANCODE_1 },          /* the belt */
+    { KEY_DRIGHT, SDLK_2, SDL_SCANCODE_2 },
+    { KEY_DDOWN, SDLK_3, SDL_SCANCODE_3 },
+    { KEY_DLEFT, SDLK_4, SDL_SCANCODE_4 },
+    { KEY_CPAD_UP, SDLK_UP, SDL_SCANCODE_UP },
+    { KEY_CPAD_DOWN, SDLK_DOWN, SDL_SCANCODE_DOWN },
+    { KEY_CPAD_LEFT, SDLK_LEFT, SDL_SCANCODE_LEFT },
+    { KEY_CPAD_RIGHT, SDLK_RIGHT, SDL_SCANCODE_RIGHT },
+};
+
+/* A touch is the left button, with R or B held the right one. A and ZR press them where the arrow already is; the C stick
+ * moves it. */
+static void scan(void) {
+    static int touch_btn;
+    if (g_scanned) return;
+    g_scanned = 1;
+    if (!aptMainLoop()) {
+        SDL_Event ev;
+        SDL_zero(ev);
+        ev.type = SDL_EVENT_QUIT;
+        SDL_PushEvent(&ev);
+        return;
+    }
+    hidScanInput();
+    u32 held = hidKeysHeld();
+    for (size_t i = 0; i < sizeof PADS / sizeof *PADS; i++) send_key(PADS[i].key, PADS[i].sc, (held & PADS[i].pad) != 0);
+    if (held & KEY_TOUCH) {
+        touchPosition t;
+        hidTouchRead(&t);
+        send_motion((float)t.px * 2.0f, (float)t.py * 2.0f);
+        if (!touch_btn) touch_btn = held & (KEY_R | KEY_B) ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
+        send_button(touch_btn, true);
+        return;
+    }
+    if (touch_btn) {
+        send_button(touch_btn, false);
+        touch_btn = 0;
+        return;
+    }
+    if (g_new) {
+        circlePosition c;
+        hidCstickRead(&c);
+        if (abs(c.dx) > 20 || abs(c.dy) > 20) {
+            float x = g_mx + (float)c.dx / 12.0f, y = g_my - (float)c.dy / 12.0f;
+            send_motion(x < 0 ? 0 : x > 639 ? 639 : x, y < 0 ? 0 : y > 479 ? 479 : y);
+        }
+    }
+    send_button(SDL_BUTTON_LEFT, (held & KEY_A) != 0);
+    send_button(SDL_BUTTON_RIGHT, (held & KEY_ZR) != 0);
+}
+
+void SDL_PumpEvents(void) { scan(); }
+
+bool SDL_PollEvent(SDL_Event *ev) {
+    if (!g_qlen) scan();
+    if (!g_qlen) return false;
+    if (ev) *ev = g_queue[g_qhead];
+    g_qhead = (g_qhead + 1) % QUEUE;
+    g_qlen--;
+    return true;
+}
+
+void SDL_FlushEvents(Uint32 lo, Uint32 hi) {
+    int n = g_qlen;
+    for (int i = 0; i < n; i++) {
+        SDL_Event ev = g_queue[g_qhead];
+        g_qhead = (g_qhead + 1) % QUEUE;
+        g_qlen--;
+        if (ev.type < lo || ev.type > hi) SDL_PushEvent(&ev);
+    }
+}
+
+bool SDL_AddEventWatch(SDL_EventFilter f, void *u) { return true; }
+const bool *SDL_GetKeyboardState(int *n) { if (n) *n = SDL_SCANCODE_COUNT; return g_keys; }
+SDL_Keymod SDL_GetModState(void) { return g_mod; }
+void SDL_SetModState(SDL_Keymod m) { g_mod = m; }
+SDL_MouseButtonFlags SDL_GetMouseState(float *x, float *y) { if (x) *x = g_mx; if (y) *y = g_my; return g_buttons; }
+void SDL_WarpMouseInWindow(SDL_Window *w, float x, float y) { g_mx = x; g_my = y; }
+
+static const struct { SDL_Keycode k; SDL_Scancode sc; const char *n; } NAMES[] = {
+    { SDLK_RETURN, SDL_SCANCODE_RETURN, "Return" }, { SDLK_ESCAPE, SDL_SCANCODE_ESCAPE, "Escape" },
+    { SDLK_BACKSPACE, SDL_SCANCODE_BACKSPACE, "Backspace" }, { SDLK_TAB, SDL_SCANCODE_TAB, "Tab" },
+    { SDLK_SPACE, SDL_SCANCODE_SPACE, "Space" }, { SDLK_LSHIFT, SDL_SCANCODE_LSHIFT, "Left Shift" },
+    { SDLK_LCTRL, SDL_SCANCODE_LCTRL, "Left Ctrl" }, { SDLK_LALT, SDL_SCANCODE_LALT, "Left Alt" },
+    { SDLK_UP, SDL_SCANCODE_UP, "Up" }, { SDLK_DOWN, SDL_SCANCODE_DOWN, "Down" },
+    { SDLK_LEFT, SDL_SCANCODE_LEFT, "Left" }, { SDLK_RIGHT, SDL_SCANCODE_RIGHT, "Right" },
+};
+
+SDL_Scancode SDL_GetScancodeFromKey(SDL_Keycode k, SDL_Keymod *m) {
+    if (k >= SDLK_A && k <= SDLK_Z) return (SDL_Scancode)(SDL_SCANCODE_A + (k - SDLK_A));
+    if (k >= SDLK_1 && k <= SDLK_9) return (SDL_Scancode)(SDL_SCANCODE_1 + (k - SDLK_1));
+    if (k == SDLK_0) return SDL_SCANCODE_0;
+    if (k >= SDLK_F1 && k <= SDLK_F12) return (SDL_Scancode)(SDL_SCANCODE_F1 + (k - SDLK_F1));
+    for (size_t i = 0; i < sizeof NAMES / sizeof *NAMES; i++) if (NAMES[i].k == k) return NAMES[i].sc;
+    return SDL_SCANCODE_UNKNOWN;
+}
+
+const char *SDL_GetKeyName(SDL_Keycode k) {
+    static char b[8];
+    if (k >= SDLK_F1 && k <= SDLK_F12) { snprintf(b, sizeof b, "F%d", (int)(k - SDLK_F1) + 1); return b; }
+    for (size_t i = 0; i < sizeof NAMES / sizeof *NAMES; i++) if (NAMES[i].k == k) return NAMES[i].n;
+    if (k > 32 && k < 127) { b[0] = (char)(k >= 'a' && k <= 'z' ? k - 32 : k); b[1] = 0; return b; }
+    return "";
+}
+
+SDL_Keycode SDL_GetKeyFromName(const char *n) {
+    for (size_t i = 0; i < sizeof NAMES / sizeof *NAMES; i++) if (!strcasecmp(NAMES[i].n, n)) return NAMES[i].k;
+    if (n[0] && !n[1]) return (SDL_Keycode)(n[0] >= 'A' && n[0] <= 'Z' ? n[0] + 32 : n[0]);
+    if ((n[0] == 'F' || n[0] == 'f') && atoi(n + 1) >= 1 && atoi(n + 1) <= 12) return SDLK_F1 + (SDL_Keycode)(atoi(n + 1) - 1);
+    return SDLK_UNKNOWN;
+}
+
+/* Text: the system's keyboard, once, when the game starts to take it. */
+static bool g_text;
+bool SDL_TextInputActive(SDL_Window *w) { return g_text; }
+bool SDL_StopTextInput(SDL_Window *w) { g_text = false; return true; }
+bool SDL_StartTextInput(SDL_Window *w) {
+    static char buf[32];
+    SwkbdState kb;
+    if (g_text) return true;
+    g_text = true;
+    buf[0] = 0;
+    swkbdInit(&kb, SWKBD_TYPE_WESTERN, 2, 12);
+    swkbdSetValidation(&kb, SWKBD_NOTEMPTY_NOTBLANK, 0, 0);
+    if (swkbdInputText(&kb, buf, sizeof buf) == SWKBD_BUTTON_CONFIRM) {
+        SDL_Event ev;
+        SDL_zero(ev);
+        ev.type = SDL_EVENT_TEXT_INPUT;
+        ev.text.text = buf;
+        SDL_PushEvent(&ev);
+    }
+    return true;
+}
+bool SDL_HasClipboardText(void) { return false; }
+char *SDL_GetClipboardText(void) { return calloc(1, 1); }
+
+/* ---- The picture ---- */
+
+bool SDL_CreateWindowAndRenderer(const char *t, int w, int h, SDL_WindowFlags f, SDL_Window **win, SDL_Renderer **ren) {
+    *win = &g_window;
+    *ren = &g_renderer;
+    return true;
+}
+SDL_Texture *SDL_CreateTexture(SDL_Renderer *r, SDL_PixelFormat f, SDL_TextureAccess a, int w, int h) {
+    g_texture.w = w;
+    g_texture.h = h;
+    return &g_texture;
+}
+void SDL_DestroyTexture(SDL_Texture *t) {}
+void SDL_DestroyRenderer(SDL_Renderer *r) {}
+void SDL_DestroyWindow(SDL_Window *w) {}
+bool SDL_UpdateTexture(SDL_Texture *t, const SDL_Rect *r, const void *px, int pitch) { return true; }
+bool SDL_RenderClear(SDL_Renderer *r) { return true; }
+bool SDL_RenderTexture(SDL_Renderer *r, SDL_Texture *t, const SDL_FRect *a, const SDL_FRect *b) { return true; }
+bool SDL_SetTextureScaleMode(SDL_Texture *t, SDL_ScaleMode m) { return true; }
+bool SDL_SetRenderLogicalPresentation(SDL_Renderer *r, int w, int h, SDL_RendererLogicalPresentation m) { return true; }
+bool SDL_SetRenderVSync(SDL_Renderer *r, int v) { return true; }
+bool SDL_SetWindowFullscreen(SDL_Window *w, bool f) { return true; }
+bool SDL_SetWindowSize(SDL_Window *w, int a, int b) { return true; }
+bool SDL_SetWindowTitle(SDL_Window *w, const char *t) { return true; }
+bool SDL_HideCursor(void) { return true; }
+bool SDL_ShowCursor(void) { return true; }
+bool SDL_RenderCoordinatesFromWindow(SDL_Renderer *r, float wx, float wy, float *x, float *y) { *x = wx; *y = wy; return true; }
+bool SDL_RenderCoordinatesToWindow(SDL_Renderer *r, float x, float y, float *wx, float *wy) { *wx = x; *wy = y; return true; }
+
+/* What a picture costs, once a second into log.txt. */
+static void note_cost(void) {
+    static u64 last, busy, busy_max;
+    static int n;
+    u64 now = svcGetSystemTick(), b = (u64)(C3D_GetProcessingTime() * CPU_TICKS_PER_MSEC); /* from the first quad to the hand-over */
+    busy += b;
+    if (b > busy_max) busy_max = b;
+    n++;
+    if (now - last > SYSCLOCK_ARM11 * 2ull && n) {
+        gpu_stats g;
+        sf_upd_stats u;
+        gpu_get_stats(&g);
+        sf_upd_stream_stats(&u);
+        fprintf(stderr, "cost: %d pictures in %.1f s, cpu %.1f ms (worst %.1f), gpu %.1f; %d quads %d batches %d new %d dropped, "
+                "%d pages %d emptied; heap %.1f MB pixels %.1f linear free %.1f, %ld reads %ld errors\n",
+                n, (double)(now - last) / SYSCLOCK_ARM11, (double)busy / n / CPU_TICKS_PER_MSEC, (double)busy_max / CPU_TICKS_PER_MSEC,
+                (double)C3D_GetDrawingTime(), g.quads, g.batches, g.uploads, g.dropped, g.pages, g.evictions,
+                (double)mallinfo().uordblks / 1048576.0, (double)u.bytes / 1048576.0, (double)linearSpaceFree() / 1048576.0, u.reads, u.errors);
+        last = now;
+        n = 0;
+        busy = busy_max = 0;
+    }
+}
+
+bool SDL_RenderPresent(SDL_Renderer *r) {
+    /* the player stands at (320, 240): the top screen shows the 640 x 384 around it */
+    gpu_present(0, 48, 640, 384, 1);
+    note_cost();
+    sf_upd_trim();
+    g_scanned = 0;
+    return true;
+}
+
+/* ---- Threads: the game's are for wide zoomed-out views only ---- */
+
+int SDL_GetNumLogicalCPUCores(void) { return 1; }
+SDL_Semaphore *SDL_CreateSemaphore(Uint32 v) { return NULL; }
+void SDL_WaitSemaphore(SDL_Semaphore *s) {}
+void SDL_SignalSemaphore(SDL_Semaphore *s) {}
+SDL_Thread *SDL_CreateThreadRuntime(SDL_ThreadFunction f, const char *n, void *d, SDL_FunctionPointer a, SDL_FunctionPointer b) { return NULL; }
+void SDL_DetachThread(SDL_Thread *t) {}
+int SDL_AddAtomicInt(SDL_AtomicInt *a, int v) { return __atomic_fetch_add(&a->value, v, __ATOMIC_SEQ_CST); }
+int SDL_SetAtomicInt(SDL_AtomicInt *a, int v) { return __atomic_exchange_n(&a->value, v, __ATOMIC_SEQ_CST); }
+int SDL_GetAtomicInt(SDL_AtomicInt *a) { return __atomic_load_n(&a->value, __ATOMIC_SEQ_CST); }
+
+/* ---- Files and the rest ---- */
+
+bool SDL_GetPathInfo(const char *p, SDL_PathInfo *i) { struct stat st; return stat(p, &st) == 0; }
+bool SDL_CreateDirectory(const char *p) { return mkdir(p, 0777) == 0; }
+bool SDL_RemovePath(const char *p) { return remove(p) == 0 || rmdir(p) == 0; }
+bool SDL_RenamePath(const char *a, const char *b) { return rename(a, b) == 0; }
+bool SDL_EnumerateDirectory(const char *p, SDL_EnumerateDirectoryCallback cb, void *u) { return false; }
+char *SDL_GetPrefPath(const char *org, const char *app) { return strdup(ROOT "/"); }
+const char *SDL_GetBasePath(void) { return ROOT "/"; }
+void SDL_ShowOpenFolderDialog(SDL_DialogFileCallback cb, void *u, SDL_Window *w, const char *d, bool m) { cb(u, NULL, -1); }
+bool SDL_ShowSimpleMessageBox(SDL_MessageBoxFlags f, const char *t, const char *m, SDL_Window *w) {
+    errorConf e;
+    fprintf(stderr, "%s: %s\n", t, m);
+    errorInit(&e, ERROR_TEXT_WORD_WRAP, CFG_LANGUAGE_EN);
+    errorText(&e, m);
+    errorDisp(&e);
+    return true;
+}
+bool SDL_ShowMessageBox(const SDL_MessageBoxData *d, int *hit) { *hit = 0; return SDL_ShowSimpleMessageBox(0, d->title, d->message, NULL); }
+bool SDL_SetHint(const char *n, const char *v) { return true; }
+const char *SDL_GetError(void) { return ""; }
+void SDL_free(void *p) { free(p); }
+int SDL_strcasecmp(const char *a, const char *b) { return strcasecmp(a, b); }
+SDL_Surface *SDL_CreateSurfaceFrom(int w, int h, SDL_PixelFormat f, void *px, int pitch) { return NULL; }
+void SDL_DestroySurface(SDL_Surface *s) {}
+bool SDL_SavePNG(SDL_Surface *s, const char *f) { return false; }
+
+/* ---- Sound: every stream mixed into one ndsp channel ---- */
+
+enum { RATE = 32000, FRAMES = 1024, CHUNKS = 8 };
+struct SDL_AudioStream {
+    SDL_AudioStream *next;
+    SDL_AudioSpec spec;
+    struct { const uint8_t *p; int len; } q[CHUNKS]; /* the clips themselves: they outlive their stream's use of them */
+    int nq, at;          /* bytes taken of q[0] */
+    uint32_t frac;       /* 16.16 between two frames */
+    int gain;            /* of 256 */
+    int bound;
+    SDL_AudioStreamCallback get;
+    void *ud;
+};
+static SDL_AudioStream *g_streams;
+static RecursiveLock g_alock;
+static ndspWaveBuf g_wave[2];
+static int16_t *g_pcm;
+static Thread g_mixer;
+static volatile int g_mix_on;
+static LightEvent g_mix_go;
+static int g_dev_gain = 256, g_dev_paused, g_have_dsp;
+
+static void mix_one(SDL_AudioStream *st, int32_t *out) {
+    const int wide = st->spec.format == SDL_AUDIO_S16, ch = st->spec.channels, size = (wide ? 2 : 1) * ch;
+    const uint32_t step = (uint32_t)(((uint64_t)st->spec.freq << 16) / RATE);
+    const int gain = st->gain * g_dev_gain >> 8;
+    for (int i = 0; i < FRAMES; i++) {
+        while (st->nq && st->at + size > st->q[0].len) {
+            st->at -= st->q[0].len;
+            if (st->at < 0) st->at = 0;
+            memmove(st->q, st->q + 1, (size_t)--st->nq * sizeof *st->q);
+        }
+        if (!st->nq) return;
+        const uint8_t *p = st->q[0].p + st->at;
+        int l = wide ? (int16_t)(p[0] | p[1] << 8) : (p[0] - 128) << 8;
+        int r = ch == 1 ? l : wide ? (int16_t)(p[2] | p[3] << 8) : (p[1] - 128) << 8;
+        out[2 * i] += l * gain >> 8;
+        out[2 * i + 1] += r * gain >> 8;
+        st->frac += step;
+        st->at += (int)(st->frac >> 16) * size;
+        st->frac &= 0xFFFF;
+    }
+}
+
+static void mixer(void *arg) {
+    static int32_t sum[FRAMES * 2];
+    while (g_mix_on) {
+        for (int k = 0; k < 2; k++) {
+            if (g_wave[k].status != NDSP_WBUF_DONE && g_wave[k].status != NDSP_WBUF_FREE) continue;
+            memset(sum, 0, sizeof sum);
+            RecursiveLock_Lock(&g_alock);
+            for (SDL_AudioStream *st = g_dev_paused ? NULL : g_streams; st; st = st->next) {
+                if (!st->bound) continue;
+                if (st->get) st->get(st->ud, st, 0, 0);
+                if (st->nq) mix_one(st, sum);
+            }
+            RecursiveLock_Unlock(&g_alock);
+            int16_t *o = g_pcm + k * FRAMES * 2;
+            for (int i = 0; i < FRAMES * 2; i++) o[i] = (int16_t)(sum[i] > 32767 ? 32767 : sum[i] < -32768 ? -32768 : sum[i]);
+            DSP_FlushDataCache(o, FRAMES * 4);
+            g_wave[k].data_vaddr = o;
+            g_wave[k].nsamples = FRAMES;
+            ndspChnWaveBufAdd(0, &g_wave[k]);
+        }
+        LightEvent_Wait(&g_mix_go);
+    }
+}
+static void mix_wake(void *arg) { LightEvent_Signal(&g_mix_go); }
+
+SDL_AudioDeviceID SDL_OpenAudioDevice(SDL_AudioDeviceID id, const SDL_AudioSpec *spec) {
+    float vol[12] = { 1.0f, 1.0f };
+    if (g_have_dsp) return 1;
+    if (R_FAILED(ndspInit())) { fprintf(stderr, "no sound: is sdmc:/3ds/dspfirm.cdc there?\n"); return 0; }
+    g_pcm = linearAlloc(FRAMES * 4 * 2);
+    if (!g_pcm) { ndspExit(); return 0; }
+    ndspSetOutputMode(NDSP_OUTPUT_STEREO);
+    ndspChnReset(0);
+    ndspChnSetInterp(0, NDSP_INTERP_LINEAR);
+    ndspChnSetRate(0, RATE);
+    ndspChnSetFormat(0, NDSP_FORMAT_STEREO_PCM16);
+    ndspChnSetMix(0, vol);
+    memset(g_wave, 0, sizeof g_wave);
+    LightEvent_Init(&g_mix_go, RESET_ONESHOT);
+    ndspSetCallback(mix_wake, NULL);
+    g_mix_on = 1;
+    s32 prio = 0x30;
+    svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
+    g_mixer = threadCreate(mixer, NULL, 16 * 1024, prio - 1, g_new ? 2 : -2, false); /* a New one's third core */
+    if (!g_mixer) g_mixer = threadCreate(mixer, NULL, 16 * 1024, prio - 1, -2, false);
+    g_have_dsp = 1;
+    return 1;
+}
+void SDL_CloseAudioDevice(SDL_AudioDeviceID d) {
+    if (!g_have_dsp) return;
+    g_mix_on = 0;
+    LightEvent_Signal(&g_mix_go);
+    if (g_mixer) { threadJoin(g_mixer, U64_MAX); threadFree(g_mixer); g_mixer = NULL; }
+    ndspExit();
+    linearFree(g_pcm);
+    g_have_dsp = 0;
+}
+bool SDL_PauseAudioDevice(SDL_AudioDeviceID d) { g_dev_paused = 1; return true; }
+bool SDL_ResumeAudioDevice(SDL_AudioDeviceID d) { g_dev_paused = 0; return true; }
+bool SDL_SetAudioDeviceGain(SDL_AudioDeviceID d, float g) { g_dev_gain = (int)(g * 256.0f); return true; }
+const char *SDL_GetCurrentAudioDriver(void) { return "ndsp"; }
+
+SDL_AudioStream *SDL_CreateAudioStream(const SDL_AudioSpec *a, const SDL_AudioSpec *b) {
+    SDL_AudioStream *st = calloc(1, sizeof *st);
+    if (!st) return NULL;
+    st->spec = *a;
+    st->gain = 256;
+    RecursiveLock_Lock(&g_alock);
+    st->next = g_streams;
+    g_streams = st;
+    RecursiveLock_Unlock(&g_alock);
+    return st;
+}
+void SDL_DestroyAudioStream(SDL_AudioStream *st) {
+    if (!st) return;
+    RecursiveLock_Lock(&g_alock);
+    for (SDL_AudioStream **p = &g_streams; *p; p = &(*p)->next)
+        if (*p == st) { *p = st->next; break; }
+    RecursiveLock_Unlock(&g_alock);
+    free(st);
+}
+bool SDL_BindAudioStream(SDL_AudioDeviceID d, SDL_AudioStream *st) { st->bound = 1; return true; }
+bool SDL_LockAudioStream(SDL_AudioStream *st) { RecursiveLock_Lock(&g_alock); return true; }
+bool SDL_UnlockAudioStream(SDL_AudioStream *st) { RecursiveLock_Unlock(&g_alock); return true; }
+bool SDL_SetAudioStreamGain(SDL_AudioStream *st, float g) { st->gain = (int)(g * 256.0f); return true; }
+bool SDL_SetAudioStreamGetCallback(SDL_AudioStream *st, SDL_AudioStreamCallback cb, void *ud) {
+    RecursiveLock_Lock(&g_alock);
+    st->get = cb;
+    st->ud = ud;
+    RecursiveLock_Unlock(&g_alock);
+    return true;
+}
+bool SDL_ClearAudioStream(SDL_AudioStream *st) {
+    RecursiveLock_Lock(&g_alock);
+    st->nq = st->at = 0;
+    st->frac = 0;
+    RecursiveLock_Unlock(&g_alock);
+    return true;
+}
+bool SDL_FlushAudioStream(SDL_AudioStream *st) { return true; }
+bool SDL_PutAudioStreamData(SDL_AudioStream *st, const void *p, int len) {
+    bool ok = false;
+    RecursiveLock_Lock(&g_alock);
+    if (st->nq < CHUNKS) {
+        st->q[st->nq].p = p;
+        st->q[st->nq++].len = len;
+        ok = true;
+    }
+    RecursiveLock_Unlock(&g_alock);
+    return ok;
+}
+int SDL_GetAudioStreamQueued(SDL_AudioStream *st) {
+    int n = 0;
+    RecursiveLock_Lock(&g_alock);
+    for (int i = 0; i < st->nq; i++) n += st->q[i].len;
+    n -= st->nq ? st->at : 0;
+    RecursiveLock_Unlock(&g_alock);
+    return n > 0 ? n : 0;
+}
+int SDL_GetAudioStreamAvailable(SDL_AudioStream *st) { return SDL_GetAudioStreamQueued(st); }
+
+/* ---- Start and end ---- */
+
+bool SDL_Init(SDL_InitFlags f) { return true; }
+void SDL_Quit(void) {}
+
+static char g_args[512];
+int SDL_RunApp(int argc, char **argv, int (*fn)(int, char **), void *reserved) {
+    static char *av[32] = { "sfplay" };
+    int n = 1;
+    APT_CheckNew3DS(&g_new);
+    osSetSpeedupEnable(g_new);
+    gfxInitDefault();
+    mkdir("sdmc:/3ds", 0777);
+    mkdir(ROOT, 0777);
+    chdir(ROOT);
+    freopen(ROOT "/log.txt", "w", stderr);
+    setvbuf(stderr, NULL, _IOLBF, 1024);
+    RecursiveLock_Init(&g_alock);
+    /* the first model gives the program 64 MB in all; a New one can keep more of what it has read */
+    sf_upd_stream(g_new ? 16 * 1024 * 1024 : 4 * 1024 * 1024);
+    if (gpu_init(g_new ? 8 : 4, 1)) {
+        SDL_ShowSimpleMessageBox(0, "OpenFlare", "The GPU could not be set up.", NULL);
+        gfxExit();
+        return 1;
+    }
+    struct stat st;
+    if (stat(GAMEDIR "/System", &st) != 0) {
+        SDL_ShowSimpleMessageBox(0, "OpenFlare", "Copy the game's folder to the SD card first:\n\n/3ds/openflare/ShadowFlare", NULL);
+        gpu_exit();
+        gfxExit();
+        return 1;
+    }
+    FILE *f = fopen(ROOT "/args.txt", "r"); /* for tests: the command line's words, after the program's name */
+    if (f) {
+        g_args[fread(g_args, 1, sizeof g_args - 1, f)] = 0;
+        fclose(f);
+        for (char *t = strtok(g_args, " \r\n"); t && n < 30; t = strtok(NULL, " \r\n")) av[n++] = t;
+    } else {
+        av[n++] = "--title";
+        av[n++] = "--fps";
+        av[n++] = "0";
+        av[n++] = GAMEDIR;
+    }
+    fprintf(stderr, "OpenFlare on a %s model\n", g_new ? "New" : "first");
+    int rc = fn(n, av);
+    fprintf(stderr, "ended: %d\n", rc);
+    gpu_exit();
+    gfxExit();
+    return rc;
+}

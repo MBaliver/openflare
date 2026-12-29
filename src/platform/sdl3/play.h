@@ -879,7 +879,9 @@ typedef struct sf_game {
  * map's edge (OpenFlare's own); off, it is the engine's scroll: the player's pixel minus the screen point he
  * stands on, no clamp, no easing (cam.h). */
 typedef struct {
-    int objects, shadow, darkness, range, prio[5], range_box, save_image, sfx_mix;
+    int objects, shadow, darkness, range;
+    int32_t prio[5];
+    int range_box, save_image, sfx_mix;
     int dbl_click, end_credits, usable_hint, belt_press, smooth_cam;
     int fixed_walk;
     int bg_sound, close_btn;
@@ -917,7 +919,11 @@ enum { PK_ENEMY, PK_OBJ, PK_ITEM, PK_PEOPLE, PK_COMPANION };
 /* full: the screen mode now; start_full: "Screen Mode at Start" (the ESC window's first row, SFlare.Cfg field 0) */
 typedef struct { int full, aspect, scale, start_full; } video_cfg;
 
+#ifdef __3DS__
+static const int ASPECT_W[4] = { 640, 640, 640, 640 }; /* two screens: see src/platform/3ds/gpu.h */
+#else
 static const int ASPECT_W[4] = { 640, 768, 854, 1138 };
+#endif
 
 enum { PLAYER_NLAYERS = 32 };
 
@@ -1452,7 +1458,7 @@ int gold_prompt_open(sf_inv *inv, int i, int mx, int my);
 void gold_prompt_text(sf_inv *inv, const char *txt);
 void gold_prompt_key(sf_inv *inv, sf_audio *au, SDL_Keycode key);
 int inv_swap_weapon_set(sf_inv *inv, sf_audio *au, int target_set);
-int opt_prio_ok(const int *p);
+int opt_prio_ok(const int32_t *p);
 void opt_prio_click(play_opt *o, int pos);
 /* A function render_frame runs just before the bar is drawn (the original draws the bar over the map and the
  * full-screen windows as well); NULL for none. */
