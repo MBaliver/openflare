@@ -141,7 +141,7 @@ original engine's behaviour. Decompiler output is studied, never pasted.
 
 ## Licence
 
-GPL-3.0, see `LICENSE`. The releases carry SDL3, under its own zlib licence. *ShadowFlare* and its data belong to their
+Copyright (C) 2026 [MBaliver](https://github.com/MBaliver). GPL-3.0, see `LICENSE`. The releases carry SDL3, under its own zlib licence. *ShadowFlare* and its data belong to their
 owners; this project is not affiliated with them.
 
 ## 3DS (first stage)
