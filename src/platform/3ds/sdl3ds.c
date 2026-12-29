@@ -350,6 +350,7 @@ bool SDL_RenderCoordinatesToWindow(SDL_Renderer *r, float x, float y, float *wx,
 /* What a picture costs, once a second into log.txt. */
 static void note_cost(void) {
     static u64 last, busy, busy_max;
+    if (!last) last = svcGetSystemTick() - SYSCLOCK_ARM11 * 3ull;
     static int n;
     u64 now = svcGetSystemTick(), b = (u64)(C3D_GetProcessingTime() * CPU_TICKS_PER_MSEC); /* from the first quad to the hand-over */
     busy += b;
@@ -360,9 +361,9 @@ static void note_cost(void) {
         sf_upd_stats u;
         gpu_get_stats(&g);
         sf_upd_stream_stats(&u);
-        fprintf(stderr, "cost: %d pictures in %.1f s, cpu %.1f ms (worst %.1f), gpu %.1f; %d quads %d batches %d new %d dropped, "
+        fprintf(stderr, "%.1f s: %d pictures in %.1f s, cpu %.1f ms (worst %.1f), gpu %.1f; %d quads %d batches %d new %d dropped, "
                 "%d pages %d emptied; heap %.1f MB pixels %.1f linear free %.1f, %ld reads %ld errors\n",
-                n, (double)(now - last) / SYSCLOCK_ARM11, (double)busy / n / CPU_TICKS_PER_MSEC, (double)busy_max / CPU_TICKS_PER_MSEC,
+                (double)SDL_GetTicks() / 1000.0, n, (double)(now - last) / SYSCLOCK_ARM11, (double)busy / n / CPU_TICKS_PER_MSEC, (double)busy_max / CPU_TICKS_PER_MSEC,
                 (double)C3D_GetDrawingTime(), g.quads, g.batches, g.uploads, g.dropped, g.pages, g.evictions,
                 (double)mallinfo().uordblks / 1048576.0, (double)u.bytes / 1048576.0, (double)linearSpaceFree() / 1048576.0, u.reads, u.errors);
         last = now;
@@ -596,8 +597,8 @@ static char g_args[512];
 int SDL_RunApp(int argc, char **argv, int (*fn)(int, char **), void *reserved) {
     static char *av[32] = { "sfplay" };
     int n = 1;
+    SDL_GetTicks(); /* the clock starts here */
     APT_CheckNew3DS(&g_new);
-    osSetSpeedupEnable(g_new);
     gfxInitDefault();
     mkdir("sdmc:/3ds", 0777);
     mkdir(ROOT, 0777);
@@ -605,6 +606,21 @@ int SDL_RunApp(int argc, char **argv, int (*fn)(int, char **), void *reserved) {
     freopen(ROOT "/log.txt", "w", stderr);
     setvbuf(stderr, NULL, _IOLBF, 1024);
     RecursiveLock_Init(&g_alock);
+    FILE *f = fopen(ROOT "/args.txt", "r"); /* for tests: the command line's words, after the program's name */
+    if (f) {
+        g_args[fread(g_args, 1, sizeof g_args - 1, f)] = 0;
+        fclose(f);
+        for (char *t = strtok(g_args, " \r\n"); t && n < 30; t = strtok(NULL, " \r\n")) {
+            if (strcmp(t, "--first-model")) av[n++] = t;
+            else g_new = false; /* the slow clock and the small caches on a New one */
+        }
+    } else {
+        av[n++] = "--title";
+        av[n++] = "--fps";
+        av[n++] = "0";
+        av[n++] = GAMEDIR;
+    }
+    osSetSpeedupEnable(g_new);
     /* the first model gives the program 64 MB in all; a New one can keep more of what it has read */
     sf_upd_stream(g_new ? 16 * 1024 * 1024 : 4 * 1024 * 1024);
     if (gpu_init(g_new ? 8 : 4, 1)) {
@@ -618,17 +634,6 @@ int SDL_RunApp(int argc, char **argv, int (*fn)(int, char **), void *reserved) {
         gpu_exit();
         gfxExit();
         return 1;
-    }
-    FILE *f = fopen(ROOT "/args.txt", "r"); /* for tests: the command line's words, after the program's name */
-    if (f) {
-        g_args[fread(g_args, 1, sizeof g_args - 1, f)] = 0;
-        fclose(f);
-        for (char *t = strtok(g_args, " \r\n"); t && n < 30; t = strtok(NULL, " \r\n")) av[n++] = t;
-    } else {
-        av[n++] = "--title";
-        av[n++] = "--fps";
-        av[n++] = "0";
-        av[n++] = GAMEDIR;
     }
     fprintf(stderr, "OpenFlare on a %s model\n", g_new ? "New" : "first");
     int rc = fn(n, av);

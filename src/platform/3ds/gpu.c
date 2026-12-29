@@ -33,6 +33,7 @@ typedef struct {
     uint32_t used;       /* the picture that used it last */
     shelf shelves[MAX_SHELVES];
     int nshelves, bottom;
+    int dirty0, dirty1;  /* rows of tiles written since the last flush */
 } page;
 
 typedef struct {
@@ -147,17 +148,36 @@ static void upload(const sf_quad *q, page *pg, int px, int py, int mask) {
         }
         if (!nokey) lut[0] = 0;
     }
+    static uint8_t line[PAGE]; /* a row's indices, with the border's */
+    static uint16_t xs[PAGE];  /* where each column is inside a row of tiles */
     uint16_t *data = pg->tex.data;
+    const int w = p->w + 2;
+    for (int x = 0; x < w; x++) xs[x] = (uint16_t)(((px + x) >> 3) * 64 + morton((uint32_t)(px + x), 0));
     for (int y = -1; y <= p->h; y++) {
-        int sy = y < 0 ? 0 : y >= p->h ? p->h - 1 : y, ty = py + 1 + y;
-        for (int x = -1; x <= p->w; x++) {
-            int sx = x < 0 ? 0 : x >= p->w ? p->w - 1 : x, tx = px + 1 + x;
-            data[((ty >> 3) * (PAGE / 8) + (tx >> 3)) * 64 + morton((uint32_t)tx, (uint32_t)ty)] = lut[sf_part_pixel(p, sx, sy)];
+        const int ty = py + 1 + y;
+        uint16_t *to = data + (ty >> 3) * PAGE * 8 + morton(0, (uint32_t)ty);
+        if (y != 0 && y < p->h) { /* the border's rows repeat the ones beside them: still in `line` */
+            const int sy = y < 0 ? 0 : y;
+            if (p->bpp == 8) memcpy(line + 1, p->pixels + (long)(p->h - 1 - sy) * p->stride, (size_t)p->w); /* bottom-up */
+            else for (int x = 0; x < p->w; x++) line[x + 1] = (uint8_t)sf_part_pixel(p, x, sy);
         }
+        line[0] = line[1];
+        line[w - 1] = line[w - 2];
+        for (int x = 0; x < w; x++) to[xs[x]] = lut[line[x]];
     }
-    /* whole rows of tiles: the pieces beside it are flushed again, which costs little */
-    int t0 = py >> 3, t1 = (py + p->h + 1) >> 3;
-    GSPGPU_FlushDataCache(data + t0 * PAGE * 8, (u32)(t1 - t0 + 1) * PAGE * 8 * 2);
+    const int t0 = py >> 3, t1 = (py + p->h + 1) >> 3; /* rows of tiles, flushed together when the picture is shown */
+    if (pg->dirty0 > t0) pg->dirty0 = t0;
+    if (pg->dirty1 < t1) pg->dirty1 = t1;
+}
+
+static void pages_flush(void) {
+    for (int i = 0; i < g_npages; i++) {
+        page *p = &g_page[i];
+        if (p->dirty1 >= p->dirty0)
+            GSPGPU_FlushDataCache((uint16_t *)p->tex.data + p->dirty0 * PAGE * 8, (u32)(p->dirty1 - p->dirty0 + 1) * PAGE * 8 * 2);
+        p->dirty0 = PAGE;
+        p->dirty1 = -1;
+    }
 }
 
 /* Where `key` is, or a slot for it with *hit = 0. */
@@ -441,6 +461,7 @@ void gpu_bottom(int x, int y, int w, int h) {
 void gpu_present(int view_x, int view_y, int view_w, int view_h, int world_seen) {
     if (g_stopped) { g_open_picture = 0; return; }
     picture_open();
+    pages_flush();
     GSPGPU_FlushDataCache(g_vbuf[g_vcur], (u32)g_nverts * sizeof(vertex));
     C3D_BindProgram(&g_prog);
     C3D_SetAttrInfo(&g_attr);

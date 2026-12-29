@@ -25,34 +25,25 @@ int sf_lz_header(const uint8_t *src, size_t len, uint32_t *out_size, uint32_t *p
 }
 
 long sf_lz_decode(const uint8_t *src, size_t src_len, uint8_t *dst, size_t dst_len) {
-    uint8_t ring[4096];
-    unsigned r = 0xFEE;
     size_t in = 0, out = 0;
 
-    memset(ring, 0, sizeof ring);
+    /* The ring is the last 4096 bytes written, so they are taken from dst; before the start they are 0. */
     while (in < src_len) {
         unsigned flags = src[in++];
         for (unsigned bit = 0x80; bit; bit >>= 1) {
             if (!(flags & bit)) {
                 if (in >= src_len) return (long)out;
-                uint8_t c = src[in++];
                 if (out >= dst_len) return -1;
-                dst[out++] = c;
-                ring[r] = c;
-                r = (r + 1) & 0xFFF;
+                dst[out++] = src[in++];
             } else {
                 if (in + 2 > src_len) return (long)out;
                 unsigned b0 = src[in], b1 = src[in + 1];
                 in += 2;
                 unsigned pos = b0 | (b1 & 0xF0) << 4;
                 unsigned n = (b1 & 0x0F) + 3;
-                for (unsigned k = 0; k < n; k++) {
-                    uint8_t c = ring[(pos + k) & 0xFFF];
-                    if (out >= dst_len) return -1;
-                    dst[out++] = c;
-                    ring[r] = c;
-                    r = (r + 1) & 0xFFF;
-                }
+                size_t back = ((0xFEE + out - pos - 1) & 0xFFF) + 1;
+                if (n > dst_len - out) return -1;
+                for (; n; n--, out++) dst[out] = out >= back ? dst[out - back] : 0;
             }
         }
     }
