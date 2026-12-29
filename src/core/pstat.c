@@ -1,4 +1,5 @@
 #include "pstat.h"
+#include "geom.h"
 
 #include <limits.h>
 #include <math.h>
@@ -94,17 +95,6 @@ static int32_t add_pct(int32_t v, int32_t pct) {
 static int32_t tbl(const sf_tbd *tbd, int no, int row, int col, int32_t fallback) {
     const sf_tbd_table *t = tbd ? sf_tbd_find(tbd, no) : NULL;
     return t ? sf_tbd_get_int(t, row, col, fallback) : fallback;
-}
-
-static uint64_t isqrt64(uint64_t v) {
-    uint64_t r = 0, bit = (uint64_t)1 << 62;
-    while (bit > v) bit >>= 2;
-    while (bit) {
-        if (v >= r + bit) { v -= r + bit; r = (r >> 1) + bit; }
-        else r >>= 1;
-        bit >>= 2;
-    }
-    return r;
 }
 
 /* Slot of a class in the growth and spell-point tables, or -1. */
@@ -498,7 +488,7 @@ int sf_pstat_align_shift(int32_t stats[SF_PSTAT_NSTATS], int pole, int32_t step)
         stats[SF_PS_ALIGN_X] = stats[SF_PS_ALIGN_Y] = 0;
     } else if (pole >= 0 && pole < SF_PSTAT_NAFFINITY && step > 0) {
         int64_t dx = (int64_t)POLE[pole][0] - x0, dy = (int64_t)POLE[pole][1] - y0;
-        int64_t dist = (int64_t)isqrt64((uint64_t)(dx * dx) + (uint64_t)(dy * dy));
+        int64_t dist = (int64_t)sf_geom_hypot((double)dx, (double)dy);
         if (dist <= step) { /* close enough: onto the pole */
             stats[SF_PS_ALIGN_X] = POLE[pole][0];
             stats[SF_PS_ALIGN_Y] = POLE[pole][1];
@@ -692,7 +682,7 @@ void sf_pstat_affinity(int32_t out[SF_PSTAT_NAFFINITY], const int32_t stats[SF_P
     for (int i = 0; i < SF_PSTAT_NAFFINITY; i++) {
         int64_t dx = (int64_t)POLE[i][0] - stats[SF_PS_ALIGN_X];
         int64_t dy = (int64_t)POLE[i][1] - stats[SF_PS_ALIGN_Y];
-        int64_t dist = (int64_t)isqrt64((uint64_t)(dx * dx) + (uint64_t)(dy * dy));
+        int64_t dist = (int64_t)sf_geom_hypot((double)dx, (double)dy);
         int64_t v = (20000 - dist) / 2000;
 
         for (int slot = 0; equip && slot < SF_EQUIP_ALT_WEAPON; slot++) {

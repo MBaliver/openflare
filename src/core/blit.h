@@ -154,6 +154,9 @@ typedef struct {
  * [x0..x1] x [y0..y1], both edges included? The map pixel (cam_x, cam_y) is at the screen's
  * top-left. An object whose pattern has no build rect is never picked. */
 int sf_actor_pick(const sf_actor *a, int cam_x, int cam_y, int x0, int y0, int x1, int y1);
+/* The world's part of the screen (left, top, right, bottom, the edges in): a layer whose picture lies wholly outside
+ * never becomes a screen object (`CheckClip` 0x100055e0 in `SetObject`), so it cannot be picked. NULL = no such limit. */
+void sf_pick_view(const int view[4]);
 /* 0 = no pixel in the box, 1 = one, 2 = and the layer the engine keeps for it also has one at (mx, my). */
 int sf_actor_pick_at(const sf_actor *a, int cam_x, int cam_y, int x0, int y0, int x1, int y1, int mx, int my);
 

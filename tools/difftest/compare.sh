@@ -67,10 +67,13 @@ if [ $RUN = 1 ]; then
     # with the original's input.log every press is replayed where the game took it, and lag 1 fits them all (query10);
     # OSF_LAGS="0 1" tries both
     LAGS=${OSF_LAGS:-$([ -s "$RES/orig/input.log" ] && echo 1 || echo 0 1)}
-    for LAG in $LAGS; do
-      OSF_TITLE_DRAWS=$TD OSF_LAG=$LAG "$HERE/run_osf.sh" "$IN" "$RES/osf" ${T0:+--t0 "$T0"} >/dev/null
+    # a press first seen held, without its edge word: taken in that frame or in the one before (osf_events.py)
+    EARLY=1; awk '($2 && !$3 && !l) || ($4 && !$5 && !r) { x = 1 } { l = $2; r = $4 } END { exit !x }' "$RES/orig/input.log" 2>/dev/null && EARLY="1 0"
+    for TRY in $(for l in $LAGS; do for e in $EARLY; do echo "$l:$e"; done; done); do
+      LAG=${TRY%:*}
+      OSF_TITLE_DRAWS=$TD OSF_LAG=$LAG OSF_EARLY=${TRY#*:} "$HERE/run_osf.sh" "$IN" "$RES/osf" ${T0:+--t0 "$T0"} >/dev/null
       SC=$(python3 -I "$HERE/sites.py" "$RES" "${SFPLAY:-$ROOT/build/sfplay}" --score 2>/dev/null || echo 0)
-      echo "compare: OpenSF title draws $TD, event lag $LAG: $SC non-spark draws agree" >&2
+      echo "compare: OpenSF title draws $TD, event lag $LAG, early press ${TRY#*:}: $SC non-spark draws agree" >&2
       [ "$SC" -gt "$BEST" ] && { BEST=$SC; BESTLAG=$LAG; BESTTD=$TD; rm -rf "$RES/osf.best"; cp -a --reflink=auto "$RES/osf" "$RES/osf.best"; }
     done
     done

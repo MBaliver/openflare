@@ -727,6 +727,8 @@ typedef struct sf_game {
     int32_t px, py;           /* player position */
     int pdir;                 /* the player's facing (+0x31c), 0..7: the companion is made facing the same way (0x4501c0) */
     int talk_serial;          /* counts the boxes the scripts have opened */
+    int talk_wait;            /* a box was answered: the script goes on in the next tick's input step (+0x410, 0x443490) */
+    int32_t talk_choice;      /* that answer (+0x418) */
     int warp_pending;         /* a script asked for CHANGESCENARIO */
     int32_t warp_scen, warp_spawn;
     int *enemy_phase;         /* per Scenario.Mct enemy: its +0x298, drawn as the map loads */
@@ -1242,6 +1244,7 @@ void game_command(void *user, int32_t opcode, const int32_t *args, int nargs);
 /* GETRANDAM's draw: the engine's C runtime generator (sf_loot_rand), shared with the loot rolls. */
 int game_script_rand(void *user);
 void dlg_finish(sf_game *g, int32_t choice);
+int dlg_answer(sf_game *g);
 void dlg_back_out(sf_game *g);
 void dlg_advance(sf_game *g, const sf_ui_layout *ui, int item);
 int game_pickup(sf_game *g, drop_t *d, sf_audio *au);
@@ -1473,6 +1476,8 @@ void find_hover(const sf_world *w, const sf_item_bank *ib, int cam_x, int cam_y,
                 int *out_kind, int *out_idx);
 void hover_tick(const sf_world *w, const sf_item_bank *ib, int cam_x, int cam_y, int mx, int my);
 void hover_tick_clear(void);
+void hover_view(int mode); /* SF_VIEW_*: what the open windows leave of the world */
+extern const uint32_t *g_under; /* play_ui.c: the old picture the frame is drawn over */
 extern int g_box_any, g_box_now; /* play_ui.c: is anything in the pick box (the tick's, the frame's) */
 void hover_tick_top(const sf_world *w, int *out_kind, int *out_idx);
 /* The whole hover list (the engine's RKC_RPGSCRN_OBJECTDISP of 0x4165d0): everything the pick box

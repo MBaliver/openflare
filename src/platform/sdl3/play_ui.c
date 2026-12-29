@@ -2790,13 +2790,30 @@ static int pick_actor_remote(const sf_world *w, int i, sf_actor *a) {
     return 1;
 }
 
+/* The world's part of the original's screen: the 412 rows above the bar, the half a window leaves free, nothing under
+ * two (0x41e4f0 -> 0x48d5e4). Only at the original's size and 1:1: elsewhere the bar does not span the view. */
+static int g_world_part[4], g_world_part_on;
+
+void hover_view(int mode) {
+    const int part[4] = { mode == SF_VIEW_RIGHT ? 320 : 0, 0, mode == SF_VIEW_LEFT ? 319 : mode == SF_VIEW_NONE ? -1 : 639,
+                          mode == SF_VIEW_NONE ? -1 : 480 - HUD_H - 1 };
+    memcpy(g_world_part, part, sizeof part);
+    g_world_part_on = 1;
+}
+
+static void hover_clip(int on) {
+    on = on && g_world_part_on && SCREEN_W == 640 && SCREEN_H == 480 && g_zv.vw == g_zv.sw && g_zv.vh == g_zv.sh;
+    sf_pick_view(on ? g_world_part : NULL);
+}
+
 static void hover_collect(const sf_world *w, const sf_item_bank *ib, int cam_x, int cam_y, int mx, int my) {
+    hover_clip(1);
     int h = pick_half();
     int x0 = mx - h, y0 = my - h, x1 = mx + h, y1 = my + h;
     int32_t gx, gy; /* CalcWorldPos of the cursor's map pixel */
     sf_obl_pixel_to_world(cam_x + mx, cam_y + my, &gx, &gy);
     sf_actor a;
-#define PICK_D2(ox, oy) ((int)hypot((double)((ox) - gx), (double)((oy) - gy)))
+#define PICK_D2(ox, oy) ((int)sf_geom_hypot((double)((ox) - gx), (double)((oy) - gy)))
 #define PICK_BOX() (hit = sf_actor_pick_at(&a, cam_x, cam_y, x0, y0, x1, y1, mx, my))
     int hit; /* 2 = under the cursor's point too */
 
@@ -2834,6 +2851,7 @@ static void hover_collect(const sf_world *w, const sf_item_bank *ib, int cam_x, 
         else
             hover_try(g_opt.prio[PK_OBJ], d2, 3, i, &a, hit == 2);
     }
+    hover_clip(0); /* the players' own layers are queued without the test */
     for (int i = 0; i < 3; i++) /* the other players of a network game: the bottom of the list */
         if (pick_actor_remote(w, i, &a) && PICK_BOX())
             hover_try(-1, PICK_D2(w->remote[i].x, w->remote[i].y), 6, i, &a, 0);
@@ -4406,6 +4424,9 @@ static void view_clear_rows(void *arg, int y0, int y1) {
         for (int x = 0; x < v->w; x++) v->px[(long)y * v->pitch + x] = 0xFF000000u;
 }
 
+/* What stands in the frame before the world is drawn, or NULL for black: the picture this screen buffer held (sfplay.c). */
+const uint32_t *g_under;
+
 /* The view scaled onto the screen, nearest pixel: screen x shows view x * vw / sw (zoom_mouse's map). */
 static void zoom_blit(sf_surface *s, const sf_surface *v) {
     static int col[1920];
@@ -4468,6 +4489,7 @@ void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
     }
     const sf_par_fn par = ws->w > s->w ? par_rows : NULL; /* threads only for a zoomed-out view */
     if (par) par(ws->h, view_clear_rows, ws);
+    else if (!tiled && g_under && ws->px == s->px && s->pitch == s->w) memcpy(s->px, g_under, (size_t)s->w * (size_t)s->h * sizeof *s->px);
     else if (!tiled) view_clear_rows(ws, 0, ws->h);
 
     sf_actor actors[2 + MAX_NPCS + MAX_ENEMIES + MAX_MISSILES + MAX_SOBJS + 2 * MAX_DROPS + 6 + 3 + 6 + 15 + 16 + 4];
@@ -4783,8 +4805,10 @@ void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
          * in it (seen: the jet nozzle 58000 of 00010002 under the cursor leaves the box at 100) */
         int h = pick_half();
         g_box_now = 0;
+        hover_clip(!g_world_shot_want);
         for (int i = 0; h > 0 && i < nactors && !g_box_now; i++)
             if (!actors[i].floor && !actors[i].nopick && sf_actor_pick(&actors[i], wcx, wcy, wmx - h, wmy - h, wmx + h, wmy + h)) g_box_now = 1;
+        hover_clip(0);
     }
 
     if (tiled) {

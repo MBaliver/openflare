@@ -1977,10 +1977,20 @@ void game_command(void *user, int32_t opcode, const int32_t *args, int nargs) {
     }
 }
 
-/* Ends the talk on screen and lets the script react; it may open the next one. */
+/* Ends the talk on screen; the script hears of it from dlg_answer. */
 void dlg_finish(sf_game *g, int32_t choice) {
     g->dlg->open = 0;
-    if (g->has_vm) sf_scr_talk_end(&g->vm, choice);
+    g->talk_wait = 1;
+    g->talk_choice = choice;
+}
+
+/* The script reacts to the box answered a tick ago (0x443490: no box is up and +0x410 is still set) and may open
+ * the next one. Returns 1 when there was an answer: that tick's input step does nothing else. */
+int dlg_answer(sf_game *g) {
+    if (!g->talk_wait) return 0;
+    g->talk_wait = 0;
+    if (g->has_vm) sf_scr_talk_end(&g->vm, g->talk_choice);
+    return 1;
 }
 
 void dlg_back_out(sf_game *g) {
@@ -2818,9 +2828,9 @@ int body_walk_step(const sf_game *g, int self_kind, int self, sf_walk *w, double
     sf_walk_move(w, &env, cur, goal, goal, PLAYER_RECT, speed, 0, out);
     static const int slide_dir[5] = { -1, 3, 7, 5, 1 };
     int moved = out[0] != cur[0] || out[1] != cur[1];
-    if (dir) {
+    if (dir && !w->ended) {
         if (w->slide >= 1 && w->slide <= 4) *dir = slide_dir[w->slide];
-        else if (gx != out[0] || gy != out[1]) *dir = sf_world_dir8(gx - out[0], gy - out[1]);
+        else if (moved || gx != cur[0] || gy != cur[1]) *dir = sf_world_dir8(gx - cur[0], gy - cur[1]); /* from where the step began (0x4353b0) */
     }
     *x = out[0];
     *y = out[1];
@@ -2870,10 +2880,9 @@ static int enemy_step(sf_game *g, enemy_t *e, int32_t gx, int32_t gy, int32_t ax
     int32_t out[2];
     int rc = sf_walk_move(&e->walk, &env, cur, goal, aim, e->rect, (double)speed, stop_at_pass, out);
     /* the facing: the wall-follow's direction (slide 1 -> 3, 2 -> 7, 3 -> 5, 4 -> 1), else the
-     * octant toward the goal (0x45b7c0) */
+     * octant toward the goal from where the step began; a walk that ends turns nobody (0x45b7c0) */
     static const int slide_dir[5] = { -1, 3, 7, 5, 1 };
-    if (e->walk.slide >= 1 && e->walk.slide <= 4) e->dir = slide_dir[e->walk.slide];
-    else if (rc) e->dir = sf_world_dir8(ax - out[0], ay - out[1]);
+    if (rc) e->dir = e->walk.slide >= 1 && e->walk.slide <= 4 ? slide_dir[e->walk.slide] : sf_world_dir8(ax - cur[0], ay - cur[1]);
     e->x = out[0];
     e->y = out[1];
     return rc;
@@ -3001,7 +3010,7 @@ static int remote_in_box(const sf_game *g, int32_t l, int32_t t, int32_t r, int3
         int32_t x, y;
         const int32_t *rc;
         if (!remote_body(g, who, &x, &y, &rc) || r < x + rc[0] || l > x + rc[2] || b < y + rc[1] || t > y + rc[3]) continue;
-        int64_t d = (int64_t)sqrt((double)(((int64_t)x - cx) * ((int64_t)x - cx) + ((int64_t)y - cy) * ((int64_t)y - cy)));
+        int64_t d = sf_geom_distance(x, y, cx, cy);
         if (!best || d < *dist) { best = who; *dist = d; }
     }
     return best;
@@ -3767,6 +3776,9 @@ static void fx_box(missile_t *f, int32_t l, int32_t t, int32_t r, int32_t b) {
     f->srect[3] = b;
 }
 
+/* The far side of a shot's box: the engine's small boxes are -50..50 and -30..30, the big ones -80..79 (0x42d6e0, 0x42eeb0,
+ * Mud Javelin's, Sonic Blade's) and -160..159. */
+#define SHOT_HI(b) ((b)->half >= 80 ? (b)->half - 1 : (b)->half)
 static void fx_half(missile_t *f, int32_t h) { fx_box(f, -h, -h, h, h); }
 
 /* The point past a body box's lower right corner: right in front of that body. */
@@ -4375,8 +4387,7 @@ static int game_fx_strike(sf_game *g, const missile_t *f, int32_t px, int32_t py
             if (e->x + e->rect[2] < f->x + f->box[0] || e->x + e->rect[0] > f->x + f->box[2] ||
                 e->y + e->rect[3] < f->y + f->box[1] || e->y + e->rect[1] > f->y + f->box[3])
                 continue;
-            int64_t d = (int64_t)sqrt((double)(((int64_t)e->x - f->x) * ((int64_t)e->x - f->x) +
-                                                ((int64_t)e->y - f->y) * ((int64_t)e->y - f->y)));
+            int64_t d = sf_geom_distance(e->x, e->y, f->x, f->y);
             if (!best || d < bd) {
                 best = e;
                 bd = d;
@@ -4484,7 +4495,7 @@ static void game_shot_home(sf_game *g, missile_t *b) {
 /* The option tick's "nearest" (0x45e1e0 with 0x414310): the distance truncated to a whole number,
  * kept only when strictly smaller, so two bodies less than a unit apart in range tie. */
 static int64_t opt_near_dist(int64_t dx, int64_t dy) {
-    return (int64_t)sqrt((double)(dx * dx + dy * dy));
+    return (int64_t)sf_geom_hypot((double)dx, (double)dy);
 }
 
 /* Sets a shot up as the engine's option object flies (0x45e1e0): it stands on (sx, sy) on its first tick and
@@ -4506,13 +4517,14 @@ static void shot_fly(missile_t *b, int32_t sx, int32_t sy, double ang, int32_t s
  * list (0x45e1e0) such an object competes with the bodies for the "nearest" one: when it is the
  * nearest, the shot hits it (no clip: the solid clip pair +0x2b0 is -1 in every creator) and no body.
  * Returns 1 and the truncated distance (0x414310) of the nearest, else 0. */
-static int scenery_nearest(const sf_game *g, int32_t x, int32_t y, int half, int64_t *dist) {
+static int scenery_nearest(const sf_game *g, int32_t x, int32_t y, const missile_t *b, int64_t *dist) {
+    const int32_t lo = b->half, hi = SHOT_HI(b);
     int found = 0;
     for (int i = 0; i < MAX_SOBJS; i++) {
         const sobj_t *so = &g->w->sobjs[i];
         if (!so->active || !so->solid || so->pass_shots || so->rect[2] <= so->rect[0] || so->rect[3] <= so->rect[1]) continue;
-        if (x + half < so->x + so->rect[0] || x - half > so->x + so->rect[2] ||
-            y + half < so->y + so->rect[1] || y - half > so->y + so->rect[3])
+        if (x + hi < so->x + so->rect[0] || x - lo > so->x + so->rect[2] ||
+            y + hi < so->y + so->rect[1] || y - lo > so->y + so->rect[3])
             continue;
         int64_t d = opt_near_dist((int64_t)so->x - x, (int64_t)so->y - y);
         if (!found || d < *dist) *dist = d;
@@ -4533,12 +4545,12 @@ static int game_opt_shot_hits(sf_game *g, missile_t *b, int32_t x, int32_t y, in
          * engine's mask 0x13 names both). Nearest only, or all if it strikes
          * every body. */
         int pl = player_targetable(g) && !(b->pierce && b->struck_player) &&
-                 !(x + b->half < px + PLAYER_RECT[0] || x - b->half > px + PLAYER_RECT[2] ||
-                   y + b->half < py + PLAYER_RECT[1] || y - b->half > py + PLAYER_RECT[3]);
+                 !(x + SHOT_HI(b) < px + PLAYER_RECT[0] || x - b->half > px + PLAYER_RECT[2] ||
+                   y + SHOT_HI(b) < py + PLAYER_RECT[1] || y - b->half > py + PLAYER_RECT[3]);
         const partner_t *pt = &g->partner;
         int pa = partner_targetable(g) && !(b->pierce && b->struck_partner) &&
-                 !(x + b->half < pt->x + SF_PT_RECT[0] || x - b->half > pt->x + SF_PT_RECT[2] ||
-                   y + b->half < pt->y + SF_PT_RECT[1] || y - b->half > pt->y + SF_PT_RECT[3]);
+                 !(x + SHOT_HI(b) < pt->x + SF_PT_RECT[0] || x - b->half > pt->x + SF_PT_RECT[2] ||
+                   y + SHOT_HI(b) < pt->y + SF_PT_RECT[1] || y - b->half > pt->y + SF_PT_RECT[3]);
         if (pl && pa && !b->hit_all) {
             int64_t dp = opt_near_dist(px - x, py - y);
             int64_t da = opt_near_dist(pt->x - x, pt->y - y);
@@ -4547,16 +4559,16 @@ static int game_opt_shot_hits(sf_game *g, missile_t *b, int32_t x, int32_t y, in
         }
         if (!b->hit_all && (pl || pa)) { /* a solid scenery object nearer than the body takes the shot */
             int64_t sd, bd = pl ? opt_near_dist(px - x, py - y) : opt_near_dist(pt->x - x, pt->y - y);
-            if (scenery_nearest(g, x, y, b->half, &sd) && sd < bd) pl = pa = 0;
+            if (scenery_nearest(g, x, y, b, &sd) && sd < bd) pl = pa = 0;
         }
         int64_t rd = 0;
-        int rw = remote_in_box(g, x - b->half, y - b->half, x + b->half, y + b->half, x, y, &rd);
+        int rw = remote_in_box(g, x - b->half, y - b->half, x + SHOT_HI(b), y + SHOT_HI(b), x, y, &rd);
         if (rw && b->pierce && (b->struck_remote >> rw & 1)) rw = 0;
         if (rw && !b->hit_all) { /* the nearest of all the bodies and the solid scenery */
             int64_t sd;
             if (pl && opt_near_dist(px - x, py - y) <= rd) rw = 0;
             else if (pa && opt_near_dist(pt->x - x, pt->y - y) <= rd) rw = 0;
-            else if (scenery_nearest(g, x, y, b->half, &sd) && sd < rd) rw = 0;
+            else if (scenery_nearest(g, x, y, b, &sd) && sd < rd) rw = 0;
             if (rw) pl = pa = 0;
         }
         if (rw) {
@@ -4585,8 +4597,8 @@ static int game_opt_shot_hits(sf_game *g, missile_t *b, int32_t x, int32_t y, in
         enemy_t *e = &g->w->enemies[k];
         if (!e->active || e->state == ST_DEAD) continue;
         if (b->pierce && (STRUCK_GET(b, k))) continue;
-        if (x + b->half < e->x + e->rect[0] || x - b->half > e->x + e->rect[2] ||
-            y + b->half < e->y + e->rect[1] || y - b->half > e->y + e->rect[3])
+        if (x + SHOT_HI(b) < e->x + e->rect[0] || x - b->half > e->x + e->rect[2] ||
+            y + SHOT_HI(b) < e->y + e->rect[1] || y - b->half > e->y + e->rect[3])
             continue;
         any = 1;
         if (b->hit_all) {
@@ -4602,7 +4614,7 @@ static int game_opt_shot_hits(sf_game *g, missile_t *b, int32_t x, int32_t y, in
     }
     if (near >= 0 && !b->hit_all) { /* solid scenery competes in the nearest choice (0x45e1e0) */
         int64_t sd;
-        if (scenery_nearest(g, x, y, b->half, &sd) && sd < nd) near = -1;
+        if (scenery_nearest(g, x, y, b, &sd) && sd < nd) near = -1;
     }
     if (near >= 0) {
         if (b->pierce) STRUCK_SET(b, near);
@@ -4799,7 +4811,7 @@ int game_tick_objects(sf_game *g, int32_t px, int32_t py, int *kills, sf_audio *
         }
         int landed = 0;
         int on_body = 0;
-        const int32_t box[4] = { -b->half, -b->half, b->half, b->half };
+        const int32_t box[4] = { -b->half, -b->half, SHOT_HI(b), SHOT_HI(b) };
         if (b->opt) {
             landed = on_body = game_opt_shot_hits(g, b, x, y, px, py, kills, au, &hurt);
         } else if (b->from_player) {
@@ -4824,7 +4836,7 @@ int game_tick_objects(sf_game *g, int32_t px, int32_t py, int *kills, sf_audio *
             }
             if (near >= 0) { /* solid scenery competes in the nearest choice (0x45e1e0) */
                 int64_t sd;
-                if (scenery_nearest(g, x, y, b->half, &sd) && sd < nd) near = -1;
+                if (scenery_nearest(g, x, y, b, &sd) && sd < nd) near = -1;
             }
             if (near >= 0) {
                 enemy_t *e = &g->w->enemies[near];
@@ -4844,11 +4856,11 @@ int game_tick_objects(sf_game *g, int32_t px, int32_t py, int *kills, sf_audio *
              * stands nearer (the engine lists both and takes the nearest). */
             const partner_t *pt = &g->partner;
             int pl = player_targetable(g) &&
-                     !(x + b->half < px + PLAYER_RECT[0] || x - b->half > px + PLAYER_RECT[2] ||
-                       y + b->half < py + PLAYER_RECT[1] || y - b->half > py + PLAYER_RECT[3]);
+                     !(x + SHOT_HI(b) < px + PLAYER_RECT[0] || x - b->half > px + PLAYER_RECT[2] ||
+                       y + SHOT_HI(b) < py + PLAYER_RECT[1] || y - b->half > py + PLAYER_RECT[3]);
             int pa = partner_targetable(g) &&
-                     !(x + b->half < pt->x + SF_PT_RECT[0] || x - b->half > pt->x + SF_PT_RECT[2] ||
-                       y + b->half < pt->y + SF_PT_RECT[1] || y - b->half > pt->y + SF_PT_RECT[3]);
+                     !(x + SHOT_HI(b) < pt->x + SF_PT_RECT[0] || x - b->half > pt->x + SF_PT_RECT[2] ||
+                       y + SHOT_HI(b) < pt->y + SF_PT_RECT[1] || y - b->half > pt->y + SF_PT_RECT[3]);
             if (pl && pa) {
                 int64_t dp = opt_near_dist(px - x, py - y);
                 int64_t da = opt_near_dist(pt->x - x, pt->y - y);
@@ -4857,15 +4869,15 @@ int game_tick_objects(sf_game *g, int32_t px, int32_t py, int *kills, sf_audio *
             }
             if (pl || pa) { /* a solid scenery object nearer than the body takes the shot */
                 int64_t sd, bd = pl ? opt_near_dist(px - x, py - y) : opt_near_dist(pt->x - x, pt->y - y);
-                if (scenery_nearest(g, x, y, b->half, &sd) && sd < bd) pl = pa = 0;
+                if (scenery_nearest(g, x, y, b, &sd) && sd < bd) pl = pa = 0;
             }
             int64_t rd = 0;
-            int rw = remote_in_box(g, x - b->half, y - b->half, x + b->half, y + b->half, x, y, &rd);
+            int rw = remote_in_box(g, x - b->half, y - b->half, x + SHOT_HI(b), y + SHOT_HI(b), x, y, &rd);
             if (rw) {
                 int64_t sd;
                 if (pl && opt_near_dist(px - x, py - y) <= rd) rw = 0;
                 else if (pa && opt_near_dist(pt->x - x, pt->y - y) <= rd) rw = 0;
-                else if (scenery_nearest(g, x, y, b->half, &sd) && sd < rd) rw = 0;
+                else if (scenery_nearest(g, x, y, b, &sd) && sd < rd) rw = 0;
             }
             if (rw) {
                 landed = on_body = 1;
@@ -6266,8 +6278,7 @@ static missile_t *opt_shot(sf_game *g, const spellrun_t *c, int32_t folder, int3
     b->hit_fx = c->hit_fx;
     b->hit_sfx = 20;
     b->half = half;
-    if (half >= 80) fx_box(b, -half, -half, half - 1, half - 1);
-    else fx_half(b, half);
+    fx_box(b, -half, -half, SHOT_HI(b), SHOT_HI(b));
     b->opt = 1;
     b->pierce = sf_spell_pierce(g->items->has_tbd ? &g->items->tbd : NULL, c->spell, c->level);
     b->home_deg = 20;

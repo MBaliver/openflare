@@ -628,11 +628,21 @@ static int pattern_pick(const sf_upd *u, int index, int ax, int ay, int x0, int 
     return 0;
 }
 
+static const int *pick_clip;
+void sf_pick_view(const int view[4]) { pick_clip = view; }
+
+/* CheckClip: the layer's rectangle, or that of its shadow, reaches the clip rect. */
+static int pick_in_view(const sf_actor *a, int index, int ax, int ay) {
+    if (!pick_clip) return 1;
+    const int l = pick_clip[0], t = pick_clip[1], w = pick_clip[2] - l + 1, h = pick_clip[3] - t + 1;
+    return pattern_in_view(a->sprites, index, ax, ay, l, t, w, h) || pattern_in_view(a->shadow, index, ax, ay, l, t, w, h);
+}
+
 /* The pattern that stands for the actor in the engine's pick list: SetDisplayObject (0x10006350) keeps one screen object an
  * id, the first of the block with a pixel in the box, and CHARANIMBLOCK::SetObject puts the layers at the head in the order
  * of their priority: so the hindmost layer that touches the box. -1 = none does. */
 static int pick_pattern(const sf_actor *a, int ax, int ay, int x0, int y0, int x1, int y1) {
-    if (!a->caf) return pattern_pick(a->sprites, a->frame, ax, ay, x0, y0, x1, y1) ? a->frame : -1;
+    if (!a->caf) return pick_in_view(a, a->frame, ax, ay) && pattern_pick(a->sprites, a->frame, ax, ay, x0, y0, x1, y1) ? a->frame : -1;
     if (a->anim < 0 || a->anim >= a->caf->nanims || a->dir < 0 || a->dir >= SF_CAF_CHARTS) return -1;
     const sf_caf_chart *ch = &a->caf->anims[a->anim].charts[a->dir];
     int frame = sf_caf_wrap_frame(a->caf, a->anim, a->dir, a->frame), best = -1, prio = 0;
@@ -641,7 +651,7 @@ static int pick_pattern(const sf_actor *a, int ax, int ay, int x0, int y0, int x
         if (frame < 0 || frame >= ch->layers[l].ncells) continue;
         const sf_caf_cell *c = &ch->layers[l].cells[frame];
         if ((c->status & SF_CELL_SHADOW) || (best >= 0 && c->priority <= prio)) continue;
-        if (!pattern_pick(a->sprites, c->object, ax, ay, x0, y0, x1, y1)) continue;
+        if (!pick_in_view(a, c->object, ax, ay) || !pattern_pick(a->sprites, c->object, ax, ay, x0, y0, x1, y1)) continue;
         best = c->object;
         prio = c->priority;
     }

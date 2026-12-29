@@ -124,6 +124,7 @@ void actor_order(net_actor *a, const int32_t act[14]) {
 
 void actor_fall(net_actor *a) {
     if (a->code == ST_FALL) return;
+    a->g.frozen = actor_petrified(a); /* who was stone when the last blow came falls as stone (0x443cb0, 0x435b60) */
     a->code = ST_FALL;
     a->pend = 0;
     a->n = 0;
@@ -145,7 +146,9 @@ void actor_draw(const net_actor *a, int *anim, int *dir, int *frame) {
     *dir = a->dir;
     *frame = a->frame;
 }
-int actor_petrified(const net_actor *a) { return a->code == ST_STAGGER && a->g.hurt_mark == SF_MARK_FREEZE; }
+int actor_petrified(const net_actor *a) {
+    return (a->code == ST_STAGGER && a->g.hurt_mark == SF_MARK_FREEZE) || (a->code == ST_FALL && a->g.frozen);
+}
 
 static void sfx(sf_game *g, int clip) {
     if (g->au && clip >= 0) audio_play_sfx(g->au, clip, 1.0f);

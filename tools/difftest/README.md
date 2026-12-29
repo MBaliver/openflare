@@ -198,7 +198,8 @@ so `sites.py --score` compares the whole of the original's run (the area scenari
 **Speed.** OpenSF's side runs on virtual time (`OPENSF_REPLAY_VCLOCK`, a frame every 1/60 s with no waiting), so a run
 takes as long as the CPU needs and does not depend on the machine's load; `OSF_VCLOCK=` runs it on real time (same scores,
 checked on 10 scenarios). When the original's run has `orig/input.log`, compare.sh runs OpenSF once at event lag 1
-(`OSF_LAGS="0 1"` tries both, as runs without input.log do); the best trial is kept, not run again.
+(`OSF_LAGS="0 1"` tries both, as runs without input.log do); the best trial is kept, not run again. A press that input.log first shows as held,
+without its edge word, was taken in that frame or in the one before: both are tried.
 
 ## Frame pairing
 
@@ -218,4 +219,5 @@ at those frames tickrun.py writes the item manager's five template lists (`[0x48
 `frame cat n id:rarity:level:weight:mask ...`, to check what the drop and shop pickers (`0x465500`) can choose from.
 `TICKRUN_SCENERY=FILE` writes, at frames 5 and 30, `frame addr x y l t r b` of every scenery object (vtable `0x476de8`)
 with its display box (`+0x20..+0x2c`), the rectangle the display sort uses. `MISSILE_PROBE=1` logs the option objects'
-boxes the same way (`missiles.log`).
+boxes the same way (`missiles.log`). `PICK_PROBE=1` logs the pick list under the cursor, first to last (`pick.log`: `id:x,y:upd:pattern`);
+the last one is the thing named.

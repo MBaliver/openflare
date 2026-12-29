@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "geom.h"
 #include "fs.h"
 #include "osx.h"
 #include "ssv_write.h"
@@ -28,6 +29,8 @@ static int exists(const char *p) {
 
 int main(void) {
     char path[64];
+    /* the engine's length falls just below a whole number here (0x468007) */
+    CHECK(sf_geom_distance(440, 99, 0, 0) == 450 && sf_geom_distance(300, 400, 0, 0) == 500);
     CHECK(sf_osx_path(path, sizeof path, "Save/0000.Ssv") == 0 && !strcmp(path, "Save/0000.osx"));
     CHECK(sf_osx_path(path, sizeof path, "a.b/opensf") == 0 && !strcmp(path, "a.b/opensf.osx"));
     CHECK(sf_osx_path(path, 8, "Save/0000.Ssv") == -1);

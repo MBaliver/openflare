@@ -428,10 +428,10 @@ static void exec_move(sf_partner_ai *ai, const sf_pt_host *host,
             keep = host->nav ? sf_walk_move(&ai->walk, &env, cur, goal, goal, SF_PT_RECT, (double)spd, 1, out)
                              : 0;
             if (host->nav) {
-                /* the facing: the wall-follow's side (1 -> 3, 2 -> 7, 3 -> 5, 4 -> 1), else the goal */
+                /* the facing: the wall-follow's side (1 -> 3, 2 -> 7, 3 -> 5, 4 -> 1), else the goal from where the step
+                 * began; a walk that ends turns nobody (0x461390) */
                 static const int slide_dir[5] = { -1, 3, 7, 5, 1 };
-                if (ai->walk.slide >= 1 && ai->walk.slide <= 4) ai->facing = slide_dir[ai->walk.slide];
-                else if (keep) ai->facing = sf_world_dir8(tx - out[0], ty - out[1]);
+                if (keep) ai->facing = ai->walk.slide >= 1 && ai->walk.slide <= 4 ? slide_dir[ai->walk.slide] : sf_world_dir8(tx - cur[0], ty - cur[1]);
                 ai->x = out[0];
                 ai->y = out[1];
             }

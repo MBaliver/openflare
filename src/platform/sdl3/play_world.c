@@ -1162,6 +1162,7 @@ int game_load_world(sf_game *g, const char *gamedir, const char *target, int32_t
     /* The map stays in memory. A network client takes its maps from the host's snapshot instead. */
     if (g->net_mode) pnet_release_map(target); /* the host joins its clients there: their map becomes its own */
     hover_tick_clear();
+    g->nrain = 0; /* the streaks still falling go with the map (0x426468) */
     const int same = g->w->has_mct && scen_number(g->w->scenario_id) == scen_number(target);
     int back = 0;
     char left[sizeof g->w->scenario_id] = "";
@@ -1180,13 +1181,13 @@ int game_load_world(sf_game *g, const char *gamedir, const char *target, int32_t
         game_script_stop(g); /* the interpreter points into the world being replaced */
         rc = world_load(g->w, g->net_mode, g->items, gamedir, target, spawn_id, px, py, pdir, bgm);
         if (rc != 0 && left[0] && stash_get(g, gamedir, left) > 0) { /* stay where we were */
-            g->dlg->open = 0;
+            g->dlg->open = g->talk_wait = 0;
             g->warp_pending = 0;
             game_map_enter(g);
             return rc;
         }
     }
-    g->dlg->open = 0;
+    g->dlg->open = g->talk_wait = 0;
     g->warp_pending = 0;
     if (rc == 0 && !back) draw_enemy_phases(g);
     if (rc == 0) {

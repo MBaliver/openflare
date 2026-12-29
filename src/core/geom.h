@@ -22,7 +22,11 @@ void sf_geom_point_toward(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_
 void sf_geom_point_rotated(int32_t x1, int32_t y1, int32_t x2, int32_t y2, double extra, int32_t *ox, int32_t *oy);
 /* 0x413ec0: the same for a raw world delta. */
 int sf_geom_octant_of_delta(int32_t dx, int32_t dy);
-/* 0x414310: int(hypot(dx, dy)). */
+/* 0x468007: the length of (dx, dy) as the engine's C library makes it: both sides divided by the longer one, the root of
+ * the sum of the squares, times the longer one, each kept as a double. Where the true length is a whole number it can fall
+ * just below it (440, 99 gives 450.99.., not 451), so an integer cut of it is one less than that of hypot(). */
+double sf_geom_hypot(double dx, double dy);
+/* 0x414310: int(sf_geom_hypot(dx, dy)). */
 int32_t sf_geom_distance(int32_t x1, int32_t y1, int32_t x2, int32_t y2);
 
 #endif

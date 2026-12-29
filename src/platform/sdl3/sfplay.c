@@ -346,10 +346,12 @@ static int cam_view_mode(const sf_game *g) {
 static void cam_follow_px(sf_camera *c, double dpx_f, double dpy_f, int map_w, int map_h, double dt,
                           const sf_game *g) {
     if (g_opt.smooth_cam) {
+        hover_view(SF_VIEW_FULL);
         sf_cam_follow(c, (dpx_f - dpy_f) * 0.15, (dpx_f + dpy_f) * 0.10, map_w, map_h, dt);
         return;
     }
     int mode = cam_view_mode(g);
+    hover_view(mode);
     if (mode == SF_VIEW_NONE) return;
     sf_cam_set_view(c, mode, 320);
     sf_cam_orig_aim(c, (int32_t)llround(dpx_f), (int32_t)llround(dpy_f));
@@ -1308,6 +1310,7 @@ title_session:
                 int box = game.talk_serial;
                 while (dlg.open && game.talk_serial == box) dlg_advance(&game, &cfg.ui, -1);
             }
+            dlg_answer(&game);
             while (*c && *c != ',') c++;
             if (*c == ',') c++;
         }
@@ -2578,6 +2581,7 @@ title_session:
     int patk_flag = 0, patk_done = 0, patk_chain = 0, patk_vol_n = 0, patk_vol_ids[100], patk_hold_prev = 0;
     int phurt_t = 0, phurt_time = 0, phurt_push = 0, phurt_delay = 0; /* the stagger's tick, length, push, delay */
     int pidle_from = -1; /* a walk that ended in the use of an object: the idle state goes on from its count */
+    int pfall_grey = 0;
     int phurt_show = -1, phurt_show_dir = 0, phurt_show_grey = 0; /* the frame the last tick drew: 0x435870 draws, then counts */
     double phurt_ang = 0.0; /* the push's angle (0x443cb0 stores 0x414080 of the player minus the blow's point at +0x1580) */
     double patk_lx = 0.0, patk_ly = 0.0;
@@ -3169,7 +3173,6 @@ title_session:
     int chase_walk = 0;              /* a chase's first tick is a walk, not a run (0x449240 asks only the run key, +0x5c; the held button's handler 0x44... then takes the toggle too) */
     int hold_en = -1, hold_dir = 0;  /* its target and facing */
     int hold_req = 0;                /* a blow requested by the bow's hold-fire, taken the tick the state is free (+0x318) */
-    int warp_rest = 0; /* a warp (a gate or the respawn) was loaded: the next tick is the original's load tick, no world in it */
     int32_t last_gx = 0x7fffffff, last_gy = 0;
     {
         float mx0 = -1.0f, my0 = -1.0f, lx = -1.0f, ly = -1.0f;
@@ -3197,7 +3200,13 @@ title_session:
     const int vclock_fps = replay_path && getenv("OPENSF_REPLAY_VCLOCK") && cfg.target_fps > 0 ? cfg.target_fps : 0;
     const int clock_fps = test_clock_fps > 0 ? test_clock_fps : vclock_fps;
     uint64_t prev_ns = clock_fps > 0 ? 0 : SDL_GetTicksNS(), tick_ns = TICK_NS, fake_ns = 0;
+    /* The original draws a tick on one of two screen buffers in turn and never clears it: where the map has no ground, what
+     * stood there two ticks ago shows (k0015_1). Its own screen size only; a wider view shows such spots in ordinary play. */
+    static uint32_t old_pic[3][640 * 480]; /* the two buffers, and the tick's picture so far */
+    int old_cur = 0, old_lost = 2; /* the pictures still to be dropped: the loading picture goes over the one before it and the first after it (0x48d8d4) */
+    memset(old_pic, 0, sizeof old_pic);
     long world_ticks = 0;     /* ticks the world has run: the one counter */
+    int dlg_late = -1, dlg_late_set = 0; /* the talk box's key or click, taken after the world tick */
     sf_replay *replay = replay_path ? replay_load(replay_path) : NULL; /* --replay */
     long replay_ticks = 0;    /* ticks the frames have run, menus too: the replay's clock */
     if (replay_path && !replay) return 2;
@@ -3274,7 +3283,6 @@ title_session:
         }
         if (game.identify_pick && !inv.open) game.identify_pick = 0; /* the window shut: the pick ends (0x41e4f0) */
         int wtick = ticked; /* the world's tick: not while a menu, a picture or a card holds it */
-        int dlg_late = -1, dlg_late_set = 0; /* the talk box click taken after the world tick */
         if (test_clock_fps > 0 && test_fall && world_ticks == 30 && wtick) dead = 1; /* --test-fall */
         if (test_clock_fps > 0 && wtick && world_ticks % 60 == 0)
             fprintf(stderr, "clock: tick %ld, walked %.0f units\n", world_ticks, test_walked);
@@ -3758,6 +3766,7 @@ title_session:
                 if (inv.shop || dlg.open) continue;
             }
             if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && nhit && dlg.open) continue;
+            if (ev.type == SDL_EVENT_KEY_DOWN && game.talk_wait) continue; /* the tick of the answer reads no key either */
             if (ev.type == SDL_EVENT_KEY_DOWN || (nhit && (ev.type == SDL_EVENT_MOUSE_WHEEL ||
                                                            ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN))) {
                 int is_key = ev.type == SDL_EVENT_KEY_DOWN;
@@ -3767,7 +3776,7 @@ title_session:
                     /* 0x458080: cancel stores the script's cancel item; with choices and none given
                      * nothing happens, a box without choices just closes */
                     if (dlg.open) {
-                        if (dlg.nitems <= 0 || dlg.cancel_item >= 0) dlg_back_out(&game);
+                        if (dlg.nitems <= 0 || dlg.cancel_item >= 0) dlg_late_set = 2;
                         continue;
                     }
                     if (au.vol_open) { au.vol_open = 0; au.vol_drag = 0; continue; }
@@ -3963,13 +3972,17 @@ title_session:
         if (ticked) {
             chase_end = 0;
             in_poll(&in_s, SCREEN_W, SCREEN_H);
-            if (warp_rest || warp_waiting) /* the tick that loads a map reads the buttons and does nothing with them: its click is lost */
+            if (warp_waiting) /* the tick that loads a map reads the buttons and does nothing with them: its click is lost */
                 for (int bi = 0; bi < 2; bi++) in_s.b[bi].pressed = in_s.b[bi].released = 0;
             int mx = in_s.cx, my = in_s.cy;
             int bar_x = mx - (SCREEN_W - 640) / 2, bar_y = my - (SCREEN_H - 480); /* the 640 x 480 frame of 0x445bd0 */
             int chain_took = 0;
             int modal = (menu_open && g_kui.open) || inv.gprompt.open || game.vis_len >= 0 || dead ||
                         (menu_open && (confirm_mode != CONFIRM_NONE || osf_open));
+            if (!dead && game.vis_len < 0 && dlg_answer(&game)) { /* 0x443490: the script goes on in place of the click routine */
+                chain_took = 1;
+                for (int bi = 0; bi < 2; bi++) in_s.b[bi].pressed = in_s.b[bi].released = 0;
+            }
             for (int bi = 0; bi < 2 && !modal; bi++) {
                 if (!in_s.b[bi].pressed) continue;
                 const int button = bi == IN_LEFT ? SDL_BUTTON_LEFT : SDL_BUTTON_RIGHT;
@@ -4601,13 +4614,9 @@ title_session:
         if (menu_open && (osf_open || g_kui.open)) {
             wtick = 0;
         }
-        /* the original loads in a tick of its own (no world, no HUD sparks: warrior_road frame 250, death_act frame 866): the
-         * tick after a load done in a frame without a tick, or this tick when the warp waits for it (no frame in between) */
-        const int load_tick = ticked && (warp_rest || warp_waiting);
-        if (load_tick) {
-            warp_rest = 0;
-            wtick = 0;
-        }
+        /* the original loads in a tick of its own: no world, no HUD sparks (warrior_road frame 250, death_act frame 866) */
+        const int load_tick = ticked && warp_waiting;
+        if (load_tick) wtick = 0;
         if (respawn) { /* back in the map's town, at its revive entry (0x435b60) */
             respawn = 0;
             dead = 0;
@@ -4715,6 +4724,8 @@ title_session:
         if (game.power_ticks)
             pw_walk = (float)sf_pstat_step_permille(0, SF_POWER_STEP) /
                       (float)sf_pstat_step_permille(0, game.walk_step);
+        if (!dead) pfall_grey = 0;
+        else if (game.hurt_new ? game.hurt_mark == SF_MARK_FREEZE : game.frozen) pfall_grey = 1; /* stone when the last blow came: he falls as stone (0x443cb0, 0x435b60) */
         if (panim != P_ANIM_HURT || dead) game.frozen = 0;
         if (game.hurt_new) { /* a blow staggered the player (engine state 4) */
             game.hurt_new = 0;
@@ -5380,7 +5391,9 @@ title_session:
             game.heal_pending = 0;
             php = pmax_hp;
         }
-        if (game.warp_pending) {
+        if (game.warp_pending && load_tick) {
+            memset(old_pic, 0, sizeof old_pic); /* the loading picture has gone over both buffers */
+            old_lost = 2;
             char to_id[16], ddir[1536], dmct[2048];
             int32_t to_spawn = game.warp_spawn;
             int to_spot = game.warp_at;
@@ -5416,7 +5429,6 @@ title_session:
                 pickup_drop_idx = -1;
                 talk_npc_idx = -1; talk_partner = 0;
                 use_obj_idx = -1;
-                warp_rest = !load_tick; /* the respawn too: 0x435b60 asks with +0x43c = 1 as a gate does */
                 /* 0x426200: the player stands (+0x314 = 1, counter +0x308 = 0), not busy (+0x2dc = 0), nothing pending
                  * (+0x318 = 0): a blow or a cast under way when the warp came is cut (warrior_road, a chain into a gate) */
                 if (!dead) {
@@ -5639,11 +5651,11 @@ title_session:
             game_card_tick(&game); /* the card table is a window: its tick is its drawing's, after the bar's sparks */
             game_rain_after(&game, wtick);
         }
-        if (dlg_late_set && dlg.open) { /* the talk box's click (see above), after the world tick */
+        if (ticked && dlg_late_set && dlg.open) { /* the talk box's click (see above), after the world tick */
             if (dlg_late_set == 2) dlg_back_out(&game);
             else dlg_advance(&game, &cfg.ui, dlg_late);
         }
-        dlg_late_set = 0;
+        if (ticked) dlg_late_set = 0;
         if (pnet.io && wtick) { /* network play: the local streams out, the other players moved */
             int nmove = panim == P_ANIM_RUN ? 1 : panim == P_ANIM_WALK ? 0 : 2;
             int32_t ntx = px, nty = py;
@@ -5691,7 +5703,7 @@ title_session:
         /* 0x40ee70 names and lights the tick's pick whatever window or bar lies under the arrow: only the ESC window, the dye
          * window and the gold amount box stop it (0x41e4f0; the windows are drawn over the tag) */
         /* a talk stops them too, and the target box: 0x443a58 sets 0x48d7e8 = 2 every tick of it, 0x41f42f counts it down */
-        if (ticked) talk_hide = dlg.open ? 2 : talk_hide > 0 ? talk_hide - 1 : 0;
+        if (ticked) talk_hide = dlg.open || game.talk_wait ? 2 : talk_hide > 0 ? talk_hide - 1 : 0;
         if (!au.vol_open && !menu_open && !g_win.dye && !inv.gprompt.open && !talk_hide) {
             hover_tick_top(&world, &hover_kind, &hover_idx);
         } else {
@@ -5708,13 +5720,23 @@ title_session:
         inv.mag_none = mag_none && sel_spell < 0;
         g_compass.menu = menu_open;
         if (ticked && !load_tick) compass_tick(&items); /* the tick that loads a map does not step the name's clock (seen in its fade: c03070000 w2) */
-        world.player_grey = phurt_show >= 0 && !dead ? phurt_show_grey : game.frozen && panim == P_ANIM_HURT;
+        world.player_grey = dead ? pfall_grey : phurt_show >= 0 ? phurt_show_grey : game.frozen && panim == P_ANIM_HURT;
         world.player_dx = (game.pshake_draw & 1) ? 10 : -10;
         if (pnet.io) pnet_apply(&pnet, &world, pnet.lmap);
         {
             prehud_ctx pc = { &game, &pl, &items, weapon_layer, px, py, (int)cur_mx, (int)cur_my };
             render_set_prehud(prehud_draw, &pc);
             g_tip_defer = items.has_cursor; /* drawn after the game's arrow, below */
+            if (ticked) { /* the picture of the tick before is finished: it stays in its buffer, the other one's turn */
+                if (old_lost > 0) {
+                    old_lost--;
+                    memset(old_pic[old_cur], 0, sizeof old_pic[0]);
+                } else {
+                    memcpy(old_pic[old_cur], old_pic[2], sizeof old_pic[2]);
+                }
+                old_cur ^= 1;
+            }
+            g_under = SCREEN_W == 640 ? old_pic[old_cur] : NULL;
             g_alt_tags = OSF_X(alt_tags) && keys_held(KA_SHOW_DROPS);
             render_frame(&s, &world, &items, &pl, &inv, dpx, dpy, pdraw_dir, pchart, pframe,
                          weapon_layer, php, pmax_hp, path, path_n, path_i, cam_x, cam_y,
@@ -5722,6 +5744,7 @@ title_session:
                          hover_kind, hover_idx, (int)cur_mx, (int)cur_my, &game.partner);
             render_set_prehud(NULL, NULL);
             g_tip_defer = 0;
+            g_under = NULL;
         }
         pnet_draw(&pnet, &s, cam_x, cam_y);
         draw_visual(&s, &game);
@@ -5821,6 +5844,7 @@ title_session:
         if (replay && replay_shot(replay, fb, SCREEN_W, (SCREEN_W - 640) / 2, (SCREEN_H - 480) / 2))
             fprintf(stderr, "replay: shot at tick %ld (world ticks %ld, %.0f ms)\n", replay_ticks, world_ticks,
                     (double)SDL_GetTicks());
+        if (ticked && SCREEN_W == 640) memcpy(old_pic[2], fb, sizeof old_pic[2]);
         SDL_UpdateTexture(tex, NULL, fb, SCREEN_W * 4);
 
         const char *bgm_name = au.bgm.count > 0 ? au.bgm.clips[0].name : "none";

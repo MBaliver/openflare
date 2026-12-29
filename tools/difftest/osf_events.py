@@ -26,11 +26,13 @@ def main():
         if m: t0 = int(m.group(1))
     taken = {1: [], 3: []}          # button -> [(frame, held)] when the held word changed
     try:
-        last = {1: 0, 3: 0}
+        last, early = {1: 0, 3: 0}, os.environ.get("OSF_EARLY") != "0"
         for ln in open(orig + "/input.log"):
-            f, lh, _, rh, _ = map(int, ln.split())
-            for b, h in ((1, lh), (3, rh)):
-                if h != last[b]: taken[b].append((f, h)); last[b] = h
+            f, lh, le, rh, re_ = map(int, ln.split())
+            for b, h, e in ((1, lh, le), (3, rh, re_)):
+                # held without the edge word: the probe missed the frame of the press itself, the one before, or read this
+                # frame after the press was used (OSF_EARLY=0); compare.sh tries both
+                if h != last[b]: taken[b].append((f - (h and not e and early), h)); last[b] = h
     except FileNotFoundError:
         pass
     keys = []                       # (frame, vk, held)
@@ -49,13 +51,13 @@ def main():
         if op in ("down", "up") and p[4] in ("1", "3"):
             b = int(p[4])
             want = 1 if op == "down" else 0
-            # the first change of the held word to `want` at or after the firing frame (a press within 10 frames, a release within 30:
-            # a starved machine shows the game the button held for longer)
-            hit = [f for f, h in taken[b] if h == want and t0 + n <= f <= t0 + n + (10 if want else 30)]
+            # the first change of the held word to `want` at or after the firing frame (within 30: a starved
+            # machine takes a press late and shows the game the button held for longer)
+            hit = [f for f, h in taken[b] if h == want and t0 + n <= f <= t0 + n + 30]
             if hit: n = hit[0] - t0 - 1
             p[4] = "r" if b == 3 else "l"
         if op in ("key", "keydown", "keyup"):
-            hit = [f for f, vk, h in keys if vk == vk_of(p[4]) and h == (op != "keyup") and t0 + n <= f <= t0 + n + 10]
+            hit = [f for f, vk, h in keys if vk == vk_of(p[4]) and h == (op != "keyup") and t0 + n <= f <= t0 + n + 30]
             if hit: n = hit[0] - t0 - 1
         # OSF_LAG (compare.sh) makes every event act a tick later; a shot is a picture, not an input: it stays on its tick
         if op == "shot": n -= lag

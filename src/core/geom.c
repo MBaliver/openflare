@@ -64,12 +64,24 @@ void sf_geom_point_from_angle(int32_t x, int32_t y, double a, int32_t r, int32_t
     *oy = y - (int32_t)(sa * (long double)r);
 }
 
+double sf_geom_hypot(double dx, double dy) {
+    dx = fabs(dx);
+    dy = fabs(dy);
+    const double m = dy > dx ? dy : dx;
+    if (m == 0.0) return 0.0;
+    /* the x87 works in long double and rounds to a double at each store */
+    const double a = (double)((long double)dx / m), b = (double)((long double)dy / m);
+    const double s = (double)((long double)a * a + (long double)b * b);
+    const double r = (double)sqrtl((long double)s);
+    return (double)((long double)m * r);
+}
+
 int32_t sf_geom_distance(int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
-    return (int32_t)hypotl((long double)((int64_t)x1 - x2), (long double)((int64_t)y1 - y2));
+    return (int32_t)sf_geom_hypot((double)((int64_t)x1 - x2), (double)((int64_t)y1 - y2));
 }
 
 void sf_geom_point_toward(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t dist, int32_t *ox, int32_t *oy) {
-    long double d = hypotl((long double)((int64_t)x1 - x2), (long double)((int64_t)y1 - y2));
+    long double d = sf_geom_hypot((double)((int64_t)x1 - x2), (double)((int64_t)y1 - y2));
     long double k = d == 0.0L ? 1.0L : (long double)dist / d;
     *ox = x2 + (int32_t)((long double)((int64_t)x1 - x2) * k);
     *oy = y2 + (int32_t)((long double)((int64_t)y1 - y2) * k);

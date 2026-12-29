@@ -1,4 +1,5 @@
 #include "walk.h"
+#include "geom.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -60,7 +61,7 @@ static int walk_move(sf_walk *w, const sf_walk_env *env, const int32_t cur_in[2]
 
     if (w->slide == 0) {
         int dx = aim[0] - cur[0], dy = aim[1] - cur[1];
-        int d = ftol(hypot((double)dx, (double)dy));
+        int d = ftol(sf_geom_hypot((double)dx, (double)dy));
         if (d != 0) {
             double fx = (double)dx / (double)d * speed, fy = (double)dy / (double)d * speed;
             if (w->smooth) {

@@ -32,8 +32,8 @@ janelas, loja, morte, epílogo), e compara tique a tique cada sorteio do
 ## Próximos passos, em ordem
 
 1. Jogar a campanha de ponta a ponta numa janela de verdade
-2. Capítulos 2 a 4: ✔ os 209 mapas e todos os tipos novos de inimigo conferidos, e a luta com o chefe de cada modelo e cada tipo de objeto, conversa, zona e baú (312 cenas, 2026-12-29: mesmos sorteios; o que
-   sobrou de imagem e som está no fim de `docs/formats.md`). Gravações em `~/.cache/opensf-work/baseline-ch24`
+2. Capítulos 2 a 4: ✔ os 209 mapas e todos os tipos novos de inimigo conferidos, e a luta com o chefe de cada modelo e cada tipo de objeto, conversa, zona e baú (314 cenas, 2026-12-29: mesmos sorteios;
+   as últimas diferenças de imagem e som, e o que as causava, estão no fim de `docs/formats.md`). Gravações em `~/.cache/opensf-work/baseline-ch24`
 3. O cliente de lobby da comunidade ShadowFlare Brasil
 
 Regra dos mods (`docs/net-design.md` 9g): o motor tem paridade com o jogo. *Softmods* não atrapalham o crossplay com o

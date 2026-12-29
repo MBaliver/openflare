@@ -416,6 +416,17 @@ def main():
                     if os.environ.get("TICKRUN_EHP"):   # `frame hp ...`: +0xd4 of each enemy (same order as the enemies log)
                         with open(os.environ["TICKRUN_EHP"], "a") as hf:
                             hf.write("%d %s\n" % (chg[0], " ".join(str(((lambda x: x - (1 << 32) if x is not None and x >= 1 << 31 else x))(rd_u32(mem, a + 0xd4))) for a in enes)))
+                    if os.environ.get("TICKRUN_PICK"):   # the pick list (+0xa758 of 0x482df4), first to last: the last is the thing named
+                        row, cell = [], rd_u32(mem, 0x482DF4 + 0xA758 + 4)
+                        while cell and len(row) < 64:
+                            ob = rd_u32(mem, cell + 8)
+                            if ob:
+                                mem.seek(ob); r = mem.read(0x20)
+                                x, y, cid, upd = struct.unpack("<iiih", r[4:18])
+                                row.append("%d:%d,%d:u%d:p%d" % (cid, x, y, upd, struct.unpack("<i", r[20:24])[0]))
+                            cell = rd_u32(mem, cell + 0x10)
+                        with open(os.environ["TICKRUN_PICK"], "a") as pf:
+                            pf.write("%d %s\n" % (v, " ".join(row)))
                     if os.environ.get("TICKRUN_MISSILES") and tabs.get("arrows"):
                         # `frame addr x y ended age n` of every arrow found so far, 12 ms into each frame (the state after the frame's logic)
                         sg4 = lambda x: x - (1 << 32) if x is not None and x >= 1 << 31 else x

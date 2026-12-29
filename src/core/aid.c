@@ -1,4 +1,5 @@
 #include "aid.h"
+#include "geom.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -133,22 +134,6 @@ const sf_aid_list *sf_aid_find(const sf_aid *a, const char *name)
     return NULL;
 }
 
-static int32_t isqrt64(uint64_t v)
-{
-    uint64_t r = 0, bit = (uint64_t)1 << 62;
-    while (bit > v) bit >>= 2;
-    while (bit) {
-        if (v >= r + bit) {
-            v -= r + bit;
-            r = (r >> 1) + bit;
-        } else {
-            r >>= 1;
-        }
-        bit >>= 2;
-    }
-    return r > INT32_MAX ? INT32_MAX : (int32_t)r;
-}
-
 static int64_t axis_gap(int64_t a0, int64_t a1, int64_t b0, int64_t b1)
 {
     if (b0 > a1) return b0 - a1;
@@ -163,7 +148,7 @@ int32_t sf_ai_gap(int32_t ax, int32_t ay, const int32_t ar[4],
                           (int64_t)bx + br[0], (int64_t)bx + br[2]);
     int64_t dy = axis_gap((int64_t)ay + ar[1], (int64_t)ay + ar[3],
                           (int64_t)by + br[1], (int64_t)by + br[3]);
-    int32_t d = isqrt64((uint64_t)(dx * dx) + (uint64_t)(dy * dy));
+    int32_t d = (int32_t)sf_geom_hypot((double)dx, (double)dy);
     return d > 0 ? d - 1 : 0;
 }
 
@@ -313,7 +298,7 @@ void sf_walker_goal(sf_walker *w, sf_rng *rng, int every, int chance_percent, in
          * (0x414310: ftol of the hypotenuse), each coordinate truncated; the turn is rand % 2001 - 1000 times 0.00104719733... */
         int32_t ix = (int32_t)tx, iy = (int32_t)ty;
         double ang = atan2((double)(iy - y), (double)(ix - x));
-        double d = (double)(int)hypot((double)(ix - x), (double)(iy - y));
+        double d = (double)(int)sf_geom_hypot((double)(ix - x), (double)(iy - y));
         double th = (double)((int)(sf_rng_next(rng) % 2001u) - 1000) * 0.0010471973333333333;
         w->gx = (int32_t)(d * cos(ang + th)) + x;
         w->gy = (int32_t)(d * sin(ang + th)) + y;

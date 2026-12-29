@@ -5024,7 +5024,7 @@ Scenarios (`tools/difftest/scenarios`): `fight_w5` (a mksave male Warrior 5 repr
 
 - Round 6 (items 2): the people (NPC objects) tick before the companion's walker in the original, so their wander-goal draws (x then y) come before the companion's follow draw; OpenSF runs `game_npcs_early` ahead of `partner_tick`. With this `shop_services` agrees on all 214 non-spark draws (Identify and Repair draws included) and `shop_buy` on 86/86.
 - The player's RUN state (0x435530) copies the walker's out position even when the walker returns 0, so the crossing step is kept; only the WALK state reverts it.
-- The talk box click handler runs after the world tick (end of the frame tick), so Malse's talk-end timing lands one tick later than a click handled at event time.
+- The talk box click handler runs after the world tick (end of the frame tick), so Malse's talk-end timing lands one tick later than a click handled at event time. (Refined 2026-12-29: the click shuts the balloon, the next tick's input step runs the answer, `0x443490`.)
 - C_SETANGLETO acts only when the NPC's t9 word is 1 (Malse has it, hence direction 1 in the original).
 - STORAGE with operand 0 opens only the warehouse window; the item window is the player's to open with I. Dropping a held item on the ground keeps the instance as is and rolls nothing (no rand draws).
 - Belt icons: the top row's icons sit 1 px above the click box (hit-tests unchanged). WITHDRAWN (round 7, 2026-12-14): rerun of `equip`, `sell`, `dye`, `shop_full`: every shot has OpenSF's top row 1 px above the original's with it; both rows use the same box offset (0x407400: y 413 and 445).
@@ -5494,7 +5494,7 @@ picture scene (`visual`) and three shots taken late (`idle_fast` q01, `osx_consd
 
 ## Differential run, chapters 2 to 4 (2026-12-29)
 
-312 scenes in all. First 245 (`gen_areas.py`: every map from 02000000 on, every new kind of enemy; and talks, shops and lessons by hand). All `rand()` draws are
+314 scenes in all. First 245 (`gen_areas.py`: every map from 02000000 on, every new kind of enemy; and talks, shops and lessons by hand). All `rand()` draws are
 equal, in order and in tick. 38 recordings made on a busy machine were made again: a late picture, a lost click or a hole in the
 tick log looks like a difference of the engine. What the round found:
 
@@ -5504,7 +5504,7 @@ tick log looks like a difference of the engine. What the round found:
 - `SETQUESTFLAG` (`0x4346b0` case `0x3e`) plays clip `0x41` when it sets a quest to anything but 2, and `0x42` when a quest that was taken (1) becomes 2.
 - The quest's line over the bar is the format `0x8175 %s 0x8176`: double-byte corner brackets, 12 px each.
 - **Where a map has no ground the original does not clear the picture**: rain, shots and the compass stay and pile up (`k0015_1`, a spot off
-  the map that no player reaches). OpenSF clears to black, on purpose.
+  the map that no player reaches). See "The last differences" below.
 
 Boss fights (`b<MODEL>`, 22 scenes: of each model the strongest enemy with a name of its own, every enemy of the map weakened with
 `# bosspatch: 60 500 all`, so the fight lasts). The first round parted from the original in five of them:
@@ -5532,5 +5532,30 @@ Objects, people, zones and chests (`o<MAP>_<TARGET>`, 45 scenes written by `gen_
   on the talk balloon and the dropped item.
 - Identify's wait (`+0x1624`), not the held bow (`+0x1620`), is what keeps a click from taking an item (`0x449240`, `0x443490`).
 
-Left: the clips a script asks for after a talk's answer
-play one tick (33 ms) earlier in OpenSF; one picture (`c02250000` w0) names the farther of two archers that both only touch the pick box.
+### The last differences (2026-12-29)
+
+What was still left after that round, each one found in the original's code and compared again:
+
+- **A talk's answer runs one tick after the click** (`0x443490`, flag `+0x410`). The click that ends a balloon only shuts it and keeps the
+  answer; the player's input step of the next tick runs `[TALKEND]`, and takes no other press that tick. So the clips `0x39`, `0x40`..`0x42` of
+  the scripts come one tick later than the click's own.
+- **A map is loaded by the first tick after the one that asked for it**, never by a redraw between two ticks.
+- **The engine's hypot** (`0x468007`) scales by the longer side before the root. The result can be a hair under the whole number, and `ftol` then
+  gives one less: a true 451 comes out as 450. It decides ranges (missiles, sounds, the walker's step). `sf_geom_hypot`.
+- **A shot's box is half open when it is large**: -80..79 and -160..159, but -30..30 and -50..50. A bolt grazing a wall ended one tick early.
+- **What lies behind the bar cannot be picked.** `SetObject` queues a layer only when its picture, or its shadow's, reaches the world's part of
+  the screen (`CheckClip 0x100055e0`, rect `0x48d5e4`): the 412 rows above the bar, the free half beside a window, nothing under two windows. The
+  pick list (`0x4165d0`) is made of queued layers. This is why the original named the farther archer in `c02250000`: no layer of the nearer
+  one rose above the bar in that frame. (`PICK_PROBE=1` logs the list.) OpenSF does the same at 640x480 without zoom.
+- **The two screen buffers are never cleared.** Where a map has no ground, each one keeps its own picture of two ticks ago, and light
+  added to it piles up. The loading picture goes over the first tick after a load, which therefore leaves nothing behind. OpenSF keeps both
+  pictures at 640 columns without zoom (`g_under`); wider screens clear to black.
+- **Who is stone when the last blow comes falls as stone**: the fall (`0x435b60`) draws grey (`0x4000`) while the mark `+0x15f0` is 2, and a killing blow leaves
+  the mark alone only on a body that is already petrified (`0x443cb0`).
+- **Rain goes with its map**: a map change frees the streaks still falling (`0x426468`).
+- **A walker faces its goal from where the step began** (`0x4351f0`, `0x435530`, `0x45b7c0`, `0x461390`), and a step that ends the walk turns nobody. OpenSF took the spot after
+  the step: with the button held on the player's own body every step lands on the goal, and he never turned.
+
+Every picture that still differed after these was a late photo of the original: recorded again on a quieter machine, they agree (`s_visual2` keeps its late one: `b3`,
+asked for at tick 574, is OpenSF's tick 592 to the pixel). On purpose OpenSF still shows
+one thing more, the "OpenSF Options" button under the game's menu.
