@@ -132,7 +132,7 @@ build/sfplay --female "$SF"                          # a new game as the female 
 - [x] Network play with the original, both ways: a host and up to three guests (`docs/net-design.md`)
 - [x] Chapters 2 to 4: all 209 maps load and play, compared with the original in 314 scenes, boss fights, scripted objects and chests among them
 - [ ] Nobody has played the whole campaign from end to end yet
-- [ ] 3DS front-end: the game runs in the emulator; the console's speed, sound and comfort are next
+- [ ] 3DS front-end: the game runs on the console (tested on a New 2DS XL, also at the first model's clock and memory); speed, sound and comfort are next
 
 ## Ground rules
 
@@ -160,7 +160,7 @@ TOOLS_3DS=DIR sh tools/3ds-cia.sh       # openflare.cia, with makerom and banner
 
 Copy your game's folder to `sdmc:/3ds/openflare/ShadowFlare`. Sound needs `sdmc:/3ds/dspfirm.cdc`. What a picture costs goes to
 `sdmc:/3ds/openflare/log.txt`. An `args.txt` beside it is a command line for tests; `--first-model` in it gives a New model the
-clock and the caches of the first one.
+clock, the memory and the caches of the first one.
 
 The top screen shows the world. The bottom one shows the whole picture at half size, or, with a window open, 320 x 240 of it at its own size.
 
