@@ -59,10 +59,22 @@ static int g_vcur, g_nverts;
 enum { BLEND_OVER, BLEND_ADD, BLEND_SHADE };
 typedef struct { C3D_Tex *tex; int blend, layer; uint32_t plus; int start, count; } batch;
 static batch g_batch[MAX_BATCHES];
+static u64 g_opened; /* when the picture's first quad came */
 static int g_nbatch, g_layer, g_open_picture, g_cur_page;
 static C3D_RenderTarget *g_bottom;
 static struct { C3D_Tex tex; int made, w, h, used; } g_shade[SHADES];
 static gpu_stats g_stats, g_last;
+
+/* The GPU still draws the last picture while this one is recorded (its vertices are in the other buffer, and new pieces go
+ * where no picture has read yet): only what changes something it may be reading waits for it. */
+static int g_stopped, g_waited;
+static void gpu_wait(void) {
+    if (g_waited || g_stopped) return;
+    u64 t = svcGetSystemTick();
+    g_waited = 1;
+    C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+    g_stats.wait += svcGetSystemTick() - t;
+}
 
 /* ---- Texture pieces ---- */
 
@@ -71,6 +83,7 @@ static uint32_t morton(uint32_t x, uint32_t y) { /* inside an 8 x 8 tile */
 }
 
 static void page_clear(page *p) {
+    if (p->made) gpu_wait();
     p->gen = ++g_gen;
     p->nshelves = 0;
     p->bottom = WHITE;
@@ -217,13 +230,13 @@ static piece *find(const sf_quad *q, int mask) {
 
 /* ---- Quads ---- */
 
-static int g_stopped;
 void gpu_stop(void) { g_stopped = 1; }
 
 static void picture_open(void) {
     if (g_open_picture) return;
     g_open_picture = 1;
-    if (!g_stopped) C3D_FrameBegin(C3D_FRAME_SYNCDRAW); /* the GPU is done with the last picture: its pages may change */
+    g_stats.wait = 0;
+    g_opened = svcGetSystemTick();
     g_picture++;
     g_vcur ^= 1;
     g_nverts = g_nbatch = 0;
@@ -373,6 +386,7 @@ static void be_shade(const sf_box *clip, const uint8_t *v, int w, int h, int x, 
         g_shade[i].made = 1;
     }
     g_shade[i].used = 1;
+    gpu_wait();
     uint8_t *data = g_shade[i].tex.data;
     for (int Y = 0; Y < th && Y <= h; Y++)
         for (int X = 0; X < tw && X <= w; X++)
@@ -483,6 +497,7 @@ static void be_read(uint32_t *out, int x, int y, int w, int h) {
     if (g_stopped || w > 400 || h > 240) return;
     if (!to && !(to = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, -1))) return;
     picture_open();
+    gpu_wait();
     ready();
     show(to, (float)x, (float)y, 400.0f, 240.0f, SF_LAYER_WORLD);
     C3D_FrameEnd(0);
@@ -503,11 +518,13 @@ void gpu_bottom(int x, int y, int w, int h) {
 void gpu_present(int view_x, int view_y, int view_w, int view_h, int world_seen) {
     if (g_stopped) { g_open_picture = 0; return; }
     picture_open();
+    gpu_wait();
     ready();
     show(g_top, (float)view_x, (float)view_y, (float)view_w, (float)view_h, world_seen ? SF_LAYER_WORLD : SF_LAYER_UI);
     if (g_bottom) show(g_bottom, g_bot[0], g_bot[1], g_bot[2], g_bot[3], SF_LAYER_UI);
     C3D_FrameEnd(0);
-    g_open_picture = 0;
+    g_open_picture = g_waited = 0;
+    g_stats.busy = svcGetSystemTick() - g_opened - g_stats.wait;
     g_layer = SF_LAYER_WORLD;
     g_last = g_stats;
     g_last.pages = g_npages;

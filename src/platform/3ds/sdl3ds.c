@@ -24,6 +24,11 @@
 
 u32 __stacksize__ = 3 * 1024 * 1024; /* out of the heap: main holds 1.1 MB of tables, world_load 0.8 MB, render_frame 0.2 MB */
 
+#define MB (1024 * 1024)
+u32 __ctru_linear_heap_size = 20 * MB; /* eight texture pages and 3 MB more. Left alone libctru takes 32, and the first model's heap would be too small */
+static void *volatile g_spare; /* what --first-model keeps from the game on a New one */
+static u32 g_spare_size;
+
 struct SDL_Window { int unused; };
 struct SDL_Renderer { int unused; };
 static struct SDL_Window g_window;
@@ -347,29 +352,33 @@ bool SDL_ShowCursor(void) { return true; }
 bool SDL_RenderCoordinatesFromWindow(SDL_Renderer *r, float wx, float wy, float *x, float *y) { *x = wx; *y = wy; return true; }
 bool SDL_RenderCoordinatesToWindow(SDL_Renderer *r, float x, float y, float *wx, float *wy) { *wx = x; *wy = y; return true; }
 
-/* What a picture costs, once a second into log.txt. */
+/* What a picture costs, every two seconds into log.txt: "draw" records it, "wait" is for the GPU, the rest is the game's. */
 static void note_cost(void) {
-    static u64 last, busy, busy_max;
-    if (!last) last = svcGetSystemTick() - SYSCLOCK_ARM11 * 3ull;
+    static u64 last, busy, busy_max, wait;
     static int n;
-    u64 now = svcGetSystemTick(), b = (u64)(C3D_GetProcessingTime() * CPU_TICKS_PER_MSEC); /* from the first quad to the hand-over */
-    busy += b;
-    if (b > busy_max) busy_max = b;
+    static float gpu;
+    gpu_stats g;
+    sf_upd_stats u;
+    u64 now = svcGetSystemTick();
+    if (!last) { last = now; return; } /* the first picture came with the map's load */
+    gpu_get_stats(&g);
+    busy += g.busy;
+    wait += g.wait;
+    if (g.busy > busy_max) busy_max = g.busy;
+    gpu += C3D_GetDrawingTime();
     n++;
-    if (now - last > SYSCLOCK_ARM11 * 2ull && n) {
-        gpu_stats g;
-        sf_upd_stats u;
-        gpu_get_stats(&g);
-        sf_upd_stream_stats(&u);
-        fprintf(stderr, "%.1f s: %d pictures in %.1f s, cpu %.1f ms (worst %.1f), gpu %.1f; %d quads %d batches %d new %d dropped, "
-                "%d pages %d emptied; heap %.1f MB pixels %.1f linear free %.1f, %ld reads %ld errors\n",
-                (double)SDL_GetTicks() / 1000.0, n, (double)(now - last) / SYSCLOCK_ARM11, (double)busy / n / CPU_TICKS_PER_MSEC, (double)busy_max / CPU_TICKS_PER_MSEC,
-                (double)C3D_GetDrawingTime(), g.quads, g.batches, g.uploads, g.dropped, g.pages, g.evictions,
-                (double)mallinfo().uordblks / 1048576.0, (double)u.bytes / 1048576.0, (double)linearSpaceFree() / 1048576.0, u.reads, u.errors);
-        last = now;
-        n = 0;
-        busy = busy_max = 0;
-    }
+    if (now - last < SYSCLOCK_ARM11 * 2ull) return;
+    const double ms = CPU_TICKS_PER_MSEC * n;
+    sf_upd_stream_stats(&u);
+    fprintf(stderr, "%.1f s: %.1f fps; ms a picture: draw %.1f (worst %.1f) wait %.1f rest %.1f, gpu %.1f; %d quads %d batches %d new %d dropped, "
+            "%d pages %d emptied; heap %.1f MB pixels %.1f linear free %.1f, %ld reads %ld errors\n",
+            (double)SDL_GetTicks() / 1000.0, n * (double)SYSCLOCK_ARM11 / (double)(now - last), (double)busy / ms, (double)busy_max / CPU_TICKS_PER_MSEC,
+            (double)wait / ms, (double)(now - last - busy - wait) / ms, (double)gpu / n, g.quads, g.batches, g.uploads, g.dropped, g.pages, g.evictions,
+            (double)(mallinfo().uordblks - g_spare_size) / MB, (double)u.bytes / MB, (double)linearSpaceFree() / MB, u.reads, u.errors);
+    last = now;
+    busy = busy_max = wait = 0;
+    n = 0;
+    gpu = 0.0f;
 }
 
 bool SDL_RenderPresent(SDL_Renderer *r) {
@@ -612,7 +621,7 @@ int SDL_RunApp(int argc, char **argv, int (*fn)(int, char **), void *reserved) {
         fclose(f);
         for (char *t = strtok(g_args, " \r\n"); t && n < 30; t = strtok(NULL, " \r\n")) {
             if (strcmp(t, "--first-model")) av[n++] = t;
-            else g_new = false; /* the slow clock and the small caches on a New one */
+            else g_new = false; /* the clock, the caches and the memory of the first one on a New one */
         }
     } else {
         av[n++] = "--title";
@@ -621,8 +630,10 @@ int SDL_RunApp(int argc, char **argv, int (*fn)(int, char **), void *reserved) {
         av[n++] = GAMEDIR;
     }
     osSetSpeedupEnable(g_new);
-    /* the first model gives the program 64 MB in all; a New one can keep more of what it has read */
-    sf_upd_stream(g_new ? 16 * 1024 * 1024 : 4 * 1024 * 1024);
+    /* 41 MB: its 64 less the linear memory and the program */
+    if (!g_new && envGetHeapSize() > 41 * MB && (g_spare = malloc(envGetHeapSize() - 41 * MB))) g_spare_size = envGetHeapSize() - 41 * MB;
+    /* the first model gives the program 64 MB in all; where there is more, more of what has been read is kept */
+    sf_upd_stream(envGetHeapSize() - g_spare_size > 64 * MB ? 16 * MB : 4 * MB);
     if (gpu_init(g_new ? 8 : 4, 1)) {
         SDL_ShowSimpleMessageBox(0, "OpenFlare", "The GPU could not be set up.", NULL);
         gfxExit();
@@ -635,7 +646,8 @@ int SDL_RunApp(int argc, char **argv, int (*fn)(int, char **), void *reserved) {
         gfxExit();
         return 1;
     }
-    fprintf(stderr, "OpenFlare on a %s model\n", g_new ? "New" : "first");
+    fprintf(stderr, "OpenFlare on a %s model: heap %.1f MB, linear %.1f, the application's memory %.1f\n", g_new ? "New" : "first",
+            (double)(envGetHeapSize() - g_spare_size) / MB, (double)envGetLinearHeapSize() / MB, (double)osGetMemRegionSize(MEMREGION_APPLICATION) / MB);
     int rc = fn(n, av);
     fprintf(stderr, "ended: %d\n", rc);
     gpu_exit();

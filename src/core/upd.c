@@ -72,8 +72,7 @@ struct sf_upd_src {
     char *path;
 };
 
-/* Few files stay open: the 3DS has a small number of handles for all of the system. */
-enum { MAX_OPEN = 4 };
+enum { MAX_OPEN = 24 }; /* on the 3DS opening a file again costs as much as reading a part */
 static struct { struct sf_upd_src *src; FILE *f; uint32_t used; } g_open[MAX_OPEN];
 static uint32_t g_open_clock;
 
@@ -91,6 +90,18 @@ void sf_upd_stream_stats(sf_upd_stats *out) {
     out->parts = g_nheld;
 }
 
+static void src_close(int i) {
+    if (g_open[i].f) fclose(g_open[i].f);
+    memset(&g_open[i], 0, sizeof g_open[i]);
+}
+
+/* Unbuffered: whole parts are read, and a C library's buffer would cut that up (the 3DS's into 1 KB, each a trip to the card). */
+static FILE *open_plain(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (f) setvbuf(f, NULL, _IONBF, 0);
+    return f;
+}
+
 static FILE *src_file(struct sf_upd_src *src) {
     int slot = 0;
     for (int i = 0; i < MAX_OPEN; i++) {
@@ -100,9 +111,13 @@ static FILE *src_file(struct sf_upd_src *src) {
         }
         if (g_open[i].used < g_open[slot].used) slot = i;
     }
-    FILE *f = fopen(src->path, "rb");
-    if (!f) return NULL;
-    if (g_open[slot].f) fclose(g_open[slot].f);
+    src_close(slot);
+    FILE *f = open_plain(src->path);
+    if (!f) { /* the system may have no handle left (the 3DS): give back all of ours */
+        for (int i = 0; i < MAX_OPEN; i++) src_close(i);
+        f = open_plain(src->path);
+        if (!f) return NULL;
+    }
     g_open[slot].src = src;
     g_open[slot].f = f;
     g_open[slot].used = ++g_open_clock;
@@ -112,10 +127,7 @@ static FILE *src_file(struct sf_upd_src *src) {
 static void src_free(struct sf_upd_src *src) {
     if (!src) return;
     for (int i = 0; i < MAX_OPEN; i++)
-        if (g_open[i].src == src) {
-            fclose(g_open[i].f);
-            memset(&g_open[i], 0, sizeof g_open[i]);
-        }
+        if (g_open[i].src == src) src_close(i);
     free(src->path);
     free(src);
 }
@@ -316,7 +328,7 @@ int sf_upd_parse(sf_upd *u, const uint8_t *data, long len) {
 static int load_streamed(sf_upd *u, const char *path) {
     int rc = -1;
     memset(u, 0, sizeof *u);
-    FILE *f = fopen(path, "rb");
+    FILE *f = open_plain(path);
     if (!f) return -1;
     uint8_t *win = malloc(WINDOW);
     struct sf_upd_src *src = calloc(1, sizeof *src);

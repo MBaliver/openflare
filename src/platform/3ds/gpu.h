@@ -8,6 +8,7 @@ typedef struct {
     int uploads;            /* parts turned into texture pieces in it */
     int dropped;            /* quads it had no room for */
     int pages, evictions;   /* pages in memory; pages emptied since the start */
+    unsigned long long busy, wait; /* ticks from its first quad to the hand-over, without and only the wait for the GPU */
 } gpu_stats;
 
 /* `pages`: how many 1024 x 1024 pages (2 MB each) it may take; both: draw on the bottom screen too. 0 on success.
