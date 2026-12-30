@@ -3043,8 +3043,10 @@ title_session:
         }
         for (int k = 0; k < crop_tab; k++) bar_tab_tick(&game, menu_open); /* the bar's CLOSE tab, T ticks after a window opened */
         if (crop_page) {
-            page_pick(&inv, 1);
-            if (crop_page == 2) { page_flip(); page_pick(&inv, 1); }
+            const int over = crop_missions ? PAGE_MISSIONS : crop_menu ? PAGE_MENU : 0;
+            if (crop_missions) { g_win.mis_sel = mission_state(&game, crop_mission) ? crop_mission : -1; }
+            page_pick(&inv, 1, over);
+            if (crop_page == 2) { page_flip(); page_pick(&inv, 1, over); }
             g_page_x = crop_mx;
             g_page_y = crop_my;
             page_at(g_page_x, g_page_y, &crop_mx, &crop_my);
@@ -3146,6 +3148,7 @@ title_session:
             if (crop_keys_cap && crop_input) crop_feed_page(crop_input); /* then show the result */
             keys_page_walk(&s, &i18n, crop_mx, crop_my, &slot);
         }
+        if (crop_page) page_draw(&s, &inv, &i18n);
         SDL_Surface *surf = SDL_CreateSurfaceFrom(SCREEN_W, SCREEN_H, SDL_PIXELFORMAT_ARGB8888,
                                                   fb, SCREEN_W * 4);
         int ok = surf && SDL_SavePNG(surf, crop_out) && !zoom_bad;
@@ -5814,8 +5817,9 @@ title_session:
             g_alt_tags = OSF_X(alt_tags) && keys_held(KA_SHOW_DROPS);
 #ifdef __3DS__
             g_panel = NO_WINDOW;
-            page_pick(&inv, !dead && !menu_open && !dlg.open && !game.card_on && !game.map_open && !g_win.missions && !g_win.help &&
-                            !g_win.dye && !g_win.warp && !au.vol_open && game.vis_len < 0);
+            page_pick(&inv, !dead && !dlg.open && !game.card_on && !g_win.help && !g_win.dye && !g_win.warp && !au.vol_open && game.vis_len < 0 &&
+                            (menu_open ? !g_kui.open && !osf_open && confirm_mode == CONFIRM_NONE : g_win.missions || !game.map_open),
+                      menu_open ? PAGE_MENU : g_win.missions ? PAGE_MISSIONS : 0);
 #endif
             render_frame(&s, &world, &items, &pl, &inv, dpx, dpy, pdraw_dir, pchart, pframe,
                          weapon_layer, php, pmax_hp, path, path_n, path_i, cam_x, cam_y,
@@ -5907,7 +5911,7 @@ title_session:
              * only, 0x11: none); the ESC window and the map do not hide it from the free half */
             int vm = cam_view_mode(&game), bx = (int)cur_mx - (SCREEN_W - 640) / 2, by = (int)cur_my - (SCREEN_H - 480);
             int free_half = vm == SF_VIEW_FULL || (vm == SF_VIEW_LEFT && bx < 320) || (vm == SF_VIEW_RIGHT && bx >= 320);
-            if (g_opt.range_box && g_game_ui && !g_panel && free_half && by < 408 && !au.vol_open && game.vis_len < 0 &&
+            if (g_opt.range_box && g_game_ui && !g_panel && !g_page && free_half && by < 408 && !au.vol_open && game.vis_len < 0 &&
                 !inv.gprompt.open && !talk_hide) /* a full-screen picture and the gold amount box hide it; drawn with an item in hand, over the dye window too, and while the player lies fallen (original, 2026-12-14) */
                 draw_target_box(&s, (int)cur_mx, (int)cur_my, box_kind);
         }

@@ -144,6 +144,7 @@ static int g_title = 1, g_aimed;
 /* The bottom screen: the whole picture at half size, or a 320 x 240 piece of it as it is, for a window's small letters. */
 static struct { int close, x, y, from_x, from_y, map; } g_view;
 static int g_page_wait; /* ticks until the last click has been read and the mouse may go on */
+static int g_page_up;   /* its button, to be let go after the first of them */
 
 int pad_world(int world, int x, int y, int map) {
     if (g_page_wait > 0) g_page_wait--;
@@ -182,14 +183,14 @@ static void on_apt(APT_HookType hook, void *arg) {
 static void page_click(int mx, int my, int button) {
     send_motion((float)mx, (float)my);
     send_button(button, true);
-    send_button(button, false);
+    g_page_up = button;
     g_page_wait = 2; /* the game reads the buttons once a tick, and has to see them up between two clicks */
 }
 
 /* A window's page (pad.h). A tap is a click; a touch that rests only shows what the item is; one that moves takes the item
  * along and puts it down where it ends. The circle pad and the C stick move the arrow, A and Y click at it. */
 static void page_scan(u32 held, u32 down, bool r) {
-    static struct { bool on, drag, full, left; int x, y, button; Uint64 since, over; } tap_;
+    static struct { bool on, drag, full, left, pressed; int x, y, button; Uint64 since, over; } tap_;
     touchPosition t;
     int mx, my;
     hidTouchRead(&t);
@@ -213,7 +214,11 @@ static void page_scan(u32 held, u32 down, bool r) {
         g_page_y = t.py;
         if (!tap_.full && !tap_.drag && abs(t.px - tap_.x) + abs(t.py - tap_.y) > 8) {
             tap_.drag = true;
-            if (page_at(tap_.x, tap_.y, &mx, &my) == PAGE_AT_MOUSE) page_click(mx, my, SDL_BUTTON_LEFT);
+            if (page_at(tap_.x, tap_.y, &mx, &my) == PAGE_AT_MOUSE && !g_page_wait) { /* pressed until the finger is lifted: a spell is dropped by that */
+                page_click(mx, my, SDL_BUTTON_LEFT);
+                g_page_up = 0;
+                tap_.pressed = true;
+            }
         }
         /* an item resting half a second on the other page's plate goes there; one on its way over it does not */
         if (!g_page_hand || page_at(t.px, t.py, &mx, &my) != PAGE_AT_FLIP) tap_.over = SDL_GetTicks();
@@ -223,8 +228,17 @@ static void page_scan(u32 held, u32 down, bool r) {
         tap_.left = tap_.full || tap_.drag || SDL_GetTicks() - tap_.since < 450;
         if (!tap_.full && !tap_.drag) { g_page_x = tap_.x; g_page_y = tap_.y; }
     }
+    if (g_page_up && g_page_wait < 2) { send_button(g_page_up, false); g_page_up = 0; }
     if (g_page_wait) return;
     const int at = page_at(g_page_x, g_page_y, &mx, &my);
+    if (tap_.left && tap_.pressed) {
+        if (at == PAGE_AT_MOUSE) send_motion((float)mx, (float)my);
+        send_button(SDL_BUTTON_LEFT, false);
+        tap_.pressed = false;
+        tap_.left = g_page_hand; /* the item goes down with a click of its own, a tick later */
+        g_page_wait = 1;
+        return;
+    }
     if (tap_.left) {
         tap_.left = false;
         if (at == PAGE_AT_MOUSE && (!tap_.drag || g_page_hand)) page_click(mx, my, tap_.drag ? SDL_BUTTON_LEFT : tap_.button);
