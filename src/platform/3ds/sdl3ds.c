@@ -143,8 +143,10 @@ static int g_title = 1, g_aimed;
 
 /* The bottom screen: the whole picture at half size, or a 320 x 240 piece of it as it is, for a window's small letters. */
 static struct { int close, x, y, from_x, from_y, map; } g_view;
+static int g_page_wait; /* ticks until the last click has been read and the mouse may go on */
 
 int pad_world(int world, int x, int y, int map) {
+    if (g_page_wait > 0) g_page_wait--;
     if (world) {
         g_view.close = 0;
     } else if (g_world || abs(x - g_view.from_x) > 32 || abs(y - g_view.from_y) > 32) { /* another window: go there */
@@ -161,7 +163,7 @@ int pad_world(int world, int x, int y, int map) {
     return world && (!g_aimed || g_act == PAD_TAKE) ? g_act : 0;
 }
 
-void pad_away(void) { g_world = g_view.close = g_view.map = g_panel = 0; g_title = 1; }
+void pad_away(void) { g_world = g_view.close = g_view.map = g_panel = g_page = 0; g_title = 1; }
 
 int pad_aimed(void) { return g_aimed; }
 
@@ -175,6 +177,79 @@ void pad_click(int x, int y, int button) {
 /* The HOME Menu crashed once on opening over a game that held 24 files (why is not known); it finds none held now. */
 static void on_apt(APT_HookType hook, void *arg) {
     if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONEXIT) sf_upd_close();
+}
+
+static void page_click(int mx, int my, int button) {
+    send_motion((float)mx, (float)my);
+    send_button(button, true);
+    send_button(button, false);
+    g_page_wait = 2; /* the game reads the buttons once a tick, and has to see them up between two clicks */
+}
+
+/* A window's page (pad.h). A tap is a click; a touch that rests only shows what the item is; one that moves takes the item
+ * along and puts it down where it ends. The circle pad and the C stick move the arrow, A and Y click at it. */
+static void page_scan(u32 held, u32 down, bool r) {
+    static struct { bool on, drag, full, left; int x, y, button; Uint64 since, over; } tap_;
+    touchPosition t;
+    int mx, my;
+    hidTouchRead(&t);
+    if (down & KEY_TOUCH) {
+        g_page_x = t.px;
+        g_page_y = t.py;
+        g_page_arrow = 0;
+        const int at = page_at(t.px, t.py, &mx, &my);
+        if (at == PAGE_AT_FLIP) page_flip();
+        if (at == PAGE_AT_CLOSE) tap(SDLK_ESCAPE);
+        tap_.on = at != PAGE_AT_FLIP && at != PAGE_AT_CLOSE;
+        tap_.left = tap_.drag = false;
+        tap_.full = g_page_hand;
+        tap_.x = t.px;
+        tap_.y = t.py;
+        tap_.button = r ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
+        tap_.since = SDL_GetTicks();
+    }
+    if (tap_.on && held & KEY_TOUCH) {
+        g_page_x = t.px;
+        g_page_y = t.py;
+        if (!tap_.full && !tap_.drag && abs(t.px - tap_.x) + abs(t.py - tap_.y) > 8) {
+            tap_.drag = true;
+            if (page_at(tap_.x, tap_.y, &mx, &my) == PAGE_AT_MOUSE) page_click(mx, my, SDL_BUTTON_LEFT);
+        }
+        /* an item resting half a second on the other page's plate goes there; one on its way over it does not */
+        if (!g_page_hand || page_at(t.px, t.py, &mx, &my) != PAGE_AT_FLIP) tap_.over = SDL_GetTicks();
+        else if (SDL_GetTicks() > tap_.over + 500) { page_flip(); tap_.over = ~0ull >> 1; }
+    } else if (tap_.on) {
+        tap_.on = false;
+        tap_.left = tap_.full || tap_.drag || SDL_GetTicks() - tap_.since < 450;
+        if (!tap_.full && !tap_.drag) { g_page_x = tap_.x; g_page_y = tap_.y; }
+    }
+    if (g_page_wait) return;
+    const int at = page_at(g_page_x, g_page_y, &mx, &my);
+    if (tap_.left) {
+        tap_.left = false;
+        if (at == PAGE_AT_MOUSE && (!tap_.drag || g_page_hand)) page_click(mx, my, tap_.drag ? SDL_BUTTON_LEFT : tap_.button);
+        return;
+    }
+    if (!(held & KEY_TOUCH)) {
+        circlePosition c, c2 = { 0, 0 };
+        hidCircleRead(&c);
+        if (g_new) hidCstickRead(&c2);
+        const int dx = abs(c.dx) > 20 ? c.dx : abs(c2.dx) > 20 ? c2.dx : 0, dy = abs(c.dy) > 20 ? c.dy : abs(c2.dy) > 20 ? c2.dy : 0;
+        if (dx || dy) {
+            g_page_arrow = 1;
+            g_page_x += dx / 24;
+            g_page_y -= dy / 24;
+            g_page_x = g_page_x < 0 ? 0 : g_page_x > 319 ? 319 : g_page_x;
+            g_page_y = g_page_y < 0 ? 0 : g_page_y > 239 ? 239 : g_page_y;
+        } else if (!r && down & (KEY_A | KEY_Y)) {
+            if (at == PAGE_AT_FLIP) page_flip();
+            if (at == PAGE_AT_CLOSE) tap(SDLK_ESCAPE);
+            if (at == PAGE_AT_MOUSE) page_click(mx, my, down & KEY_A ? SDL_BUTTON_LEFT : SDL_BUTTON_RIGHT);
+            return;
+        }
+    }
+    if (at == PAGE_AT_MOUSE) send_motion((float)mx, (float)my);
+    else send_motion(4.0f, 476.0f); /* the bar's name plate: nothing answers there */
 }
 
 /* A touch is the left button, with R held the right one; the C stick moves the arrow. */
@@ -193,10 +268,10 @@ static void scan(void) {
     hidScanInput();
     u32 held = hidKeysHeld(), down = hidKeysDown();
     const bool r = held & KEY_R;
-    const bool pan = g_view.close && !g_view.map; /* the map scrolls by itself */
+    const bool pan = g_view.close && !g_view.map && !g_page; /* the map scrolls by itself */
     for (size_t i = 0; i < sizeof WALK / sizeof *WALK; i++) {
         const u32 pad = WALK[i].pad | (g_title ? WALK[i].menu : 0);
-        send_key(WALK[i].key, WALK[i].sc, !pan && (held & pad) != 0);
+        send_key(WALK[i].key, WALK[i].sc, !pan && !g_page && (held & pad) != 0);
         if (down & pad) g_aimed = 0;
     }
     if (pan) {
@@ -213,7 +288,8 @@ static void scan(void) {
         if (down & TAPS[i].pad && k) tap(k);
     }
     if (!r && down & KEY_B) tap(g_world ? SDLK_R : SDLK_ESCAPE); /* run or walk; back */
-    if (!r && down & KEY_L && !g_world) g_view.close ^= 1;
+    if (!r && down & KEY_L && g_page) page_flip();
+    else if (!r && down & KEY_L && !g_world) g_view.close ^= 1;
     if (!r && down & KEY_L && g_world) { /* the next spell */
         SDL_Event ev;
         SDL_zero(ev);
@@ -225,6 +301,7 @@ static void scan(void) {
         SDL_PushEvent(&ev);
     }
     g_act = r ? 0 : held & KEY_A ? PAD_ACT : held & KEY_X ? PAD_TAKE : held & KEY_Y ? PAD_CAST : 0;
+    if (g_page) { page_scan(held, down, r); return; }
     static bool on_panel; /* the finger came down on the panel: it is no mouse until it is lifted */
     static SDL_Keycode panel_key;
     touchPosition t;
@@ -413,6 +490,9 @@ static void note_cost(void) {
 
 bool SDL_RenderPresent(SDL_Renderer *r) {
     /* the player stands at (320, 240): the top screen shows the 640 x 384 around it */
+    int n;
+    const page_tile *t = page_tiles(&n);
+    gpu_pieces((const short (*)[8])t, n);
     if (g_view.close) gpu_bottom(g_view.x, g_view.y, 320, 240);
     else gpu_bottom(0, 0, 640, 480);
     gpu_present(0, 48, 640, 384, 1);

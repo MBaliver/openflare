@@ -50,7 +50,7 @@ typedef struct {
 } sf_backend;
 /* SF_LAYER_PANEL is for a second screen: (0, 0) 400 x 240 goes over the world on the first one at its own size, (0, 240)
  * 320 x 240 is all of the second one. A picture without it shows the world and the interface there. */
-enum { SF_LAYER_WORLD = 0, SF_LAYER_UI = 1, SF_LAYER_PANEL = 2 };
+enum { SF_LAYER_WORLD = 0, SF_LAYER_UI = 1, SF_LAYER_PANEL = 2, SF_LAYER_HAND = 3 /* over a page's pieces, where PANEL is under them */ };
 void sf_blit_backend(const sf_backend *b); /* NULL = paint (the default) */
 void sf_blit_screen(const uint32_t *px, int w, int h);
 

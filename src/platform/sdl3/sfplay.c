@@ -453,7 +453,7 @@ int main(int argc, char **argv) {
     const char *gamedir = NULL, *target = NULL, *save_path = NULL, *save_out = NULL;
     const char *crop_npc = NULL, *crop_pick = NULL, *crop_ops = NULL, *crop_cmd = NULL;
     const char *test_sfcfg_dir = NULL, *replay_path = NULL;
-    int crop_mine_show = -1, crop_mine_boom = -1, crop_mine = 0, new_sex = 1, crop_goto = -1, crop_use = -1, crop_ticks = 0, crop_vis = -1, crop_vis_ticks = 0, crop_card = 0, crop_card_hits = 0, crop_map = 0, crop_trap = 0, crop_shop = -1, crop_fight = 0, crop_portal = 0, crop_pose = -1, crop_pose_frame = 0, crop_pstatus = 0, crop_enemy = -1, crop_bowgun = 0, crop_break = -1, crop_break_hits = 0, crop_break_ticks = 0, crop_break_order = 0, crop_lever = -1, crop_lever_ticks = 0, crop_obj = -1, crop_miss = -1, crop_blood = -1, crop_corpse = 0, crop_icon = 0, crop_drops = -1, crop_identify = 0;
+    int crop_mine_show = -1, crop_mine_boom = -1, crop_mine = 0, new_sex = 1, crop_goto = -1, crop_use = -1, crop_ticks = 0, crop_vis = -1, crop_vis_ticks = 0, crop_card = 0, crop_card_hits = 0, crop_map = 0, crop_trap = 0, crop_shop = -1, crop_fight = 0, crop_portal = 0, crop_pose = -1, crop_pose_frame = 0, crop_pstatus = 0, crop_enemy = -1, crop_bowgun = 0, crop_break = -1, crop_break_hits = 0, crop_break_ticks = 0, crop_break_order = 0, crop_lever = -1, crop_lever_ticks = 0, crop_obj = -1, crop_miss = -1, crop_blood = -1, crop_corpse = 0, crop_icon = 0, crop_drops = -1, crop_identify = 0, crop_page = 0;
     int crop_bolt = 0, crop_weapon = -1, arg_spawn = -1, crop_cast = -2, crop_store = 0, crop_wh = 0;
     int crop_osf = 0, crop_alt = 0, crop_ctrl = 0, crop_sort = -1, crop_autogold = 0;
     int crop_pet = -1, test_pet = 0, test_stack = 0;
@@ -484,6 +484,10 @@ int main(int argc, char **argv) {
             crop_mode = 1; crop_out = argv[++i];
         } else if (!strcmp(argv[i], "--crop-panel") && i + 1 < argc) { /* the 3DS's: over the world at (0, 0), all of the bottom screen at (0, 240) */
             crop_mode = g_panel = 1; crop_out = argv[++i];
+        } else if (!strcmp(argv[i], "--crop-page") && i + 2 < argc) { /* with --crop-inv, --crop-shop, --crop-store: the 3DS's page; the finger at X Y of it */
+            crop_page = 1; crop_mx = atoi(argv[++i]); crop_my = atoi(argv[++i]);
+        } else if (!strcmp(argv[i], "--crop-flip")) { /* the bag's page, not the shelf's */
+            crop_page = 2;
         } else if (!strcmp(argv[i], "--crop-vol") && i + 1 < argc) {
             crop_mode = 1; crop_vol = 1; crop_out = argv[++i];
         } else if (!strcmp(argv[i], "--crop-inv") && i + 1 < argc) {
@@ -2505,11 +2509,11 @@ title_session:
     }
     if (crop_mode && save_out && game_save(&game, save_path, save_out) != 0)
         fprintf(stderr, "cannot write save %s\n", save_out);
-    if (crop_mode && crop_shop >= 0 && crop_shop < MAX_SHOPS) {
+    if (crop_shop >= 0 && crop_shop < MAX_SHOPS) { /* without a crop: a game that begins in the shop */
         inv.shop = &game.shops[crop_shop];
         inv.open = 1;
     }
-    if (crop_mode && crop_store) {
+    if (crop_store) {
         inv.store_wh = crop_wh;
         inv.store_open = inv.open = 1;
         int stored = 0;
@@ -3038,6 +3042,13 @@ title_session:
             }
         }
         for (int k = 0; k < crop_tab; k++) bar_tab_tick(&game, menu_open); /* the bar's CLOSE tab, T ticks after a window opened */
+        if (crop_page) {
+            page_pick(&inv, 1);
+            if (crop_page == 2) { page_flip(); page_pick(&inv, 1); }
+            g_page_x = crop_mx;
+            g_page_y = crop_my;
+            page_at(g_page_x, g_page_y, &crop_mx, &crop_my);
+        }
         render_frame(&s, &world, &items, &pl, &inv, px, py, crop_pose == P_ANIM_DIE ? 8 : pdir,
                      crop_pose >= 0 ? crop_pose : panim,
                      crop_pose >= 0 ? crop_pose_frame : 0, weapon_layer, php, pmax_hp,
@@ -5803,6 +5814,8 @@ title_session:
             g_alt_tags = OSF_X(alt_tags) && keys_held(KA_SHOW_DROPS);
 #ifdef __3DS__
             g_panel = NO_WINDOW;
+            page_pick(&inv, !dead && !menu_open && !dlg.open && !game.card_on && !game.map_open && !g_win.missions && !g_win.help &&
+                            !g_win.dye && !g_win.warp && !au.vol_open && game.vis_len < 0);
 #endif
             render_frame(&s, &world, &items, &pl, &inv, dpx, dpy, pdraw_dir, pchart, pframe,
                          weapon_layer, php, pmax_hp, path, path_n, path_i, cam_x, cam_y,
@@ -5836,7 +5849,7 @@ title_session:
              * the Epilogue + Final Photo + Credits sequence. */
             sf_surface fs = { fb, SCREEN_W, SCREEN_H, SCREEN_W };
             g_world_shot_want = 1;
-            g_panel = 0;
+            g_panel = g_page = 0;
             render_frame(&fs, &world, &items, &pl, &inv, px, py, pdir, P_ANIM_IDLE, 0,
                          weapon_layer, php, pmax_hp, NULL, 0, 0, sf_cam_ix(&cam),
                          sf_cam_iy(&cam), show_objs, show_judge, elapsed, &au, &cfg.ui,
@@ -5908,6 +5921,7 @@ title_session:
                 sf_blit_layer(SF_LAYER_PANEL);
                 if (pad_aimed()) hud_pattern(&top, &items.cursor, 0, (int)lx * PANEL_TOP_W / 640, ((int)ly - PANEL_TOP_Y) * 240 / 384);
                 sf_blit_layer(SF_LAYER_UI);
+            } else if (g_page) { /* draw_page has drawn it */
             } else
 #endif
             if (lx >= 0 && ly >= 0 && lx < SCREEN_W && ly < SCREEN_H) {

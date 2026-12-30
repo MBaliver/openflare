@@ -1296,12 +1296,13 @@ static void draw_item_tooltip(sf_surface *s, const sf_inv *inv, const sf_i18n *i
         p = e + 1;
     }
     int bw = 6 * maxw + 8, bh = 12 * nlines + 8;
-    int ox = (s->w - 640) / 2, oy = s->h - 480;
+    const int vw = g_page ? s->w : 640, vh = g_page ? s->h : 480; /* a page's tips are on the 3DS's top screen */
+    int ox = (s->w - vw) / 2, oy = s->h - vh;
     int bx = mx - ox - bw / 2, by = my - oy + 8;
     if (bx < 1) bx = 1;
     if (by < 1) by = 1;
-    if (bx + bw >= 640) bx = 640 - bw;
-    if (by + bh >= 480) by = 480 - bh;
+    if (bx + bw >= vw) bx = vw - bw;
+    if (by + bh >= vh) by = vh - bh;
     bx += ox;
     by += oy;
     g_tt_box[0] = bx; g_tt_box[1] = by; g_tt_box[2] = bw; g_tt_box[3] = bh;
@@ -1395,7 +1396,10 @@ static void draw_compare_tip(sf_surface *s, const sf_inv *inv, const sf_i18n *i1
     }
     int bw = maxw + 8, bh = 12 * n + 8;
     int bx = g_tt_box[0] - bw - 4, by = g_tt_box[1];
-    if (bx < 1) bx = g_tt_box[0] + g_tt_box[2] + 4; /* no room on the left: on the right */
+    if (bx < 1 && g_page) { /* no room beside it on the 3DS's screen: under it */
+        bx = PANEL_TOP_W - bw;
+        by += g_tt_box[3] + 3;
+    } else if (bx < 1) bx = g_tt_box[0] + g_tt_box[2] + 4; /* no room on the left: on the right */
     if (bx + bw > s->w) bx = s->w - bw;
     if (by + bh > s->h) by = s->h - bh;
     if (by < 1) by = 1;
@@ -1671,12 +1675,13 @@ static void record_dbl(sf_inv *inv, uint64_t now_ms, int mx, int my, int src, in
 }
 
 static int is_dbl_click(const sf_inv *inv, uint64_t now_ms, int mx, int my, int src) {
-    if (!g_opt.dbl_click) return 0; /* OpenFlare's "Double Click on Items" */
+    if (!g_opt.dbl_click && !g_page) return 0; /* OpenFlare's "Double Click on Items"; always there with the 3DS's two taps */
     if (!inv->dbl_ms || inv->dbl_src != src) return 0;
     int dx = mx - inv->dbl_x, dy = my - inv->dbl_y;
     if (dx < 0) dx = -dx;
     if (dy < 0) dy = -dy;
-    return now_ms - inv->dbl_ms <= 350 && dx <= 6 && dy <= 6;
+    const int far = g_page ? 14 : 6; /* a finger is slower and less exact */
+    return now_ms - inv->dbl_ms <= (g_page ? 600 : 350) && dx <= far && dy <= far;
 }
 
 /* Uses consumable item (it, st) if applicable. Returns 1 if spent. As in the engine
@@ -4669,6 +4674,162 @@ static void draw_panel(sf_surface *s, const sf_item_bank *ib, const sf_inv *inv,
     }
 }
 
+/* ---- The 3DS's bottom screen with the items, a shop or a storage open (3ds/pad.h) ----
+ * The window is drawn where it always is; g_tile says which pieces of it the screen shows and where, so 640 x 412 of windows
+ * become pages of 320 x 240 with nothing to scroll. What is no piece of a window is a plate of g_btn. */
+int g_page, g_page_hand, g_page_x, g_page_y, g_page_arrow;
+static int g_page_bag, g_page_shelf; /* the bag is chosen while a shelf is open; which: 1 a shop, 2 a storage */
+static page_tile g_tile[40];
+static struct { sf_ui_rect r; int act, mx, my, on; const char *key, *def; } g_btn[4];
+static int g_ntile, g_nbtn;
+
+static void page_tile_add(int x, int y, int w, int h, int sx, int sy, int sw, int sh) {
+    if (g_ntile < (int)(sizeof g_tile / sizeof *g_tile))
+        g_tile[g_ntile++] = (page_tile){ (short)x, (short)y, (short)w, (short)h, (short)sx, (short)sy, (short)sw, (short)sh };
+}
+
+static void page_btn_add(int x, int y, int w, int h, int act, int mx, int my, int on, const char *key, const char *def) {
+    g_btn[g_nbtn].r = (sf_ui_rect){ x, y, w, h };
+    g_btn[g_nbtn].act = act; g_btn[g_nbtn].mx = mx; g_btn[g_nbtn].my = my; g_btn[g_nbtn].on = on;
+    g_btn[g_nbtn].key = key; g_btn[g_nbtn++].def = def;
+}
+
+/* The belt's pockets, `cols` in a row, `c` pixels each. */
+static void page_belt(int x, int y, int cols, int c) {
+    for (int i = 0; i < BELT_W * BELT_H; i++) {
+        int bx, by;
+        hud_belt_slot(i, &bx, &by);
+        page_tile_add(x + c * (i % cols), y + c * (i / cols), c, c, bx - 4, 480 - HUD_H + by - 5, 32, 32);
+    }
+}
+
+/* Chooses the page and puts its pieces together. `free`: nothing else covers the windows. */
+void page_pick(const sf_inv *inv, int free) {
+    const int shelf = inv->shop ? 1 : inv->store_open ? 2 : 0, bag = inv->open;
+    if (shelf != g_page_shelf) g_page_bag = 0;
+    g_page_shelf = shelf;
+    g_page_hand = inv->held != NULL;
+    g_ntile = g_nbtn = 0;
+    if (!g_page) { g_page_x = 160; g_page_y = 120; } /* between the parts: no item is looked at yet */
+    g_page = !free || !has_window(inv) || (!shelf && !bag) ? PAGE_NONE : shelf && !(g_page_bag && bag) ? PAGE_SHELF : PAGE_BAG;
+    int sx, sy;
+    if (g_page == PAGE_BAG) {
+        enum { C = 27 }; /* a cell: 32 in the window */
+        static const struct { int box, x, y; } EQ[] = { /* EQ_BOX's order */
+            { SF_EQUIP_WEAPON, 0, 0 }, { SF_EQUIP_SHIELD, 2, 0 }, { SF_EQUIP_BODY, 4, 0 }, { SF_EQUIP_HEAD, 6, 0 }, { SF_EQUIP_FEET, 6, 2 },
+            { SF_EQUIP_ACCESSORY, 8, 0 }, { SF_EQUIP_ACCESSORY + 1, 8, 1 }, { SF_EQUIP_ACCESSORY + 2, 9, 0 }, { SF_EQUIP_ACCESSORY + 3, 9, 1 } };
+        for (size_t k = 0; k < sizeof EQ / sizeof *EQ; k++)
+            for (int i = 0; i < NEQ_BOX; i++)
+                if (EQ_BOX[i].slot == EQ[k].box)
+                    page_tile_add(EQ[k].x * C, EQ[k].y * C, EQ_BOX[i].w * C / 32, EQ_BOX[i].h * C / 32, WIN_X + EQ_BOX[i].x, EQ_BOX[i].y,
+                                  EQ_BOX[i].w, EQ_BOX[i].h);
+        page_tile_add(222, 54, 42, 54, WIN_X + 16, 140, 56, 72);   /* the chest */
+        page_tile_add(272, 22, 46, 46, WIN_X + 16, 88, 46, 46);    /* the landmines, their stock and power */
+        page_tile_add(270, 68, 50, 15, WIN_X + 102, 117, 50, 15);
+        page_tile_add(281, 85, 28, 7, WIN_X + 27, 80, 28, 7);
+        page_tile_add(270, 93, 50, 15, WIN_X + 102, 82, 50, 15);
+        page_tile_add(0, 109, 135, 23, WIN_X + 17, 25, 135, 23);   /* the gold; the weight */
+        page_tile_add(135, 109, 135, 23, WIN_X + 17, 224, 135, 23);
+        sort_btn_rect(1, &sx, &sy);
+        if (OSF_X(sort_btn)) page_tile_add(270, 114, 50, 12, sx, sy, SORT_W, SORT_H);
+        page_tile_add(0, 132, PACK_W * C, PACK_H * C, WIN_X + GRID_X, GRID_Y, PACK_W * CELL, PACK_H * CELL);
+        page_belt(262, 132, 2, C);
+        page_btn_add(54, 81, 27, 27, PAGE_AT_MOUSE, WIN_X + 180, 148, !inv->alt_set, NULL, "I");
+        page_btn_add(81, 81, 27, 27, PAGE_AT_MOUSE, WIN_X + 203, 148, inv->alt_set, NULL, "II");
+        if (shelf) page_btn_add(108, 81, 54, 27, PAGE_AT_FLIP, 0, 0, 0, shelf == 1 ? "ui.b_shop" : "ui.b_store", shelf == 1 ? "Shop" : "Chest");
+        else page_btn_add(108, 81, 54, 27, PAGE_AT_MOUSE, WIN_X + SPEC_BTN_X + 20, SPEC_BTN_Y + 5, 0, "ui.b_special", "Special");
+        page_btn_add(284, 0, 36, 21, PAGE_AT_CLOSE, 0, 0, 0, NULL, NULL);
+    } else if (g_page == PAGE_SHELF) {
+        const int pet = shelf == 2 && store_list(inv) == PET_LIST;
+        if (pet) { /* four rows and the sale */
+            page_tile_add(16, 0, 288, 128, STORE_GX, STORE_GY, 288, 128);
+            page_tile_add(16, 130, 288, 38, STORE_GX, PET_PY + 28, 288, 38);
+            page_tile_add(16, 168, 288, 44, STORE_GX, PET_BTN_Y - 1, 288, 44);
+        } else {
+            page_tile_add(0, 0, 216, 240, TRADE_X, TRADE_Y, 288, 320);
+            page_tile_add(218, 74, 66, 20, WIN_X + 17, 28, 66, 20); /* the gold */
+            page_tile_add(252, 94, 68, 20, WIN_X + 84, 28, 68, 20);
+            page_belt(219, 150, 4, 25);
+            if (shelf == 1) page_tile_add(218, 12, 102, 45, 88, 0, 144, 64);
+            else if (!inv->store_wh)
+                for (int t = 0; t < NSTORES; t++)
+                    page_tile_add(219 + 25 * (t % 4), 24 * (t / 4), 25, 24, STORE_TAB_X + t * STORE_TAB_W, STORE_TAB_Y, STORE_TAB_W, 24);
+            sort_btn_rect(0, &sx, &sy);
+            if (shelf == 2 && OSF_X(sort_btn)) page_tile_add(219, 218, 50, 12, sx, sy, SORT_W, SORT_H);
+        }
+        if (bag) page_btn_add(pet ? 16 : 219, pet ? 214 : 118, 100, 26, PAGE_AT_FLIP, 0, 0, 0, "ui.b_item", "Items");
+        page_btn_add(284, 216, 36, 24, PAGE_AT_CLOSE, 0, 0, 0, NULL, NULL);
+    }
+}
+
+const page_tile *page_tiles(int *n) {
+    *n = g_page ? g_ntile : 0;
+    return g_tile;
+}
+
+void page_flip(void) { if (g_page_shelf) g_page_bag ^= 1; }
+
+int page_at(int x, int y, int *mx, int *my) {
+    for (int i = 0; i < g_nbtn; i++)
+        if (pt_in(x, y, g_btn[i].r.x, g_btn[i].r.y, g_btn[i].r.w, g_btn[i].r.h)) {
+            *mx = g_btn[i].mx;
+            *my = g_btn[i].my;
+            return g_btn[i].act;
+        }
+    for (int i = 0; i < g_ntile; i++) {
+        const page_tile *t = &g_tile[i];
+        if (!pt_in(x, y, t->x, t->y, t->w, t->h)) continue;
+        *mx = t->sx + (2 * (x - t->x) + 1) * t->sw / (2 * t->w);
+        *my = t->sy + (2 * (y - t->y) + 1) * t->sh / (2 * t->h);
+        return PAGE_AT_MOUSE;
+    }
+    return 0;
+}
+
+static void draw_page(sf_surface *s, const sf_inv *inv, const sf_i18n *i18n) {
+    const sf_item_bank *ib = inv->bank;
+    sf_surface top = { s->px, PANEL_TOP_W, 240, s->pitch }, bottom = { s->px + 240L * s->pitch, 320, 240, s->pitch };
+#ifndef __3DS__ /* the preview (--crop-page): one picture is all there is, and gpu.c's work is done here */
+    static uint32_t win[640 * 480];
+    for (int y = 0; y < 480; y++) memcpy(win + y * 640L, s->px + (long)y * s->pitch, 640 * sizeof *win);
+#endif
+    sf_blit_layer(SF_LAYER_PANEL);
+    fill_rect(&bottom, 0, 0, 320, 240, 0xFF1C1814u);
+    sf_draw_pattern_ex(&bottom, &ib->status, 6, -18, -44, -1, 1000, NULL, SF_PAT_NOKEY, 1112, 1112); /* draw_panel's stone */
+    for (int i = 0; i < g_nbtn; i++) {
+        const sf_ui_rect r = g_btn[i].r;
+        const char *txt = g_btn[i].key ? sf_tr(i18n, g_btn[i].key, g_btn[i].def) : g_btn[i].def;
+        panel_piece(&bottom, &ib->status, g_btn[i].on ? 35 : 32, r);
+        if (txt) {
+            draw_shadow_text(&bottom, r.x + (r.w - text_px_width(txt)) / 2, r.y + r.h / 2 - 6, txt, 0xFFE0E0E0u);
+        } else { /* the storage window's cross */
+            sf_surface c = { bottom.px + (long)(r.y + (r.h - 12) / 2) * s->pitch + r.x + (r.w - 18) / 2, 18, 12, s->pitch };
+            hud_pattern_nokey(&c, &ib->status, 73, -275, -42);
+        }
+    }
+    if (g_tip.hit) {
+        draw_item_tooltip(&top, g_tip.inv, g_tip.i18n, g_tip.hit, g_tip.hst, g_tip.hshop, PANEL_TOP_W, 0);
+        draw_compare_tip(&top, g_tip.inv, g_tip.i18n, g_tip.hit, g_tip.hst);
+        g_tip.hit = NULL;
+    }
+#ifndef __3DS__
+    for (int i = 0; i < g_ntile; i++) {
+        const page_tile *t = &g_tile[i];
+        for (int y = 0; y < t->h; y++)
+            for (int x = 0; x < t->w; x++)
+                bottom.px[(long)(t->y + y) * s->pitch + t->x + x] = win[(t->sy + (2 * y + 1) * t->sh / (2 * t->h)) * 640L + t->sx + (2 * x + 1) * t->sw / (2 * t->w)];
+    }
+#endif
+    sf_blit_layer(SF_LAYER_HAND);
+    if (inv->held) {
+        const int w = item_w(inv->held) * CELL, h = item_h(inv->held) * CELL, x = g_page_x - w / 2, y = g_page_y - h / 2;
+        draw_icon_ex(&bottom, ib, inv->held, &inv->held_st, x, y, w, h, 1000, inv->tick);
+        stack_count_draw(&bottom, &inv->held_st, x + 3, y + 2);
+    }
+    if (g_page_arrow && ib->has_cursor) hud_pattern(&bottom, &ib->cursor, 0, g_page_x, g_page_y);
+    sf_blit_layer(SF_LAYER_UI);
+}
+
 void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
                          const char_assets *pl, const sf_inv *inv,
                          int32_t px, int32_t py, int pdir, int panim, int pframe,
@@ -5410,7 +5571,7 @@ void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
     draw_volume_ui(s, au, ui, i18n);
     if (inv->magic_drag >= 0 && inv->magic_open) magic_icon(s, ib, inv->magic_drag + 2, mx - 3, my - 3, 1000);
     if (!au->vol_open && !dlg->open && !inv->gprompt.open) {
-        if (inv->held) {
+        if (inv->held && !g_page) {
             int hw = item_w(inv->held) * CELL, hh = item_h(inv->held) * CELL;
             draw_icon_ex(s, ib, inv->held, &inv->held_st, mx - hw / 2, my - hh / 2, hw, hh,
                          1000, inv->tick);
@@ -5419,8 +5580,13 @@ void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
         g_tip = (struct tip_req){ inv, i18n, NULL, NULL, 0, 0, mx, my };
         g_tip.hit = ui_hovered_item(s->w, s->h, inv, ui, mx, my, &g_tip.hst, &g_tip.hshop);
         g_tip.sheet = !g_tip.hit && !inv->held && inv->sheet_open && !inv->shop && inv->eff && ib->has_status;
-        if (g_tip.hit && inv->tip_rest < (g_tip.hshop ? 2 : 3)) g_tip.hit = NULL;
-        if (!g_tip_defer) ui_draw_tooltip(s);
+        if (g_page && inv->held) { /* what a tap took into the hand is what the player looks at */
+            g_tip.hit = inv->held;
+            g_tip.hst = &inv->held_st;
+            g_tip.hshop = inv->held_shop != NULL;
+        }
+        if (g_tip.hit && !g_page && inv->tip_rest < (g_tip.hshop ? 2 : 3)) g_tip.hit = NULL;
+        if (!g_tip_defer && !g_page) ui_draw_tooltip(s);
     } else {
         g_tip.hit = NULL;
         g_tip.sheet = 0;
@@ -5431,6 +5597,7 @@ void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
     draw_levelup_msg(s, g_hud);
     draw_dialogue_ui(s, dlg, ui, i18n, mx, my);
     draw_gold_prompt(s, inv);
+    if (g_page) draw_page(s, inv, i18n);
 }
 
 /* ---- the game's Mission List (Q), Help (H) and Producers (ScrollLock) ----
@@ -6527,6 +6694,40 @@ int extras_selftest(void) {
         fail += r.x < 1 || r.y < 1 || r.x + r.w > 319 || r.y + r.h > 239 || !panel_touch(r.x + r.w / 2, r.y + r.h / 2) || g_panel_held != i;
     }
     fail += panel_touch(-1, -1) != 0 || g_panel_held != -1;
+    { /* its pages: every piece on the screen and on no other one, and a touch in its middle is the window's */
+        static sf_item_bank bank = { .has_status = 1 };
+        static sf_shop shop;
+        static sf_inv v;
+        v.bank = &bank;
+        v.open = 1;
+        for (int k = 0; k < 5; k++) { /* the bag; a shop and the bag beside it; a storage; the warehouse */
+            v.shop = k == 1 || k == 2 ? &shop : NULL;
+            v.store_open = k > 2;
+            v.store_wh = k == 4;
+            page_pick(&v, 1);
+            if (k == 2) { page_flip(); page_pick(&v, 1); }
+            fail += g_page != (k == 0 || k == 2 ? PAGE_BAG : PAGE_SHELF);
+            const int n = g_ntile + g_nbtn;
+            for (int i = 0; i < n; i++) {
+                const page_tile *t = &g_tile[i];
+                const sf_ui_rect r = i < g_ntile ? (sf_ui_rect){ t->x, t->y, t->w, t->h } : g_btn[i - g_ntile].r;
+                fail += r.x < 0 || r.y < 0 || r.x + r.w > 320 || r.y + r.h > 240;
+                for (int j = 0; j < i; j++) {
+                    const page_tile *o = &g_tile[j];
+                    const sf_ui_rect q = j < g_ntile ? (sf_ui_rect){ o->x, o->y, o->w, o->h } : g_btn[j - g_ntile].r;
+                    fail += r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h;
+                }
+                int mx = -1, my = -1;
+                const int at = page_at(r.x + r.w / 2, r.y + r.h / 2, &mx, &my);
+                if (i < g_ntile) fail += at != PAGE_AT_MOUSE || abs(mx - t->sx - t->sw / 2) > 1 || abs(my - t->sy - t->sh / 2) > 1;
+                else fail += at != g_btn[i - g_ntile].act;
+            }
+        }
+        v.shop = NULL;
+        v.open = v.store_open = 0;
+        page_pick(&v, 1);
+        fail += g_page != PAGE_NONE || page_at(10, 10, &(int){ 0 }, &(int){ 0 }) != 0;
+    }
     fprintf(stderr, "extras: %d switches, %s\n", n, fail ? "FAIL" : "ok");
     return fail != 0;
 }

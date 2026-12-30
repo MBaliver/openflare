@@ -531,6 +531,70 @@ static void be_read(uint32_t *out, int x, int y, int w, int h) {
         }
 }
 
+/* The interface as a texture, for the pieces: each is a quad of it. They stand after the picture's own vertices. */
+enum { MAX_PIECES = 40 };
+static const short (*g_pieces)[8];
+static int g_npieces, g_piece_at;
+static C3D_Tex g_ui_tex;
+static C3D_RenderTarget *g_ui;
+
+void gpu_pieces(const short (*pieces)[8], int n) {
+    g_pieces = pieces;
+    g_npieces = n > MAX_PIECES ? MAX_PIECES : n;
+}
+
+static void pieces_put(void) {
+    if (g_npieces && !g_ui) {
+        if (!C3D_TexInitVRAM(&g_ui_tex, 1024, 512, GPU_RGB565)) { g_npieces = 0; return; }
+        g_ui = C3D_RenderTargetCreateFromTex(&g_ui_tex, GPU_TEXFACE_2D, 0, -1);
+        C3D_TexSetFilter(&g_ui_tex, GPU_LINEAR, GPU_LINEAR);
+        if (!g_ui) { C3D_TexDelete(&g_ui_tex); g_npieces = 0; return; }
+    }
+    if (g_nverts + 6 * g_npieces > MAX_QUADS * 6) g_npieces = 0;
+    g_piece_at = g_nverts;
+    for (int i = 0; i < g_npieces; i++) {
+        const short *p = g_pieces[i];
+        vertex *o = g_vbuf[g_vcur] + g_nverts;
+        const int16_t l = p[0], t = p[1], r = (int16_t)(p[0] + p[2]), b = (int16_t)(p[1] + p[3]);
+        const int16_t u = p[4], u1 = (int16_t)(p[4] + p[6]), v = (int16_t)(2 * p[5]), v1 = (int16_t)(2 * (p[5] + p[7])); /* the shader counts 1024 a side */
+        o[0] = (vertex){ l, t, u, v, { 255, 255, 255, 255 } };
+        o[1] = (vertex){ l, b, u, v1, { 255, 255, 255, 255 } };
+        o[2] = (vertex){ r, t, u1, v, { 255, 255, 255, 255 } };
+        o[3] = o[2];
+        o[4] = o[1];
+        o[5] = (vertex){ r, b, u1, v1, { 255, 255, 255, 255 } };
+        g_nverts += 6;
+    }
+}
+
+/* All of the interface into its texture. */
+static void ui_draw(void) {
+    C3D_Mtx m;
+    const batch *was = NULL;
+    C3D_RenderTargetClear(g_ui, C3D_CLEAR_COLOR, 0x0000, 0);
+    C3D_FrameDrawOn(g_ui);
+    Mtx_Ortho(&m, 0.0f, 1024.0f, 512.0f, 0.0f, 0.0f, 1.0f, true);
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, g_uproj, &m);
+    for (int i = 0; i < g_nbatch; i++) {
+        const batch *b = &g_batch[i];
+        if (b->layer != SF_LAYER_UI || !b->count) continue;
+        state(b, was);
+        C3D_DrawArrays(GPU_TRIANGLES, b->start, b->count);
+        g_stats.batches++;
+        was = b;
+    }
+}
+
+static void pieces_draw(void) {
+    C3D_Mtx m;
+    const batch b = { .tex = &g_ui_tex };
+    C3D_FrameDrawOn(g_bottom);
+    Mtx_OrthoTilt(&m, 0.0f, 320.0f, 240.0f, 0.0f, 0.0f, 1.0f, true);
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, g_uproj, &m);
+    state(&b, NULL);
+    C3D_DrawArrays(GPU_TRIANGLES, g_piece_at, 6 * g_npieces);
+}
+
 static float g_bot[4] = { 0.0f, 0.0f, SCR_W, SCR_H };
 void gpu_bottom(int x, int y, int w, int h) {
     g_bot[0] = (float)x; g_bot[1] = (float)y; g_bot[2] = (float)w; g_bot[3] = (float)h;
@@ -540,13 +604,19 @@ void gpu_present(int view_x, int view_y, int view_w, int view_h, int world_seen)
     if (g_stopped) { g_open_picture = 0; return; }
     picture_open();
     gpu_wait();
+    pieces_put();
     ready();
     int panel = 0;
+    if (g_npieces) ui_draw();
     for (int i = 0; i < g_nbatch; i++) panel |= g_batch[i].layer == SF_LAYER_PANEL;
     show(g_top, (float)view_x, (float)view_y, (float)view_w, (float)view_h, SF_LAYER_WORLD, world_seen ? SF_LAYER_WORLD : SF_LAYER_UI, 1);
     if (panel) show(g_top, 0.0f, 0.0f, 400.0f, 240.0f, SF_LAYER_PANEL, SF_LAYER_PANEL, 0);
     if (g_bottom && panel) show(g_bottom, 0.0f, 240.0f, 320.0f, 240.0f, SF_LAYER_PANEL, SF_LAYER_PANEL, 1);
-    else if (g_bottom) show(g_bottom, g_bot[0], g_bot[1], g_bot[2], g_bot[3], SF_LAYER_WORLD, SF_LAYER_UI, 1);
+    if (g_bottom && panel && g_npieces) {
+        pieces_draw();
+        show(g_bottom, 0.0f, 240.0f, 320.0f, 240.0f, SF_LAYER_HAND, SF_LAYER_HAND, 0);
+    }
+    if (g_bottom && !panel) show(g_bottom, g_bot[0], g_bot[1], g_bot[2], g_bot[3], SF_LAYER_WORLD, SF_LAYER_UI, 1);
     C3D_FrameEnd(0);
     g_open_picture = g_waited = 0;
     g_stats.busy = svcGetSystemTick() - g_opened - g_stats.wait;
