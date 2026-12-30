@@ -79,4 +79,4 @@ with wave.open(str(out / 'town.wav'), 'wb') as w:
     w.setnchannels(ch); w.setsampwidth(bits // 8); w.setframerate(rate); w.writeframes(pcm)
 # 2.9 s in stereo at 32 kHz plays there; 3 s, or one channel, stays silent
 subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', out / 'town.wav', '-t', '2.9', '-ac', '2', '-ar', '32000',
-                '-af', 'afade=t=out:st=2.3:d=0.6', '-c:a', 'pcm_s16le', out / 'banner.wav'], check=True)
+                '-af', 'afade=t=out:st=1.2:d=1.65', '-c:a', 'pcm_s16le', out / 'banner.wav'], check=True)

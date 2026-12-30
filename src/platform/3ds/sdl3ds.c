@@ -567,7 +567,12 @@ int SDL_GetAtomicInt(SDL_AtomicInt *a) { return __atomic_load_n(&a->value, __ATO
 
 /* ---- Files and the rest ---- */
 
-bool SDL_GetPathInfo(const char *p, SDL_PathInfo *i) { struct stat st; return stat(p, &st) == 0; }
+bool SDL_GetPathInfo(const char *p, SDL_PathInfo *i) {
+    struct stat st;
+    if (stat(p, &st)) return false;
+    if (i) *i = (SDL_PathInfo){ .type = S_ISDIR(st.st_mode) ? SDL_PATHTYPE_DIRECTORY : SDL_PATHTYPE_FILE, .size = (Uint64)st.st_size };
+    return true;
+}
 bool SDL_CreateDirectory(const char *p) { return mkdir(p, 0777) == 0; }
 bool SDL_RemovePath(const char *p) { return remove(p) == 0 || rmdir(p) == 0; }
 bool SDL_RenamePath(const char *a, const char *b) { return rename(a, b) == 0; }
