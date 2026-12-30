@@ -70,7 +70,16 @@ static int rd_bytes(rdr *r, void *dst, long n) {
 
 struct sf_upd_src {
     char *path;
+    uint8_t *all;       /* the whole file, when there is room for it: its parts are unpacked from here */
+    long size;
+    uint32_t used;
+    struct sf_upd_src *next; /* of the files kept whole */
 };
+
+/* Loading a file reads all of it anyway. SPARE stays free after each one kept, for the game itself. */
+enum { SPARE = 3 * 1024 * 1024 };
+static long g_keep;
+static struct sf_upd_src *g_kept;
 
 /* On the 3DS opening a file again costs as much as reading a part, and a part little less than AHEAD bytes: an animation's lie together. */
 enum { MAX_OPEN = 8, AHEAD = 16 * 1024 };
@@ -83,7 +92,10 @@ static sf_part **g_held;         /* the streamed parts whose pixels are in memor
 static int g_nheld, g_held_cap;
 static sf_upd_stats g_stats;
 
-void sf_upd_stream(long budget) { g_budget = budget > 0 ? budget : 0; }
+void sf_upd_stream(long budget, long keep) {
+    g_budget = budget > 0 ? budget : 0;
+    g_keep = keep;
+}
 int sf_upd_streaming(void) { return g_budget > 0; }
 
 void sf_upd_stream_stats(sf_upd_stats *out) {
@@ -130,8 +142,51 @@ static FILE *src_file(struct sf_upd_src *src) {
     return f;
 }
 
+static void src_drop(struct sf_upd_src *src) {
+    for (struct sf_upd_src **q = &g_kept; *q; q = &(*q)->next)
+        if (*q == src) {
+            *q = src->next;
+            g_stats.kept -= src->size;
+            free(src->all);
+            src->all = NULL;
+            return;
+        }
+}
+
+/* Reads the whole file, in the place of the ones kept that were used longest ago (a new map is loaded while the old one is
+ * still there). Returns 0 when it does not fit; `f` is then at its start. */
+static int src_keep(struct sf_upd_src *src, FILE *f) {
+    if (fseek(f, 0, SEEK_END) != 0) return 0;
+    long size = ftell(f);
+    rewind(f);
+    if (size <= 0 || size > g_keep) return 0;
+    while (g_stats.kept + size > g_keep) {
+        struct sf_upd_src *old = NULL;
+        for (struct sf_upd_src *k = g_kept; k; k = k->next)
+            if (k->used <= g_now && (!old || k->used < old->used)) old = k;
+        if (!old) return 0;
+        src_drop(old);
+    }
+    uint8_t *all = malloc((size_t)size + SPARE);
+    if (!all) return 0;
+    if (fread(all, 1, (size_t)size, f) != (size_t)size) {
+        free(all);
+        rewind(f);
+        return 0;
+    }
+    uint8_t *cut = realloc(all, (size_t)size);
+    src->all = cut ? cut : all;
+    src->size = size;
+    src->used = g_now + 1; /* the files loaded together do not push each other out */
+    src->next = g_kept;
+    g_kept = src;
+    g_stats.kept += size;
+    return 1;
+}
+
 static void src_free(struct sf_upd_src *src) {
     if (!src) return;
+    src_drop(src);
     for (int i = 0; i < MAX_OPEN; i++)
         if (g_open[i].src == src) src_close(i);
     free(src->path);
@@ -159,18 +214,26 @@ int sf_part_need(const sf_part *cp) {
         g_held = q;
         g_held_cap = cap;
     }
-    FILE *f = src_file(p->src);
-    uint8_t *px = f ? calloc(1, (size_t)size) : NULL;
-    uint8_t *packed = px && p->in_size ? malloc((size_t)in) : NULL;
-    uint8_t *to = p->in_size ? packed : px;
-    int ok = to && fseek(f, (long)p->off, SEEK_SET) == 0 && fread(to, 1, (size_t)in, f) == (size_t)in &&
+    if (p->src->used < g_now) p->src->used = g_now;
+    const uint8_t *all = p->src->all;
+    FILE *f = all ? NULL : src_file(p->src);
+    uint8_t *px = all || f ? calloc(1, (size_t)size) : NULL;
+    int ok;
+    if (all) {
+        ok = px && (!p->in_size || sf_lz_decode(all + p->off, (size_t)in, px, (size_t)size) >= 0);
+        if (ok && !p->in_size) memcpy(px, all + p->off, (size_t)size);
+    } else {
+        uint8_t *packed = px && p->in_size ? malloc((size_t)in) : NULL;
+        uint8_t *to = p->in_size ? packed : px;
+        ok = to && fseek(f, (long)p->off, SEEK_SET) == 0 && fread(to, 1, (size_t)in, f) == (size_t)in &&
              (!p->in_size || sf_lz_decode(packed, (size_t)in, px, (size_t)size) >= 0);
-    free(packed);
+        free(packed);
+        g_stats.reads++;
+        g_stats.read_bytes += in;
+    }
     if (!ok) { free(px); goto bad; }
     p->pixels = px;
     g_held[g_nheld++] = p;
-    g_stats.reads++;
-    g_stats.read_bytes += in;
     g_stats.bytes += size;
     if (g_stats.bytes > g_stats.peak) g_stats.peak = g_stats.bytes;
     return 1;
@@ -336,10 +399,13 @@ static int load_streamed(sf_upd *u, const char *path) {
     memset(u, 0, sizeof *u);
     FILE *f = open_ahead(path, 0);
     if (!f) return -1;
-    uint8_t *win = malloc(WINDOW);
+    uint8_t *win = NULL;
     struct sf_upd_src *src = calloc(1, sizeof *src);
     if (src) src->path = malloc(strlen(path) + 1);
-    if (win && src && src->path) {
+    if (src && src->path && src_keep(src, f)) {
+        strcpy(src->path, path);
+        rc = parse(u, (rdr){ .p = src->all, .len = src->size }, &win, src);
+    } else if (src && src->path && (win = malloc(WINDOW))) {
         strcpy(src->path, path);
         rc = parse(u, (rdr){ .p = win, .f = f, .win = win, .cap = WINDOW }, &win, src);
     } else {

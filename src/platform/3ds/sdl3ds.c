@@ -376,10 +376,10 @@ static void note_cost(void) {
     const double ms = CPU_TICKS_PER_MSEC * n;
     sf_upd_stream_stats(&u);
     fprintf(stderr, "%.1f s: %.1f fps; ms a picture: draw %.1f (worst %.1f) wait %.1f rest %.1f, gpu %.1f; %d quads %d batches %d new %d dropped, "
-            "%d pages %d emptied; heap %.1f MB pixels %.1f linear free %.1f, %ld reads %ld errors\n",
+            "%d pages %d emptied; heap %.1f MB pixels %.1f files %.1f linear free %.1f, %ld reads %ld errors\n",
             (double)SDL_GetTicks() / 1000.0, n * (double)SYSCLOCK_ARM11 / (double)(now - last), (double)busy / ms, (double)busy_max / CPU_TICKS_PER_MSEC,
             (double)wait / ms, (double)(now - last - busy - wait) / ms, (double)gpu / n, g.quads, g.batches, g.uploads, g.dropped, g.pages, g.evictions,
-            (double)(mallinfo().uordblks - g_spare_size) / MB, (double)u.bytes / MB, (double)linearSpaceFree() / MB, u.reads, u.errors);
+            (double)(mallinfo().uordblks - g_spare_size) / MB, (double)u.bytes / MB, (double)u.kept / MB, (double)linearSpaceFree() / MB, u.reads, u.errors);
     last = now;
     busy = busy_max = wait = 0;
     n = 0;
@@ -640,7 +640,8 @@ int SDL_RunApp(int argc, char **argv, int (*fn)(int, char **), void *reserved) {
     /* 41 MB: its 64 less the linear memory and the program */
     if (!g_new && envGetHeapSize() > 41 * MB && (g_spare = malloc(envGetHeapSize() - 41 * MB))) g_spare_size = envGetHeapSize() - 41 * MB;
     /* the first model gives the program 64 MB in all; where there is more, more of what has been read is kept */
-    sf_upd_stream(envGetHeapSize() - g_spare_size > 64 * MB ? 16 * MB : 4 * MB);
+    const int much = envGetHeapSize() - g_spare_size > 64 * MB;
+    sf_upd_stream(much ? 16 * MB : 3 * MB, much ? 48 * MB : 4 * MB); /* a map's files are 21 to 33 MB */
     if (gpu_init(8, 1)) {
         SDL_ShowSimpleMessageBox(0, "OpenFlare", "The GPU could not be set up.", NULL);
         gfxExit();

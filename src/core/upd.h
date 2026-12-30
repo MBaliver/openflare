@@ -54,13 +54,14 @@ typedef struct {
  * file's index and each part's pixels are read when first needed. sf_upd_trim, called between two
  * pictures, frees the parts unused for longest until the pixels held fit the budget; nothing is
  * freed at any other time, so a pixel pointer stays good for the whole picture. One thread only.
+ * Up to `keep` bytes of the files themselves, still packed, stay in memory: their parts need no read.
  * Set it before the first load. 0 (the default) reads whole files. */
-void sf_upd_stream(long budget);
+void sf_upd_stream(long budget, long keep);
 int sf_upd_streaming(void);
 void sf_upd_trim(void);
 void sf_upd_close(void); /* closes the files kept open; the next read opens its own again */
 
-typedef struct { long bytes, peak; long reads, read_bytes, errors; int parts; } sf_upd_stats;
+typedef struct { long bytes, peak, kept; long reads, read_bytes, errors; int parts; } sf_upd_stats;
 void sf_upd_stream_stats(sf_upd_stats *out);
 
 /* Parses a whole file held in memory. Returns 0 on success, -1 on error. */

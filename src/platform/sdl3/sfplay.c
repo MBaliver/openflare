@@ -857,9 +857,10 @@ int main(int argc, char **argv) {
     if (test_script) return script_selftest(gamedir);
     if (test_title) return play_title_selftest(gamedir) | play_select_selftest(gamedir);
 
-    /* OPENFLARE_STREAM=KB: pictures read from their files as they are needed, at most this much kept (what the 3DS does) */
+    /* OPENFLARE_STREAM=KB[,KB]: pictures read from their files as they are needed, at most this much kept, and this much of the
+     * files (what the 3DS does) */
     const char *stream_kb = getenv("OPENFLARE_STREAM");
-    if (stream_kb) sf_upd_stream(atol(stream_kb) * 1024);
+    if (stream_kb) sf_upd_stream(atol(stream_kb) * 1024, strchr(stream_kb, ',') ? atol(strchr(stream_kb, ',') + 1) * 1024 : 0);
 
     /* An original save picks the scenario, spawn point, max HP and gear. */
     sf_ssv save;
@@ -5944,8 +5945,8 @@ done:
     if (sf_upd_streaming()) {
         sf_upd_stats st;
         sf_upd_stream_stats(&st);
-        fprintf(stderr, "stream: %.1f MB of pixels held, peak %.1f, %ld reads (%.1f MB), %ld errors\n",
-                (double)st.bytes / 1048576.0, (double)st.peak / 1048576.0, st.reads, (double)st.read_bytes / 1048576.0, st.errors);
+        fprintf(stderr, "stream: %.1f MB of pixels held, peak %.1f, %.1f of files, %ld reads (%.1f MB), %ld errors\n",
+                (double)st.bytes / 1048576.0, (double)st.peak / 1048576.0, (double)st.kept / 1048576.0, st.reads, (double)st.read_bytes / 1048576.0, st.errors);
     }
     game_stash_clear();
     world_free(&world);
