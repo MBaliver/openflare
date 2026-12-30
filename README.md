@@ -7,7 +7,7 @@ With every OpenFlare option off it plays as the original does: the same draws of
 compared tick by tick with the original program. It also plays online with the original, as host or as guest. On top of
 that it brings wide screens, borderless full screen, configurable keys and other options.
 
-OpenFlare contains **no game data**. You need your own copy of ShadowFlare (the Steam release works).
+OpenFlare contains **no game data** (the 3DS package has the game's icon, three seconds of its music and a picture of its two heroes, for the HOME Menu). You need your own copy of ShadowFlare (the Steam release works).
 
 ## Play
 
@@ -132,7 +132,7 @@ build/sfplay --female "$SF"                          # a new game as the female 
 - [x] Network play with the original, both ways: a host and up to three guests (`docs/net-design.md`)
 - [x] Chapters 2 to 4: all 209 maps load and play, compared with the original in 314 scenes, boss fights, scripted objects and chests among them
 - [ ] Nobody has played the whole campaign from end to end yet
-- [ ] 3DS front-end: stage 1 done, `sf3ds` (a map viewer on the real core); the game itself is next
+- [ ] 3DS front-end: in beta, branch `3ds` (tested on a New 2DS XL, also at the first model's clock and memory); not tried on a first model yet
 
 ## Ground rules
 
@@ -144,7 +144,10 @@ original engine's behaviour. Decompiler output is studied, never pasted.
 Copyright (C) 2026 [MBaliver](https://github.com/MBaliver). GPL-3.0, see `LICENSE`. The releases carry SDL3, under its own zlib licence. *ShadowFlare* and its data belong to their
 owners; this project is not affiliated with them.
 
-## 3DS (first stage)
+## 3DS (beta)
+
+The package and how to install it: <https://mbaliver.github.io/openflare/3ds/>.
+Its source is in the branch [`3ds`](https://github.com/MBaliver/openflare/tree/3ds); what follows is the map viewer of this branch.
 
 With devkitPro installed (devkitARM + libctru):
 
