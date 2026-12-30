@@ -3,10 +3,40 @@
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <strings.h>
 
+#ifdef __3DS__
+/* Opening a file takes the 3DS's card some 30 ms, and most are looked for right before they are read: the last one found waits
+ * open for its reader. Only pictures and animations, which nothing ever writes or removes (a save is). */
+static FILE *g_found;
+static char g_found_path[256];
+
+static void found(FILE *f, const char *path) {
+    const char *dot = strrchr(path, '.');
+    if (g_found) fclose(g_found);
+    g_found = NULL;
+    if (dot && (!strcasecmp(dot, ".njp") || !strcasecmp(dot, ".sdw") || !strcasecmp(dot, ".caf")) && strlen(path) < sizeof g_found_path) {
+        strcpy(g_found_path, path);
+        g_found = f;
+    } else {
+        fclose(f);
+    }
+}
+
+FILE *sf_open_read(const char *path) {
+    FILE *f = g_found;
+    if (!f || strcmp(path, g_found_path)) return fopen(path, "rb");
+    g_found = NULL;
+    return f;
+}
+#else
+static void found(FILE *f, const char *path) { (void)path; fclose(f); }
+FILE *sf_open_read(const char *path) { return fopen(path, "rb"); }
+#endif
+
 uint8_t *sf_read_file(const char *path, long *len) {
-    FILE *f = fopen(path, "rb");
+    FILE *f = sf_open_read(path);
     if (!f) return NULL;
     uint8_t *buf = NULL;
     if (fseek(f, 0, SEEK_END) == 0) {
@@ -28,7 +58,7 @@ uint8_t *sf_read_file(const char *path, long *len) {
 int sf_path_ci(char *out, size_t outsz, const char *dir, const char *name) {
     snprintf(out, outsz, "%s/%s", dir, name);
     FILE *f = fopen(out, "rb");
-    if (f) { fclose(f); return 1; }
+    if (f) { found(f, out); return 1; }
     DIR *d = opendir(dir);
     if (!d) return 0;
     struct dirent *e;

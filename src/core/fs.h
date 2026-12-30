@@ -3,6 +3,10 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
+
+/* fopen(path, "rb"), or the file sf_path_ci has just found there and kept open. */
+FILE *sf_open_read(const char *path);
 
 /* Reads a whole file. Returns a malloc'd buffer (caller frees) or NULL. */
 uint8_t *sf_read_file(const char *path, long *len);

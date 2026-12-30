@@ -18,7 +18,7 @@ typedef struct {
     long cap;
 } rdr;
 
-enum { WINDOW = 64 * 1024 };
+enum { WINDOW = 512 * 1024 }; /* each read of the 3DS's card has some 10 ms of delay, whatever its size */
 
 static const uint8_t *rd_take(rdr *r, long n) {
     if (r->err || n < 0) { r->err = 1; return NULL; }
@@ -103,7 +103,7 @@ void sf_upd_close(void) {
 /* `ahead`: how much a read takes in, 0 = what is asked for. A C library's own choice may be tiny (the 3DS's is 1 KB, each a trip to
  * the card). */
 static FILE *open_ahead(const char *path, size_t ahead) {
-    FILE *f = fopen(path, "rb");
+    FILE *f = sf_open_read(path);
     if (f) setvbuf(f, NULL, ahead ? _IOFBF : _IONBF, ahead);
     return f;
 }
