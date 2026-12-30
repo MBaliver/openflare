@@ -1,7 +1,7 @@
 /* sfanim: play a character's animations (.Caf + .Njp [+ .Sdw]).
  *
  *   sfanim CAF NJP [SDW]                        interactive
- *   sfanim --strip OUT.png ANIM CAF NJP [SDW]   every frame of ANIM, one row per facing (SFANIM_BG=ffRRGGBB: what is behind)
+ *   sfanim --strip OUT.png ANIM CAF NJP [SDW]   every frame of ANIM, one row per facing
  *
  * Keys: Left/Right animation, Q/E or Up/Down facing, Space pause,
  *       ./, step frame while paused, +/- speed, Esc quit. */
@@ -43,10 +43,9 @@ static int strip(const char *out, int anim, character *c) {
         int n = sf_caf_chart_length(&c->caf.anims[anim].charts[d]);
         if (n > frames) frames = n;
     }
-    if (frames > 60) frames = 60;
+    if (frames > 24) frames = 24;
     SDL_Surface *s = SDL_CreateSurface(frames * CW, 8 * CH, SDL_PIXELFORMAT_ARGB8888);
-    const char *bg = getenv("SFANIM_BG");
-    SDL_FillSurfaceRect(s, NULL, bg ? (Uint32)strtoul(bg, NULL, 16) : 0xFF606070);
+    SDL_FillSurfaceRect(s, NULL, 0xFF606070);
     sf_surface dst = { s->pixels, s->w, s->h, s->pitch / 4 };
     for (int d = 0; d < 8; d++)
         for (int f = 0; f < frames; f++) {

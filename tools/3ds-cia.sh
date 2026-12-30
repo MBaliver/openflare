@@ -12,10 +12,7 @@ w = wave.open(sys.argv[1], "wb"); w.setnchannels(2); w.setsampwidth(2); w.setfra
 if [ -n "${GAME:-}" ]; then I=$B/meta; A=$I/banner.wav; mkdir -p $I; python3 tools/3ds-meta.py "$GAME" $I; fi
 P="-i $I/banner.png"
 if [ -n "${GAME:-}" ] && [ -n "${PYCGFX:-}" ]; then
-  for c in black:ff000000 white:ffffffff; do
-    SFANIM_BG=${c#*:} build/sfanim --strip $I/hero_${c%:*}.png 0 "$GAME"/Player/Male/Animation00.Caf "$GAME"/Player/Male/Animation00.Njp "$GAME"/Player/Male/Animation00.Sdw
-    SFANIM_BG=${c#*:} build/sfanim --strip $I/dog_${c%:*}.png 0 "$GAME"/Character/PARTNER/00000000/Animation.Caf "$GAME"/Character/PARTNER/00000000/Animation.Njp "$GAME"/Character/PARTNER/00000000/Animation.Sdw
-  done
+  n="$GAME"/System/Select/Pattern/Select.njp; build/sfview --sheet $I/male.png "$n" 8 1; build/sfview --sheet $I/female.png "$n" 10 1
   python3 tools/3ds-banner.py $I $I/banner.glb $I/banner.gif
   ${PYTHON:-python3} tools/3ds-cgfx.py $I/banner.glb $I/banner.cgfx; P="-ci $I/banner.cgfx"
 fi
