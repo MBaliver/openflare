@@ -46,7 +46,8 @@ static void cell_bounds(const sf_nav *nav, int32_t x0, int32_t y0, int32_t x1, i
     *out_cy1 = cy1;
 }
 
-static void block_rect_grid(const sf_nav *nav, uint8_t *grid,
+/* Marks the rectangle's cells, or with `base` gives them back what they have there. */
+static void block_rect_grid(const sf_nav *nav, uint8_t *grid, const uint8_t *base,
                             int32_t x0, int32_t y0, int32_t x1, int32_t y1) {
     if (!nav || !grid) return;
     int cx0, cy0, cx1, cy1;
@@ -56,8 +57,10 @@ static void block_rect_grid(const sf_nav *nav, uint8_t *grid,
     if (cx1 >= nav->x0 + nav->w) cx1 = nav->x0 + nav->w - 1;
     if (cy1 >= nav->y0 + nav->h) cy1 = nav->y0 + nav->h - 1;
     for (int cy = cy0; cy <= cy1; cy++)
-        for (int cx = cx0; cx <= cx1; cx++)
-            grid[(size_t)(cy - nav->y0) * nav->w + (cx - nav->x0)] = 1;
+        for (int cx = cx0; cx <= cx1; cx++) {
+            size_t at = (size_t)(cy - nav->y0) * nav->w + (cx - nav->x0);
+            grid[at] = base ? base[at] : 1;
+        }
 }
 
 static int box_walkable(const sf_nav *nav, const uint8_t *grid,
@@ -88,8 +91,6 @@ void sf_nav_block_rect(sf_nav *nav, int32_t x0, int32_t y0, int32_t x1, int32_t 
 
 void sf_nav_block_rect_shots(sf_nav *nav, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int pass_shots) {
     if (!nav) return;
-    block_rect_grid(nav, nav->blocked, x0, y0, x1, y1);
-    if (!pass_shots) block_rect_grid(nav, nav->proj_blocked, x0, y0, x1, y1);
     if (nav->ndyn == nav->dyn_cap) {
         int cap = nav->dyn_cap ? nav->dyn_cap * 2 : 64;
         sf_nav_rect *n = realloc(nav->dyn, (size_t)cap * sizeof *n);
@@ -97,15 +98,20 @@ void sf_nav_block_rect_shots(sf_nav *nav, int32_t x0, int32_t y0, int32_t x1, in
         nav->dyn = n;
         nav->dyn_cap = cap;
     }
-    nav->dyn[nav->ndyn++] = (sf_nav_rect){ x0, y0, x1, y1, pass_shots };
+    nav->dyn[nav->ndyn++] = (sf_nav_rect){ x0, y0, x1, y1, pass_shots }; /* first, as the reset clears what is listed */
+    block_rect_grid(nav, nav->blocked, NULL, x0, y0, x1, y1);
+    if (!pass_shots) block_rect_grid(nav, nav->proj_blocked, NULL, x0, y0, x1, y1);
 }
 
 void sf_nav_reset_dynamic(sf_nav *nav) {
     if (!nav || !nav->blocked || !nav->base_blocked) return;
-    memcpy(nav->blocked, nav->base_blocked, (size_t)nav->w * nav->h);
+    /* only the listed rectangles: a town's grids are 1.4 MB, and this runs at every picture */
+    for (int i = 0; i < nav->ndyn; i++) {
+        const sf_nav_rect *r = &nav->dyn[i];
+        block_rect_grid(nav, nav->blocked, nav->base_blocked, r->l, r->t, r->r, r->b);
+        block_rect_grid(nav, nav->proj_blocked, nav->proj_base_blocked, r->l, r->t, r->r, r->b);
+    }
     nav->ndyn = 0;
-    if (nav->proj_blocked && nav->proj_base_blocked)
-        memcpy(nav->proj_blocked, nav->proj_base_blocked, (size_t)nav->w * nav->h);
 }
 
 int sf_nav_build(sf_nav *nav, const sf_map *map) {
@@ -152,10 +158,10 @@ int sf_nav_build(sf_nav *nav, const sf_map *map) {
             nav->walls[nav->nwalls++] = (sf_nav_rect){ o->x + o->rect[0], o->y + o->rect[1],
                                                        o->x + o->rect[2], o->y + o->rect[3],
                                                        (o->flags & SF_OBJ_PASSABLE) != 0 };
-            block_rect_grid(nav, nav->blocked, o->x + o->rect[0], o->y + o->rect[1],
+            block_rect_grid(nav, nav->blocked, NULL, o->x + o->rect[0], o->y + o->rect[1],
                             o->x + o->rect[2], o->y + o->rect[3]);
             if (!(o->flags & SF_OBJ_PASSABLE))
-                block_rect_grid(nav, nav->proj_blocked, o->x + o->rect[0], o->y + o->rect[1],
+                block_rect_grid(nav, nav->proj_blocked, NULL, o->x + o->rect[0], o->y + o->rect[1],
                                 o->x + o->rect[2], o->y + o->rect[3]);
         }
     }
