@@ -2781,14 +2781,16 @@ static void enemy_cycle(sf_game *g, enemy_t *e, const sf_caf *caf, sf_audio *au,
  * status bit and its judgement box (SetJudgementObject, RKC_RPGSCRN.dll 0x10005cb0) and the
  * object's class: no HP test. The enemy slot (0x459f60) sets the judgement from +0x20 every tick, with status 0 once
  * the dying state has set +0x258, so a corpse stops blocking after its first dying tick.
- * The bodiless "hole" never blocks (its EXST entry is 0). */
-int game_bodies(const sf_game *g, int self_kind, int self, int mask, sf_nav_rect *out, int max) {
+ * The bodiless "hole" never blocks (its EXST entry is 0). With `near` (l, t, r, b) only the bodies that touch it are
+ * told, in the same order: a crowd's every step asked the script about every other enemy of the map. */
+static int bodies_near(const sf_game *g, int self_kind, int self, int mask, const int32_t *near, sf_nav_rect *out, int max) {
     int n = 0;
     if (g->home) { /* another human's: the bodies of the map he is on, without his own */
         if (self_kind == 0) { self_kind = 4; self = g->actor - 1; }
         g = g->home;
     }
-#define PUT(X, Y, R) do { if (n < max) { out[n].l = (X) + (R)[0]; out[n].t = (Y) + (R)[1]; \
+#define FAR(X, Y, R) (near && ((X) + (R)[2] < near[0] || (Y) + (R)[3] < near[1] || (X) + (R)[0] > near[2] || (Y) + (R)[1] > near[3]))
+#define PUT(X, Y, R) do { if (n < max && !FAR(X, Y, R)) { out[n].l = (X) + (R)[0]; out[n].t = (Y) + (R)[1]; \
                                             out[n].r = (X) + (R)[2]; out[n].b = (Y) + (R)[3]; \
                                             out[n].passable = 0; n++; } } while (0)
     if ((mask & 1) && self_kind != 0) PUT(g->px, g->py, PLAYER_RECT);
@@ -2799,7 +2801,7 @@ int game_bodies(const sf_game *g, int self_kind, int self, int mask, sf_nav_rect
     if (mask & 8)
         for (int i = 0; i < MAX_ENEMIES; i++) {
             const enemy_t *e = &g->w->enemies[i];
-            if (!e->active || (self_kind == 1 && self == i)) continue;
+            if (!e->active || (self_kind == 1 && self == i) || FAR(e->x, e->y, e->rect)) continue;
             /* a killed enemy blocks until its own first dying tick has run: 0x45bec0 sets +0x258 = 1 there and the slot
              * update after the state (0x459f60, vtable +0xc, 0x45924a) turns the judgement off (boss_gargoyles frame 228) */
             if ((e->state == ST_DEAD || e->hp <= 0) && e->death_t != 0) continue;
@@ -2817,8 +2819,19 @@ int game_bodies(const sf_game *g, int self_kind, int self, int mask, sf_nav_rect
     /* the companion (0x40) never blocks: neither a walker (the walk round a wall passes through the box where it
      * stands) nor a push with the full mask (0x435994; mage_cast9: the player is pushed right through it) */
 #undef PUT
+#undef FAR
     return n;
 }
+
+int game_bodies(const sf_game *g, int self_kind, int self, int mask, sf_nav_rect *out, int max) {
+    return bodies_near(g, self_kind, self, mask, NULL, out, max);
+}
+
+/* The part of the map a box at (x, y) can touch while it moves by up to `reach` on each axis. */
+#define NEAR(X, Y, BOX, REACH) (const int32_t[4]){ (X) + (BOX)[0] - (REACH), (Y) + (BOX)[1] - (REACH), (X) + (BOX)[2] + (REACH), (Y) + (BOX)[3] + (REACH) }
+/* sf_walk_move: the straight try, then the step along the wall, each `speed` and a unit of remainder at most, and the
+ * probes and the nudge round a corner, a unit each */
+#define WALK_REACH(SPEED) (2 * abs((int)(SPEED)) + 8)
 
 int player_walk_step(const sf_game *g, sf_walk *w, double *x, double *y, int32_t gx, int32_t gy,
                      double speed, int *dir) {
@@ -2828,9 +2841,9 @@ int player_walk_step(const sf_game *g, sf_walk *w, double *x, double *y, int32_t
 int body_walk_step(const sf_game *g, int self_kind, int self, sf_walk *w, double *x, double *y, int32_t gx, int32_t gy,
                    double speed, int *dir) {
     sf_nav_rect bodies[MAX_ENEMIES + MAX_NPCS + 4];
-    int nb = game_bodies(g, self_kind, self, 0xff, bodies, (int)(sizeof bodies / sizeof *bodies));
-    const sf_walk_env env = { &g->w->nav, bodies, nb, bodies, nb, 0, 0 };
     const int32_t cur[2] = { (int32_t)llround(*x), (int32_t)llround(*y) }, goal[2] = { gx, gy };
+    int nb = bodies_near(g, self_kind, self, 0xff, NEAR(cur[0], cur[1], PLAYER_RECT, WALK_REACH(speed)), bodies, (int)(sizeof bodies / sizeof *bodies));
+    const sf_walk_env env = { &g->w->nav, bodies, nb, bodies, nb, 0, 0 };
     int32_t out[2];
     sf_walk_move(w, &env, cur, goal, goal, PLAYER_RECT, speed, 0, out);
     static const int slide_dir[5] = { -1, 3, 7, 5, 1 };
@@ -2881,7 +2894,7 @@ void player_step_free(const sf_game *g, double *x, double *y, double tx, double 
 static int enemy_step(sf_game *g, enemy_t *e, int32_t gx, int32_t gy, int32_t ax, int32_t ay,
                       int speed, int stop_at_pass /* the walker's flag +0x6c: 0 = a pass of the goal ends the walk */) {
     sf_nav_rect bodies[MAX_ENEMIES + MAX_NPCS + 4];
-    int nb = game_bodies(g, 1, (int)(e - g->w->enemies), 0xff, bodies, (int)(sizeof bodies / sizeof *bodies));
+    int nb = bodies_near(g, 1, (int)(e - g->w->enemies), 0xff, NEAR(e->x, e->y, e->rect, WALK_REACH(speed)), bodies, (int)(sizeof bodies / sizeof *bodies));
     const sf_walk_env env = { &g->w->nav, bodies, nb, bodies, nb, 0, 0 };
     const int32_t cur[2] = { e->x, e->y }, goal[2] = { gx, gy }, aim[2] = { ax, ay };
     int32_t out[2];
@@ -3206,7 +3219,7 @@ int enemy_tick(sf_game *g, enemy_t *e, const sf_caf *caf, int32_t px, int32_t py
                 const int32_t from[2] = { e->x, e->y };
                 int32_t to[2], out[2];
                 sf_nav_rect hb[MAX_ENEMIES + MAX_NPCS + 4];
-                int hn = game_bodies(g, 1, (int)(e - g->w->enemies), 0xff, hb, (int)(sizeof hb / sizeof *hb));
+                int hn = bodies_near(g, 1, (int)(e - g->w->enemies), 0xff, NEAR(e->x, e->y, e->rect, 128), hb, (int)(sizeof hb / sizeof *hb));
                 sf_geom_point_from_angle(e->x, e->y, e->hit_ang, pd, &to[0], &to[1]);
                 sf_nav_move_swept(&g->w->nav, from, e->rect, to, 0, hb, hn, 0, out);
                 e->x = out[0];

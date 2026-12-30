@@ -133,6 +133,7 @@ typedef struct {
     int active;
     actor_state state;
     int32_t x, y;
+    int32_t rect[4];     /* body box around (x, y); beside it: the walkers look at every enemy's place */
     int dir;
     int anim;
     float anim_t;
@@ -154,7 +155,6 @@ typedef struct {
     int32_t dealt;       /* damage the player has dealt to it */
     const sf_aid_list *brain; /* Control.aid behaviour, NULL = the built-in fallback */
     sf_ai ai;
-    int32_t rect[4];     /* body box around (x, y) */
     int slot;            /* melee slot of the attack playing */
     int moving;          /* its retreat or approach walk goes on */
     int missile_asset;   /* opt_cache entry of what its missile slot throws, -1 = none */
