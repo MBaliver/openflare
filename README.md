@@ -170,7 +170,8 @@ The top screen shows the world, with its names and messages. The bottom one is a
 HP and MP, the map around the player, experience, the windows' buttons, the eight spell slots with the plain attack, and the
 belt. A touch uses what it is on: the companion's gauge makes it fight or wait, the crossed swords are the increased power, the
 map opens the large one. The landmine has a button on the map while there are any.
-With a window open the bottom screen shows 320 x 240 of it at its own size, or the whole picture at half size (L).
+With a window open the bottom screen shows 320 x 240 of it at its own size, or the whole picture at half size (L); what people
+say is broken into lines that fit there.
 
 | | In the world | With a window open |
 |---|---|---|

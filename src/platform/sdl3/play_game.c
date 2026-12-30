@@ -654,6 +654,24 @@ enum { BALLOON_COLS = 66, BALLOON_ROWS = 28, BALLOON_LINE_H = 12 };
 
 const sf_upd *g_balloon_art;
 
+#ifdef __3DS__
+/* The bottom screen is 320 wide: 49 columns and the balloon's rim. A line that is wider was broken for the 640 of the
+ * original, so it goes on with the next one; blank lines and menus stay. */
+#define BALLOON_FIT 49
+static const char *balloon_text(const char *txt) {
+    static char b[sizeof ((sf_dlg *)0)->text];
+    snprintf(b, sizeof b, "%s", txt);
+    for (char *p = b, *e; (e = strchr(p, '\n')) != NULL; p = e + 1) {
+        const size_t next = strcspn(e + 1, "\n");
+        if (e - p > BALLOON_FIT && next && !memchr(p, '~', (size_t)(e - p)) && !memchr(e + 1, '~', next)) *e = ' ';
+    }
+    return b;
+}
+#else
+#define BALLOON_FIT 90 /* DLG_COLS: as the script has it */
+#define balloon_text(t) (t)
+#endif
+
 /* The speaker's feet on screen. */
 static void balloon_anchor(const sf_dlg *d, int *x, int *y) {
     int sx, sy;
@@ -669,7 +687,7 @@ static int balloon_layout(const sf_dlg *d, char lines[][DLG_COLS + 1],
                           sf_ui_rect *pan, int *rows) {
     /* The engine's text box (0x456550) keeps every line, blank ones too, menus
      * included: the height counts a line per line break. */
-    int n = dlg_wrap_ex(d->text, d->translated ? BALLOON_COLS : DLG_COLS, lines, DLG_MAX_LINES, 0), widest = 1, x, y;
+    int n = dlg_wrap_ex(balloon_text(d->text), d->translated && BALLOON_COLS < BALLOON_FIT ? BALLOON_COLS : BALLOON_FIT, lines, DLG_MAX_LINES, 0), widest = 1, x, y;
     for (int i = 0; i < n; i++) {
         int len = 0;
         for (const char *c = lines[i]; *c; c++) len += *c != '~';
@@ -690,7 +708,7 @@ static int balloon_layout(const sf_dlg *d, char lines[][DLG_COLS + 1],
         pan->y = y - 16 - pan->h;
     }
     /* "Keep Balloons On Screen" (off: the engine's place, whatever the screen shows) */
-    if (g_opt.balloon_on_screen) {
+    if (g_opt.balloon_on_screen || BALLOON_FIT < 90) {
         if (pan->x > SCREEN_W - pan->w - 9) pan->x = SCREEN_W - pan->w - 9;
         if (pan->x < 9) pan->x = 9;
         if (pan->y < 9) pan->y = 9;
