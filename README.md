@@ -166,9 +166,10 @@ clock, the memory and the caches of the first one.
 
 On the title's screens the D-pad (or the circle pad) chooses, A or START is Enter, B goes back.
 
-The top screen shows the world, with its names and messages. The bottom one is the game's panel: HP, MP and experience, the map
-around the player, the windows' buttons, the companion, the eight spell slots with the plain attack, and the belt. A touch uses
-what it is on; on the map it opens the large one. Increased power and the landmine have a button there when they can be used.
+The top screen shows the world, with its names and messages. The bottom one is a panel made of the game's own art: the bar with
+HP and MP, the map around the player, experience, the windows' buttons, the eight spell slots with the plain attack, and the
+belt. A touch uses what it is on: the companion's gauge makes it fight or wait, the crossed swords are the increased power, the
+map opens the large one. The landmine has a button on the map while there are any.
 With a window open the bottom screen shows 320 x 240 of it at its own size, or the whole picture at half size (L).
 
 | | In the world | With a window open |

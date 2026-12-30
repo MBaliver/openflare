@@ -3143,10 +3143,8 @@ static void hudx_draw(sf_surface *s, const sf_game *g, const sf_inv *inv, const 
 
 int g_bar_flash[3];
 
-static void draw_hud(sf_surface *s, const sf_item_bank *ib, const sf_inv *inv,
-                     int php, int pmax_hp, const partner_t *pt) {
-    int ox = (s->w - 640) / 2, oy = s->h - HUD_H;
-    int base_y = s->h - 480;
+/* The companion's gauge, at the left of a 640 x 480 picture that starts at (ox, base_y). */
+static void draw_hud_partner(sf_surface *s, const sf_item_bank *ib, const sf_inv *inv, const partner_t *pt, int ox, int base_y) {
     if (pt && pt->present && ib->hud.npatterns > 32) {
         /* Companion mini HP gauge (pat 30 frame, pat 29 right-anchored fill,
          * pat 31 Active / pat 32 Inactive). */
@@ -3173,6 +3171,35 @@ static void draw_hud(sf_surface *s, const sf_item_bank *ib, const sf_inv *inv,
         }
         sf_draw_pattern(s, &ib->hud, pt->passive ? 32 : 31, ox, base_y, -1);
     }
+}
+
+/* The EXP line, for a bar whose top is at oy. */
+static void draw_hud_exp(sf_surface *s, const sf_item_bank *ib, const sf_inv *inv, int ox, int oy) {
+    hud_pattern(s, &ib->hud, 15, ox + 515, oy - 19); /* EXP, over the MENU tab */
+    if (inv->level != 100 && inv->eff && ib->has_tbd && ib->hud.npatterns > 14) {
+        /* exp * 109 / need (64-bit), 109 once it is enough, nothing at 0; blinks (tint 1500, ticks
+         * 0 and 1 of 4) above 89 % */
+        const sf_tbd_table *need = sf_tbd_find(&ib->tbd, 13);
+        int lvl = inv->level > 0 ? inv->level : 1;
+        if (need && lvl <= need->rows) {
+            uint32_t nd = (uint32_t)sf_tbd_get_int(need, lvl - 1, 0, 0), ex = (uint32_t)inv->eff[SF_PS_EXP];
+            int w = ex >= nd ? 109 : nd ? (int)((uint64_t)ex * 109 / nd) : 0;
+            if (w > 0)
+                bar_range(s, &ib->hud, 14, ox + 530, oy - 17, 0, w, w * 100 / 109 > 89 && (inv->tick & 3) < 2 ? 1500 : 1000, 0, 0);
+        }
+    } else if (inv->level != 100) {
+        sf_surface cut = *s;
+        cut.w = ox + 530 + 109 * (inv->exp_pm < 0 ? 0 : inv->exp_pm > 1000 ? 1000 : inv->exp_pm) / 1000;
+        if (cut.w > s->w) cut.w = s->w;
+        hud_pattern(&cut, &ib->hud, 14, ox + 530, oy - 17);
+    }
+}
+
+static void draw_hud(sf_surface *s, const sf_item_bank *ib, const sf_inv *inv,
+                     int php, int pmax_hp, const partner_t *pt) {
+    int ox = (s->w - 640) / 2, oy = s->h - HUD_H;
+    int base_y = s->h - 480;
+    draw_hud_partner(s, ib, inv, pt, ox, base_y);
     hud_pattern(s, &ib->hud, 7, ox, oy - 12);
     hud_pattern_nokey(s, &ib->hud, 8, ox, oy);
     /* The plates' pressed look: Bar 17 MENU, 18 STATUS, 16 ITEM, white masks the shape of each stone, which 0x4039f0 draws
@@ -3209,24 +3236,7 @@ static void draw_hud(sf_surface *s, const sf_item_bank *ib, const sf_inv *inv,
                                    SF_PAT_NOKEY | SF_PAT_ADD, big ? 2000 : 1000, big ? 2000 : 1000);
             }
     }
-    hud_pattern(s, &ib->hud, 15, ox + 515, oy - 19); /* EXP, over the MENU tab */
-    if (inv->level != 100 && inv->eff && ib->has_tbd && ib->hud.npatterns > 14) {
-        /* exp * 109 / need (64-bit), 109 once it is enough, nothing at 0; blinks (tint 1500, ticks
-         * 0 and 1 of 4) above 89 % */
-        const sf_tbd_table *need = sf_tbd_find(&ib->tbd, 13);
-        int lvl = inv->level > 0 ? inv->level : 1;
-        if (need && lvl <= need->rows) {
-            uint32_t nd = (uint32_t)sf_tbd_get_int(need, lvl - 1, 0, 0), ex = (uint32_t)inv->eff[SF_PS_EXP];
-            int w = ex >= nd ? 109 : nd ? (int)((uint64_t)ex * 109 / nd) : 0;
-            if (w > 0)
-                bar_range(s, &ib->hud, 14, ox + 530, oy - 17, 0, w, w * 100 / 109 > 89 && (inv->tick & 3) < 2 ? 1500 : 1000, 0, 0);
-        }
-    } else if (inv->level != 100) {
-        sf_surface cut = *s;
-        cut.w = ox + 530 + 109 * (inv->exp_pm < 0 ? 0 : inv->exp_pm > 1000 ? 1000 : inv->exp_pm) / 1000;
-        if (cut.w > s->w) cut.w = s->w;
-        hud_pattern(&cut, &ib->hud, 14, ox + 530, oy - 17);
-    }
+    draw_hud_exp(s, ib, inv, ox, oy);
     if (inv->power_ready && ib->hud.npatterns > 13) { /* the power button, blinking */
         int16_t lit = (inv->tick & 3) > 1 ? 800 : 1000, tint[3] = { lit, lit, lit };
         sf_draw_pattern_tinted(s, &ib->hud, 12, ox, s->h - 480, -1, 1000, tint);
@@ -4518,30 +4528,56 @@ static int missile_after(const missile_t *a, const missile_t *b) {
 }
 
 /* ---- The 3DS's bottom screen while no window is open (3ds/pad.h) ----
- * 320 x 240 at its own size: the tubes, the map around the player, the windows' buttons, the spell slots and the belt.
+ * 320 x 240 at its own size, of the game's own art: the bar from x 25 on (power button, level, tubes), the map around the
+ * player with the companion's gauge, the EXP line, the windows' buttons, the spell slots and the bar's belt pockets.
  * A touch is the key of what it is on. */
-enum { PANEL_SPELL = 8, PANEL_MAP = 17, PANEL_BUTTON, PANEL_PARTNER = 22, PANEL_POWER = 24, PANEL_MINE, PANEL_N };
+enum { PANEL_SPELL = 8, PANEL_PARTNER = 17, PANEL_MINE, PANEL_POWER, PANEL_MAP, PANEL_BUTTON, PANEL_N = PANEL_BUTTON + 6 };
+enum { PANEL_BAR_X = 25 };
 int g_panel;
 static int g_panel_held = -1;
 
 static sf_ui_rect panel_rect(int i) {
-    if (i < PANEL_SPELL) return (sf_ui_rect){ 7 + 39 * i, 205, 32, 32 };
-    if (i < PANEL_MAP) return (sf_ui_rect){ 4 + 35 * (i - PANEL_SPELL), 169, 32, 32 };
-    if (i == PANEL_MAP) return (sf_ui_rect){ 5, 46, 200, 118 };
-    if (i < PANEL_POWER) return (sf_ui_rect){ 210 + 54 * ((i - PANEL_BUTTON) % 2), 45 + 41 * ((i - PANEL_BUTTON) / 2), 52, 38 };
-    return (sf_ui_rect){ 240 + 38 * (i - PANEL_POWER), 20, 34, 23 };
+    if (i < PANEL_SPELL) return (sf_ui_rect){ 7 + 39 * i, 206, 32, 32 };
+    if (i < PANEL_PARTNER) return (sf_ui_rect){ 4 + 35 * (i - PANEL_SPELL), 171, 32, 32 };
+    if (i == PANEL_PARTNER) return (sf_ui_rect){ 5, 147, 112, 18 };
+    if (i == PANEL_MINE) return (sf_ui_rect){ 6, 73, 28, 28 };
+    if (i == PANEL_POWER) return (sf_ui_rect){ 1, 1, 38, 24 };
+    if (i == PANEL_MAP) return (sf_ui_rect){ 3, 70, 185, 98 };
+    return (sf_ui_rect){ 192 + 64 * ((i - PANEL_BUTTON) % 2), 87 + 27 * ((i - PANEL_BUTTON) / 2), 62, 26 };
 }
 
 int panel_touch(int x, int y) {
-    static const int KEY[] = { SDLK_N, SDLK_I, SDLK_M, SDLK_S, SDLK_Q, SDLK_SPACE, SDLK_ESCAPE, SDLK_P, SDLK_B };
+    static const int KEY[] = { SDLK_SPACE, SDLK_B, SDLK_P, SDLK_N, SDLK_I, SDLK_M, SDLK_S, SDLK_Q, SDLK_N, SDLK_ESCAPE };
     g_panel_held = -1;
     for (int i = 0; i < PANEL_N && x >= 0; i++) {
         const sf_ui_rect r = panel_rect(i);
-        if (!pt_in(x, y, r.x - 2, r.y - 2, r.w + 4, r.h + 4)) continue; /* a finger is wide */
+        if (!pt_in(x, y, r.x - 1, r.y - 1, r.w + 2, r.h + 2)) continue; /* no gaps between them */
         g_panel_held = i;
-        return i < PANEL_SPELL ? (int)SDLK_1 + i : i < PANEL_MAP ? (int)SDLK_F1 + i - PANEL_SPELL : KEY[i - PANEL_MAP];
+        return i < PANEL_SPELL ? (int)SDLK_1 + i : i < PANEL_PARTNER ? (int)SDLK_F1 + i - PANEL_SPELL : KEY[i - PANEL_PARTNER];
     }
     return 0;
+}
+
+/* At `at` of a side `n` pixels long: how many pixels come next out of a piece's side of `a`, and from where in it. Its two
+ * ends stay whole; between them its middle is left out, or comes again. */
+static int panel_cut(int at, int n, int a, int *from) {
+    const int first = (n < a ? n : a) / 2, last = n < a ? n - first : first, mid = n - last - at;
+    *from = at < first ? 0 : mid <= 0 ? a - last : a / 4;
+    return at < first ? first : mid <= 0 ? last : mid < a / 2 ? mid : a / 2;
+}
+
+/* A framed piece of the art in a box of another size, nothing stretched. */
+static void panel_piece(sf_surface *s, const sf_upd *u, int pat, sf_ui_rect r) {
+    if (pat >= u->npatterns) return;
+    const int32_t *a = u->patterns[pat].rect;
+    for (int y = 0, h, fy; y < r.h; y += h) {
+        h = panel_cut(y, r.h, a[3], &fy);
+        for (int x = 0, w, fx; x < r.w; x += w) {
+            w = panel_cut(x, r.w, a[2], &fx);
+            sf_surface c = { s->px + (long)(r.y + y) * s->pitch + r.x + x, w, h, s->pitch };
+            hud_pattern(&c, u, pat, -fx, -fy);
+        }
+    }
 }
 
 /* The map window's picture (draw_automap), as much as there is room for. */
@@ -4564,103 +4600,72 @@ static void draw_panel_map(sf_surface *s, const sf_game *g, const sf_inv *inv, i
     }
     if (g->has_map_icon && inv->tick % 20 < 15)
         sf_draw_pattern(&c, &g->map_icon, 0, r.w / 2, r.h / 2, -1); /* 1 is the word PLAYER */
-    stroke_rect(s, r.x - 1, r.y - 1, r.w + 2, r.h + 2, 0xFF040100u);
-    stroke_rect(s, r.x - 2, r.y - 2, r.w + 4, r.h + 4, 0xFF665938u);
-}
-
-/* A tube of the bar, `a` to `b` of its 206 pixels, 15 high instead of 12. */
-static void panel_tube(sf_surface *s, const sf_upd *u, int pat, int x, int y, int a, int b) {
-    if (a < 0) a = 0;
-    if (b <= a || pat >= u->npatterns) return;
-    sf_surface c = { s->px + (long)y * s->pitch + x + a, b - a, 15, s->pitch };
-    sf_draw_pattern_ex(&c, u, pat, -a - u->patterns[pat].rect[0], -u->patterns[pat].rect[1] * 1250 / 1000, -1, 1000, NULL,
-                       SF_PAT_NOKEY, 1000, 1250);
-}
-
-static sf_ui_rect panel_cell(sf_surface *s, int i, uint32_t inside, int lit) {
-    const sf_ui_rect r = panel_rect(i);
-    fill_rect(s, r.x, r.y, r.w, r.h, inside);
-    stroke_rect(s, r.x, r.y, r.w, r.h, lit ? 0xFFE0C080u : 0xFF665938u);
-    stroke_rect(s, r.x - 1, r.y - 1, r.w + 2, r.h + 2, 0xFF040100u);
-    return r;
-}
-
-static void panel_button(sf_surface *s, int i, const char *txt, uint32_t col) {
-    const int in = g_panel_held == i;
-    const sf_ui_rect r = panel_cell(s, i, in ? 0xFF4A3820u : 0xFF241C14u, in);
-    draw_shadow_text(s, r.x + (r.w - text_px_width(txt)) / 2 + in, r.y + r.h / 2 - 6 + in, txt, col);
+    panel_piece(s, &g->items->status, 58, r);
 }
 
 static void draw_panel(sf_surface *s, const sf_item_bank *ib, const sf_inv *inv, const sf_i18n *i18n, int32_t px, int32_t py,
                        int php, int pmax_hp, const partner_t *pt) {
-    const uint32_t light = 0xFFE0E0E0u, gold = 0xFFE0C080u;
+    const uint32_t light = 0xFFE0E0E0u;
     char t[32];
-    bar_advance(inv, php, pmax_hp);
     fill_rect(s, 0, 0, s->w, s->h, 0xFF1C1814u);
     sf_draw_pattern_ex(s, &ib->status, 6, -18, -44, -1, 1000, NULL, SF_PAT_NOKEY, 1112, 1112); /* the MAGIC window's stone */
-
-    const int hp = bar_target(php, pmax_hp), was = g_bar.hp_d; /* as in draw_hud */
-    fill_rect(s, 23, 3, 208, 17, 0xFF000000u);
-    fill_rect(s, 23, 23, 208, 17, 0xFF000000u);
-    panel_tube(s, &ib->hud, 0, 24, 4, 0, hp < was ? hp : was);
-    panel_tube(s, &ib->hud, was > hp ? 2 : 1, 24, 4, hp < was ? hp : was, hp < was ? was : hp);
-    panel_tube(s, &ib->hud, 3, 24, 24, 0, g_bar.mp_d);
-    draw_shadow_text(s, 6, 5, "HP", light);
-    draw_shadow_text(s, 6, 25, "MP", light);
+    sf_surface bar = { s->px, 640 - 2 * PANEL_BAR_X, HUD_H, s->pitch }; /* its middle is the bar's, 25 to the left; past 320 no screen shows it */
+    draw_hud(&bar, ib, inv, php, pmax_hp, pt);
     snprintf(t, sizeof t, "%d/%d", php, pmax_hp);
-    draw_shadow_text(s, 127 - text_px_width(t) / 2, 5, t, light);
+    draw_shadow_text(s, 184 - PANEL_BAR_X - text_px_width(t) / 2, 14, t, light);
     snprintf(t, sizeof t, "%d/%d", inv->eff ? (int)inv->eff[SF_PS_MP] : 0, inv->eff ? (int)inv->eff[SF_PS_MP_MAX] : 0);
-    draw_shadow_text(s, 127 - text_px_width(t) / 2, 25, t, light);
-    snprintf(t, sizeof t, sf_tr(i18n, "ui.b_level", "Level %d"), inv->level > 0 ? inv->level : 1);
-    draw_shadow_text(s, 238, 1, t, gold);
-    fill_rect(s, 238, 15, 78, 4, 0xFF000000u);
-    fill_rect(s, 239, 16, 76 * inv->exp_pm / 1000, 2, gold);
+    draw_shadow_text(s, 209 - PANEL_BAR_X - text_px_width(t) / 2, 41, t, light);
 
     if (g_hud) draw_panel_map(s, g_hud, inv, px, py);
     if (ib->has_status_icon) { /* the bar's alerts */
-        int x = 184;
+        int x = 164;
         if (inv_low_durability(inv, 10)) {
-            if (inv_low_durability(inv, 0) || inv->tick % 20 < 10) sf_draw_pattern(s, &ib->status_icon, 2, x, 48, -1);
+            if (inv_low_durability(inv, 0) || inv->tick % 20 < 10) sf_draw_pattern(s, &ib->status_icon, 2, x, 74, -1);
             x -= 24;
         }
-        if (g_hud && hud_has_active_quest(g_hud)) sf_draw_pattern(s, &ib->status_icon, 0, x, 48, -1);
+        if (g_hud && hud_has_active_quest(g_hud)) sf_draw_pattern(s, &ib->status_icon, 0, x, 74, -1);
     }
+    draw_hud_partner(s, ib, inv, pt, panel_rect(PANEL_PARTNER).x, panel_rect(PANEL_PARTNER).y - 392);
+    if (inv->ps && inv->ps->mines > 0) {
+        const sf_ui_rect r = panel_rect(PANEL_MINE);
+        panel_piece(s, &ib->status, g_panel_held == PANEL_MINE ? 35 : 32, r);
+        hud_pattern_nokey(s, &ib->hud, 9, r.x + 6, r.y + 6);
+    }
+    draw_hud_exp(s, ib, inv, 192 - 515, 71 + 19);
 
-    static const struct { const char *key, *def; } LABEL[6] = {
+    static const struct { const char *key, *def; } LABEL[PANEL_N - PANEL_BUTTON] = {
         { "ui.b_item", "Items" }, { "ui.b_magic", "Magic" }, { "ui.b_status", "Status" },
-        { "ui.b_missions", "Quests" }, { "ui.b_partner", "Ally" }, { "ui.b_menu", "Menu" },
+        { "ui.b_missions", "Missions" }, { "ui.b_map", "Map" }, { "ui.b_menu", "Menu" },
     };
-    for (int i = PANEL_BUTTON; i < PANEL_POWER; i++) {
-        const int ally = i == PANEL_PARTNER;
-        panel_button(s, i, sf_tr(i18n, LABEL[i - PANEL_BUTTON].key, LABEL[i - PANEL_BUTTON].def),
-                     ally && !(pt && pt->present) ? 0xFF605850u : light);
-        if (!ally || !pt || !pt->present) continue;
+    for (int i = PANEL_BUTTON; i < PANEL_N; i++) {
         const sf_ui_rect r = panel_rect(i);
-        sf_surface in = { s->px + (long)r.y * s->pitch + r.x + 1, r.w - 2, r.h, s->pitch };
-        hud_pattern(&in, &ib->hud, pt->passive ? 32 : 31, -3, 3); /* the bar's ACTIVE and INACTIVE */
-        fill_rect(s, r.x + 4, r.y + r.h - 7, r.w - 8, 4, 0xFF000000u);
-        if (pt->active && pt->hp > 0 && pt->st.hp_max > 0)
-            fill_rect(s, r.x + 5, r.y + r.h - 6, (int)((int64_t)pt->hp * (r.w - 10) / pt->st.hp_max), 2, 0xFFD82828u);
+        const int in = g_panel_held == i;
+        const char *txt = sf_tr(i18n, LABEL[i - PANEL_BUTTON].key, LABEL[i - PANEL_BUTTON].def);
+        panel_piece(s, &ib->status, in ? 35 : 32, r);
+        draw_shadow_text(s, r.x + (r.w - text_px_width(txt)) / 2 + in, r.y + r.h / 2 - 6 + in, txt, light);
     }
-    if (inv->power_ready && (inv->tick & 3) < 2) hud_pattern(s, &ib->hud, 12, panel_rect(PANEL_POWER).x, panel_rect(PANEL_POWER).y);
-    else if (inv->power_ready || inv->power_flash) hud_pattern(s, &ib->hud, 13, panel_rect(PANEL_POWER).x, panel_rect(PANEL_POWER).y);
-    if (inv->ps && inv->ps->mines > 0) panel_button(s, PANEL_MINE, sf_tr(i18n, "ui.b_mine", "Mine"), gold);
 
-    for (int i = 0; i < PANEL_MAP; i++) {
+    for (int i = 0; i < PANEL_PARTNER; i++) {
+        const sf_ui_rect r = panel_rect(i);
         const int q = i - PANEL_SPELL, sp = q < 0 || q == 8 ? -1 : inv->ps ? inv->ps->quick[q] : -1;
-        const int has = q == 8 || (sp >= 0 && sp < SF_PSTAT_NSPELLS && inv->ps->spell_flags[sp] == 3);
-        const int on = q >= 0 && has && (q == 8 ? inv->sel_spell < 0 && !inv->mag_none : sp == inv->sel_spell);
-        const sf_ui_rect r = panel_cell(s, i, on ? 0xFF802018u : 0xFF100C08u, on || g_panel_held == i);
         if (q >= 0) {
+            const int has = q == 8 || (sp >= 0 && sp < SF_PSTAT_NSPELLS && inv->ps->spell_flags[sp] == 3);
+            const int on = has && (q == 8 ? inv->sel_spell < 0 && !inv->mag_none : sp == inv->sel_spell);
+            hud_pattern(s, &ib->status, g_panel_held == i ? 35 : 32, r.x, r.y);
             if (has) magic_icon(s, ib, sp < 0 ? 0 : sp + 2, r.x + 3, r.y + 3, 1000);
+            if (on) stroke_rect(s, r.x + 2, r.y + 2, r.w - 4, r.h - 4, 0xFFF01818u); /* as piece 35, which the icon would cover */
             continue;
         }
+        int x, y;
+        hud_belt_slot(i, &x, &y); /* the pocket is the 32 x 32 from 4 left and 5 above its icon's 24 (hud_belt_at) */
+        sf_surface c = { s->px + (long)r.y * s->pitch + r.x, r.w, r.h, s->pitch };
+        hud_pattern_nokey(&c, &ib->hud, 8, 4 - x, 5 - y);
         const int n = belt_item(inv, i);
         if (inv->belt_press[i] > 0)
-            draw_icon_pressed(s, ib, n >= 0 ? inv->bag[n] : inv->belt_press_it[i], NULL, r.x, r.y, r.w, r.h);
-        else if (n >= 0) draw_icon_ex(s, ib, inv->bag[n], &inv->bag_st[n], r.x, r.y, r.w, r.h, 1000, inv->tick);
-        if (n >= 0 && OSF_X(hud_belt_count)) hudx_belt_count(s, inv, i, r.x + 2, r.y + 1);
-        else if (n >= 0) stack_count_draw(s, &inv->bag_st[n], r.x + 2, r.y + 1);
+            draw_icon_pressed(&c, ib, n >= 0 ? inv->bag[n] : inv->belt_press_it[i], NULL, 0, 0, r.w, r.h);
+        else if (n >= 0) draw_icon_ex(&c, ib, inv->bag[n], &inv->bag_st[n], 0, 0, r.w, r.h, 1000, inv->tick);
+        if (n >= 0 && OSF_X(hud_belt_count)) hudx_belt_count(&c, inv, i, 3, 2);
+        else if (n >= 0) stack_count_draw(&c, &inv->bag_st[n], 3, 2);
     }
 }
 
@@ -6514,6 +6519,11 @@ int extras_selftest(void) {
     extras_store();
     for (int i = 0; i < PANEL_N; i++) { /* the 3DS's panel: every part on its screen, and a touch in its middle is its own */
         const sf_ui_rect r = panel_rect(i);
+        for (int n = 1, from; n <= 70; n++) { /* a piece of 32 cut to any length: all of it, and only of the piece */
+            int at = 0;
+            for (int w; at < n; at += w) fail += (w = panel_cut(at, n, 32, &from)) < 1 || from < 0 || from + w > 32;
+            fail += at != n;
+        }
         fail += r.x < 1 || r.y < 1 || r.x + r.w > 319 || r.y + r.h > 239 || !panel_touch(r.x + r.w / 2, r.y + r.h / 2) || g_panel_held != i;
     }
     fail += panel_touch(-1, -1) != 0 || g_panel_held != -1;
