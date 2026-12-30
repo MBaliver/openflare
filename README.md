@@ -7,7 +7,7 @@ With every OpenFlare option off it plays as the original does: the same draws of
 compared tick by tick with the original program. It also plays online with the original, as host or as guest. On top of
 that it brings wide screens, borderless full screen, configurable keys and other options.
 
-OpenFlare contains **no game data**. You need your own copy of ShadowFlare (the Steam release works).
+OpenFlare contains **no game data** (the 3DS package has the game's icon, three seconds of its music and a picture of its two heroes, for the HOME Menu). You need your own copy of ShadowFlare (the Steam release works).
 
 ## Play
 
@@ -132,7 +132,7 @@ build/sfplay --female "$SF"                          # a new game as the female 
 - [x] Network play with the original, both ways: a host and up to three guests (`docs/net-design.md`)
 - [x] Chapters 2 to 4: all 209 maps load and play, compared with the original in 314 scenes, boss fights, scripted objects and chests among them
 - [ ] Nobody has played the whole campaign from end to end yet
-- [ ] 3DS front-end: the game runs on the console (tested on a New 2DS XL, also at the first model's clock and memory); speed, sound and comfort are next
+- [ ] 3DS front-end: in beta, branch `3ds` (tested on a New 2DS XL, also at the first model's clock and memory); not tried on a first model yet
 
 ## Ground rules
 
@@ -144,7 +144,9 @@ original engine's behaviour. Decompiler output is studied, never pasted.
 Copyright (C) 2026 [MBaliver](https://github.com/MBaliver). GPL-3.0, see `LICENSE`. The releases carry SDL3, under its own zlib licence. *ShadowFlare* and its data belong to their
 owners; this project is not affiliated with them.
 
-## 3DS (in development)
+## 3DS (beta)
+
+The package and how to install it: <https://mbaliver.github.io/openflare/3ds/>.
 
 The game itself runs: the same source as on the PC, over a small stand-in for SDL (`src/platform/3ds/sdl3ds.c`), drawn by the GPU
 (`gpu.c`), with the pictures unpacked as they are needed. The target is the first model (268 MHz, 80 MB asked of the system); a New one gets a faster clock
@@ -157,7 +159,7 @@ Needs devkitPro with `3ds-dev`, and the SDL3 headers of the PC:
 ```
 cmake -B build3ds -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/3DS.cmake -DCMAKE_BUILD_TYPE=Release
 cmake --build build3ds                  # openflare.3dsx (the game), sf3ds.3dsx (a map viewer that shows costs)
-TOOLS_3DS=DIR GAME=DIR sh tools/3ds-cia.sh   # openflare.cia, with makerom and bannertool from the first; GAME, a copy of ShadowFlare, gives its icon and music
+TOOLS_3DS=DIR GAME=DIR sh tools/3ds-cia.sh   # openflare.cia, with makerom and bannertool from the first; GAME, a copy of ShadowFlare, gives its icon, music and banner (this needs PYCGFX=DIR too)
 ```
 
 Copy your game's folder to `sdmc:/3ds/openflare/ShadowFlare`. Sound needs `sdmc:/3ds/dspfirm.cdc`. What a picture costs goes to
