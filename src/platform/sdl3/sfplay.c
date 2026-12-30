@@ -3043,7 +3043,7 @@ title_session:
         }
         for (int k = 0; k < crop_tab; k++) bar_tab_tick(&game, menu_open); /* the bar's CLOSE tab, T ticks after a window opened */
         if (crop_page) {
-            const int over = crop_missions ? PAGE_MISSIONS : crop_menu ? PAGE_MENU : 0;
+            const int over = crop_missions ? PAGE_MISSIONS : crop_osf ? PAGE_OPTIONS : crop_menu ? PAGE_MENU : crop_confirm ? PAGE_ASK : crop_gate ? PAGE_GATE : 0;
             if (crop_missions) { g_win.mis_sel = mission_state(&game, crop_mission) ? crop_mission : -1; }
             page_pick(&inv, 1, over);
             if (crop_page == 2) { page_flip(); page_pick(&inv, 1, over); }
@@ -5817,9 +5817,10 @@ title_session:
             g_alt_tags = OSF_X(alt_tags) && keys_held(KA_SHOW_DROPS);
 #ifdef __3DS__
             g_panel = NO_WINDOW;
-            page_pick(&inv, !dead && !dlg.open && !game.card_on && !g_win.help && !g_win.dye && !g_win.warp && !au.vol_open && game.vis_len < 0 &&
-                            (menu_open ? !g_kui.open && !osf_open && confirm_mode == CONFIRM_NONE : g_win.missions || !game.map_open),
-                      menu_open ? PAGE_MENU : g_win.missions ? PAGE_MISSIONS : 0);
+            page_pick(&inv, !dead && !dlg.open && !game.card_on && !g_win.help && !g_win.dye && !au.vol_open && game.vis_len < 0 &&
+                            (menu_open ? !g_kui.open && confirm_mode != CONFIRM_SAVING : g_win.missions || g_win.warp || !game.map_open),
+                      menu_open ? osf_open ? PAGE_OPTIONS : confirm_mode != CONFIRM_NONE ? PAGE_ASK : PAGE_MENU
+                                : g_win.warp ? PAGE_GATE : g_win.missions ? PAGE_MISSIONS : 0);
 #endif
             render_frame(&s, &world, &items, &pl, &inv, dpx, dpy, pdraw_dir, pchart, pframe,
                          weapon_layer, php, pmax_hp, path, path_n, path_i, cam_x, cam_y,

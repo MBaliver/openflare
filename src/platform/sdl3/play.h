@@ -1518,7 +1518,7 @@ void draw_compass(sf_surface *s, const sf_item_bank *ib, const char *area);
 void draw_map_title(sf_surface *s, const char *area);
 void inv_window_tick(const sf_inv *inv);
 void page_draw(sf_surface *s, const sf_inv *inv, const sf_i18n *i18n);
-void page_pick(const sf_inv *inv, int free, int over); /* over: PAGE_MISSIONS or PAGE_MENU, which cover the others; 0. */ /* the 3DS's page of the open item, shop or storage window (3ds/pad.h) */
+void page_pick(const sf_inv *inv, int free, int over); /* over: PAGE_MISSIONS, PAGE_MENU or a later one, which cover the others; 0. */ /* the 3DS's page of the open item, shop or storage window (3ds/pad.h) */
 const sf_item *ui_hovered_item(int sw, int sh, const sf_inv *inv, const sf_ui_layout *ui,
                                       int mx, int my, const sf_econ_state **out_st, int *out_shop);
 void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,

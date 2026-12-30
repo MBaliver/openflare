@@ -4682,6 +4682,11 @@ static void draw_panel(sf_surface *s, const sf_item_bank *ib, const sf_inv *inv,
     }
 }
 
+static const struct { const char *key, *def; } OSF_SEC[OSF_NSEC] = {
+    { "ui.o_sec_general", "General" }, { "ui.o_sec_interface", "Interface" }, { "ui.o_sec_items", "Items" },
+    { "ui.o_sec_companion", "Companion" }, { "ui.o_sec_camera", "Camera" },
+};
+
 /* ---- The 3DS's bottom screen with the items, a shop or a storage open (3ds/pad.h) ----
  * The window is drawn where it always is; g_tile says which pieces of it the screen shows and where, so 640 x 412 of windows
  * become pages of 320 x 240 with nothing to scroll. What is no piece of a window is a plate of g_btn. */
@@ -4690,7 +4695,8 @@ static int g_page_bag, g_page_shelf; /* the bag is chosen while a shelf is open;
 static int g_page_col;               /* the mission list's second column of twelve */
 static int g_page_left, g_page_was;  /* the status or the magic is chosen while the items are open; the windows open before: 1 those, 2 these */
 static page_tile g_tile[40];
-static struct { sf_ui_rect r; int act, mx, my, on; const char *key, *def; } g_btn[4];
+static struct { sf_ui_rect r; int act, mx, my, on; const char *key, *def; } g_btn[8];
+static int g_osf_tab_x[OSF_NSEC], g_osf_btn_x[OR_ROWS - OR_KEYS]; /* the middles of the options' tabs and buttons: osf_walk spreads them by their words */
 static int g_ntile, g_nbtn;
 
 static void page_tile_add(int x, int y, int w, int h, int sx, int sy, int sw, int sh) {
@@ -4822,6 +4828,25 @@ void page_pick(const sf_inv *inv, int free, int over) {
         for (int r = 0; r < 5; r++) page_tile_add(16, 149 + 14 * r, 288, 14, 176, 253 + 16 * r, 288, 14);
         page_tile_add(40, 221, 240, 18, 200, 341, 240, 18);
         page_btn_add(284, 220, 36, 20, PAGE_AT_CLOSE, 0, 0, 0, NULL, NULL);
+    } else if (g_page == PAGE_OPTIONS) { /* a section's rows of 18 in 14: the name, then ON and OFF. The window's shape and the keys are the PC's */
+        for (int k = 0; k < OSF_NSEC; k++)
+            page_btn_add(64 * k, 0, 64, 24, PAGE_AT_MOUSE, g_osf_tab_x[k], PAGE_TOP + 6, k == g_osf_tab, OSF_SEC[k].key, OSF_SEC[k].def);
+        for (int r = 0; r < 13; r++) {
+            const int y = PAGE_TOP + 28 + MENU_ROW * r;
+            page_tile_add(2, 26 + 14 * r, 262, 14, PAGE_L + 12, y, 262, 14);
+            page_tile_add(264, 26 + 14 * r, 54, 14, PAGE_R - 64, y, 54, 14);
+        }
+        page_btn_add(2, 212, 80, 26, PAGE_AT_MOUSE, g_osf_btn_x[OR_SAVE - OR_KEYS], PAGE_FOOT + 6, 0, "ui.m_save", "Save");
+        page_btn_add(86, 212, 150, 26, PAGE_AT_MOUSE, g_osf_btn_x[OR_EXIT - OR_KEYS], PAGE_FOOT + 6, 0, "ui.m_exit", "Exit without Saving");
+        page_btn_add(284, 214, 36, 26, PAGE_AT_CLOSE, 0, 0, 0, NULL, NULL);
+    } else if (g_page == PAGE_ASK) {
+        page_tile_add(16, 70, 288, 20, 176, 166, 288, 20);
+        page_btn_add(60, 110, 90, 36, PAGE_AT_MOUSE, 345, 207, 0, "ui.yes", "YES");
+        page_btn_add(170, 110, 90, 36, PAGE_AT_MOUSE, 393, 207, 0, "ui.no", "NO");
+    } else if (g_page == PAGE_GATE) {
+        for (int r = 0; r < 10; r++) page_tile_add(8, 21 * r, 264, 20, 28, 60 + 30 * r, 264, 20);
+        page_tile_add(8, 216, 264, 18, 28, 367, 264, 18);
+        page_btn_add(284, 216, 36, 24, PAGE_AT_CLOSE, 0, 0, 0, NULL, NULL);
     }
 }
 
@@ -4848,7 +4873,7 @@ int page_at(int x, int y, int *mx, int *my) {
         const page_tile *t = &g_tile[i];
         if (!pt_in(x, y, t->x, t->y, t->w, t->h)) continue;
         *mx = t->sx + (2 * (x - t->x) + 1) * t->sw / (2 * t->w);
-        *my = t->sy + (2 * (y - t->y) + 1) * t->sh / (2 * t->h);
+        *my = t->sy + (g_page >= PAGE_MISSIONS ? t->sh / 2 : (2 * (y - t->y) + 1) * t->sh / (2 * t->h)); /* a list's row is all of it: no gaps between them */
         return PAGE_AT_MOUSE;
     }
     return 0;
@@ -6773,7 +6798,7 @@ int extras_selftest(void) {
         static sf_inv v;
         v.bank = &bank;
         v.open = 1;
-        for (int k = 0; k < 11; k++) { /* the bag; a shop and the bag beside it; a storage; the warehouse; the special items, the status, the magic; the missions, their second part, the menu */
+        for (int k = 0; k < 14; k++) { /* the bag; a shop and the bag beside it; a storage; the warehouse; the special items, the status, the magic; the missions, their second part, the menu, the options, a question, the gate */
             v.shop = k == 1 || k == 2 ? &shop : NULL;
             v.store_open = k == 3 || k == 4;
             v.open = k < 5;
@@ -6781,7 +6806,7 @@ int extras_selftest(void) {
             v.sheet_open = k == 6;
             v.magic_open = k == 7;
             v.store_wh = k == 4;
-            const int over = k == 8 || k == 9 ? PAGE_MISSIONS : k == 10 ? PAGE_MENU : 0;
+            const int over = k == 8 || k == 9 ? PAGE_MISSIONS : k >= 10 ? PAGE_MENU + k - 10 : 0;
             page_pick(&v, 1, over);
             if (k == 2 || k == 9) { page_flip(); page_pick(&v, 1, over); }
             fail += g_page != (k == 0 || k == 2 ? PAGE_BAG : k < 5 ? PAGE_SHELF : k < 8 ? PAGE_SPECIAL + k - 5 : over);
@@ -7168,10 +7193,6 @@ int osf_walk(sf_surface *s, const sf_i18n *i18n, const video_cfg *v, int mx, int
         [OR_KEYS] = { "ui.m_keys", "Key Bindings", 0, -1, OSF_PLAIN }, [OR_SAVE] = { "ui.m_save", "Save", 0, -1, OSF_PLAIN },
         [OR_EXIT] = { "ui.m_exit", "Exit without Saving", 0, -1, OSF_PLAIN }, [OR_BACK] = { "ui.o_back", "Back", 0, -1, OSF_PLAIN },
     };
-    static const struct { const char *key, *def; } SEC[OSF_NSEC] = {
-        { "ui.o_sec_general", "General" }, { "ui.o_sec_interface", "Interface" }, { "ui.o_sec_items", "Items" },
-        { "ui.o_sec_companion", "Companion" }, { "ui.o_sec_camera", "Camera" },
-    };
     const char *on = sf_tr(i18n, "ui.m_on", "ON"), *off = sf_tr(i18n, "ui.m_off", "OFF");
     const char *title = sf_tr(i18n, "ui.o_title", "OpenFlare Options");
     const char *mark[] = { "", sf_tr(i18n, "ui.o_soft", "soft"), sf_tr(i18n, "ui.o_hard", "hard"), sf_tr(i18n, "ui.o_solo", "solo") };
@@ -7189,13 +7210,14 @@ int osf_walk(sf_surface *s, const sf_i18n *i18n, const video_cfg *v, int mx, int
     int ox = ui_page(s, title), x0 = ox + PAGE_L, x1 = ox + PAGE_R, hit = -1;
     { /* the section tabs, spread over the width */
         int y = PAGE_TOP, tw = 0;
-        for (int k = 0; k < OSF_NSEC; k++) tw += text_px_width(sf_tr(i18n, SEC[k].key, SEC[k].def));
+        for (int k = 0; k < OSF_NSEC; k++) tw += text_px_width(sf_tr(i18n, OSF_SEC[k].key, OSF_SEC[k].def));
         int gap = (x1 - x0 - tw) / OSF_NSEC, x = x0 + gap / 2;
         for (int k = 0; k < OSF_NSEC; k++) {
-            const char *l = sf_tr(i18n, SEC[k].key, SEC[k].def);
+            const char *l = sf_tr(i18n, OSF_SEC[k].key, OSF_SEC[k].def);
             int w = text_px_width(l);
             int over = my >= y && my < y + MENU_ROW && mx >= x - gap / 2 && mx < x + w + gap / 2;
             if (over) { hit = OR_TAB; *value = k; }
+            g_osf_tab_x[k] = x + w / 2;
             if (s) {
                 if (k == tab) ui_plate(s, x - 10, y - 2, w + 20, 17);
                 win_text(s, x, y, l, k == tab ? UI_HEAD : over ? UI_HOVER : UI_LABEL);
@@ -7214,6 +7236,7 @@ int osf_walk(sf_surface *s, const sf_i18n *i18n, const video_cfg *v, int mx, int
             const char *l = sf_tr(i18n, R[r].key, R[r].def);
             int w = text_px_width(l), over = my >= PAGE_FOOT - 3 && my < PAGE_FOOT + 15 && mx >= x - 10 && mx < x + w + 10;
             if (over) hit = r;
+            g_osf_btn_x[r - OR_KEYS] = x + w / 2;
             if (s) {
                 ui_plate(s, x - 10, PAGE_FOOT - 2, w + 20, 17);
                 win_text(s, x, PAGE_FOOT, l, over ? UI_HOVER : UI_LABEL);

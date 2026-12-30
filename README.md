@@ -170,17 +170,22 @@ The top screen shows the world, with its names and messages. The bottom one is a
 HP and MP, the map around the player, experience, the windows' buttons, the eight spell slots with the plain attack, and the
 belt. A touch uses what it is on: the companion's gauge makes it fight or wait, the crossed swords are the increased power, the
 map opens the large one. The landmine has a button on the map while there are any.
-With a window open the bottom screen shows 320 x 240 of it at its own size, or the whole picture at half size (L); what people
-say is broken into lines that fit there.
+An open window has a page of its own there, made of the window's own pieces, whole and without scrolling: items, shops and
+storages, status, magic, special items, missions, the menu, its options and the gate's list. What an item, an element or a spell
+is comes up on the top screen. A tap takes an item or puts it down, two taps wear, use, buy or sell it, a touch that rests only
+reads it, and it can be dragged; R and a tap is the right click. A shop's shelf and the items are two pages: the plate with the
+other's name, or L, turns them, and so does an item held on that plate. A spell is dragged to its quick slot.
+The help and what people say still show 320 x 240 of the window at its own size, or the whole picture at half size (L); what
+people say is broken into lines that fit there.
 
 | | In the world | With a window open |
 |---|---|---|
-| Circle pad | walk | move over the window (the map: scroll it) |
+| Circle pad | walk | move the arrow over the page (the help: move over the window; the map: scroll it) |
 | A | act on the nearest thing: attack, talk, use, pick up; a click at the arrow once the C stick has moved it | click at the arrow |
 | X | pick up the nearest item | |
 | Y | the chosen spell (or attack) at the nearest enemy, or at the arrow | right click at the arrow |
 | B | run / walk | back |
-| L | next spell | magnifier on / off |
+| L | next spell | the other page (help, talk: magnifier on / off) |
 | D-pad (R held) | belt 1 to 4 (5 to 8) | the same |
 | Touch (R held) | the panel | left (right) click there |
 | START (R held) | menu (help) | |

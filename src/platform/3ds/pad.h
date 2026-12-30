@@ -15,7 +15,7 @@ extern int g_panel;
 /* A window's page on the bottom screen (play_ui.c): pieces of the window in the picture, put together again for 320 x 240.
  * A touch is the mouse where that spot stands in the picture, so the windows' own rules answer it. */
 typedef struct { short x, y, w, h, sx, sy, sw, sh; } page_tile; /* on the screen; in the picture */
-enum { PAGE_NONE, PAGE_BAG, PAGE_SHELF, PAGE_SPECIAL, PAGE_SHEET, PAGE_MAGIC, PAGE_MISSIONS, PAGE_MISSION, PAGE_MENU };
+enum { PAGE_NONE, PAGE_BAG, PAGE_SHELF, PAGE_SPECIAL, PAGE_SHEET, PAGE_MAGIC, PAGE_MISSIONS, PAGE_MISSION, PAGE_MENU, PAGE_OPTIONS, PAGE_ASK, PAGE_GATE };
 extern int g_page;                /* the page the next picture has */
 extern int g_page_hand;           /* an item is in the hand */
 extern int g_page_x, g_page_y;    /* the finger or the arrow, on the bottom screen */

@@ -315,7 +315,6 @@ static void scan(void) {
         SDL_PushEvent(&ev);
     }
     g_act = r ? 0 : held & KEY_A ? PAD_ACT : held & KEY_X ? PAD_TAKE : held & KEY_Y ? PAD_CAST : 0;
-    if (g_page) { page_scan(held, down, r); return; }
     static bool on_panel; /* the finger came down on the panel: it is no mouse until it is lifted */
     static SDL_Keycode panel_key;
     touchPosition t;
@@ -330,6 +329,7 @@ static void scan(void) {
         panel_touch(-1, -1);
         if (panel_key) send_key(panel_key, SDL_GetScancodeFromKey(panel_key, NULL), false);
     }
+    if (g_page) { page_scan(held, down, r); return; } /* after the key of the panel that opened it is up */
     if (held & KEY_TOUCH && !on_panel) {
         if (g_view.close) send_motion((float)(g_view.x + t.px), (float)(g_view.y + t.py));
         else send_motion((float)t.px * 2.0f, (float)t.py * 2.0f);
