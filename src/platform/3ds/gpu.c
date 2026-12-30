@@ -158,6 +158,9 @@ static void page_spare(void) {
     g_stats.evictions++;
 }
 
+/* A picture larger than a page is kept at half its size: the map's, up to 1920 x 1440 in episodes 2 to 4. */
+static int halved(const sf_part *p) { return p->w + 2 > PAGE || p->h + 2 > PAGE - WHITE; }
+
 /* The part's pixels in the page, with a border one pixel wide that repeats its edge (clear for a keyed part's clear
  * pixels), so that the filter never takes a neighbour's. */
 static void upload(const sf_quad *q, page *pg, int px, int py, int mask) {
@@ -186,21 +189,21 @@ static void upload(const sf_quad *q, page *pg, int px, int py, int mask) {
     static uint8_t line[PAGE]; /* a row's indices, with the border's */
     static uint16_t xs[PAGE];  /* where each column is inside a row of tiles */
     uint16_t *data = pg->tex.data;
-    const int w = p->w + 2;
+    const int s = halved(p), w = (p->w >> s) + 2, h = p->h >> s;
     for (int x = 0; x < w; x++) xs[x] = (uint16_t)(((px + x) >> 3) * 64 + morton((uint32_t)(px + x), 0));
-    for (int y = -1; y <= p->h; y++) {
+    for (int y = -1; y <= h; y++) {
         const int ty = py + 1 + y;
         uint16_t *to = data + (ty >> 3) * PAGE * 8 + morton(0, (uint32_t)ty);
-        if (y != 0 && y < p->h) { /* the border's rows repeat the ones beside them: still in `line` */
-            const int sy = y < 0 ? 0 : y;
-            if (p->bpp == 8) memcpy(line + 1, p->pixels + (long)(p->h - 1 - sy) * p->stride, (size_t)p->w); /* bottom-up */
-            else for (int x = 0; x < p->w; x++) line[x + 1] = (uint8_t)sf_part_pixel(p, x, sy);
+        if (y != 0 && y < h) { /* the border's rows repeat the ones beside them: still in `line` */
+            const int sy = y < 0 ? 0 : y << s;
+            if (p->bpp == 8 && !s) memcpy(line + 1, p->pixels + (long)(p->h - 1 - sy) * p->stride, (size_t)p->w); /* bottom-up */
+            else for (int x = 0; x < w - 2; x++) line[x + 1] = (uint8_t)sf_part_pixel(p, x << s, sy);
         }
         line[0] = line[1];
         line[w - 1] = line[w - 2];
         for (int x = 0; x < w; x++) to[xs[x]] = lut[line[x]];
     }
-    const int t0 = py >> 3, t1 = (py + p->h + 1) >> 3; /* rows of tiles, flushed together when the picture is shown */
+    const int t0 = py >> 3, t1 = (py + h + 1) >> 3; /* rows of tiles, flushed together when the picture is shown */
     if (pg->dirty0 > t0) pg->dirty0 = t0;
     if (pg->dirty1 < t1) pg->dirty1 = t1;
 }
@@ -242,7 +245,8 @@ static piece *find(const sf_quad *q, int mask) {
     piece *e = slot_of(p, variant, &hit);
     if (hit) return e;
     if (!sf_part_need(p)) return NULL;
-    int n = room(p->w, p->h, &x, &y);
+    const int s = halved(p);
+    int n = room(p->w >> s, p->h >> s, &x, &y);
     if (n < 0) return NULL;
     upload(q, &g_page[n], x, y, mask);
     g_stats.uploads++;
@@ -336,7 +340,7 @@ static void be_quad(const sf_box *clip, const sf_quad *q) {
         plus |= (uint32_t)to_byte(add * alpha / 1000) << (8 * i);
     }
     k[3] = to_byte(alpha);
-    const int w = q->part->w, h = q->part->h;
+    const int s = halved(q->part), w = q->part->w >> s, h = q->part->h >> s;
     put(clip, &g_page[e->page].tex, q->mode & SF_QUAD_ADD ? BLEND_ADD : BLEND_OVER, plus, k, q->x, q->y, q->w, q->h,
         q->flipx ? e->x + w : e->x, q->flipy ? e->y + h : e->y, q->flipx ? -w : w, q->flipy ? -h : h);
 }
