@@ -233,6 +233,18 @@ static void page_scan(u32 held, u32 down, bool r) {
     if (g_page_up && g_page_wait < 2) { send_button(g_page_up, false); g_page_up = 0; }
     if (g_page_wait) return;
     const int at = page_at(g_page_x, g_page_y, &mx, &my);
+    static bool again; /* A uses an item or puts it on: the second click of the two */
+    static int again_x, again_y;
+    if (again) {
+        again = false;
+        page_click(again_x, again_y, SDL_BUTTON_LEFT);
+        return;
+    }
+    if (page_steps() && !r) {
+        const u32 to = hidKeysDownRepeat();
+        const int sx = ((to & KEY_DRIGHT) != 0) - ((to & KEY_DLEFT) != 0), sy = ((to & KEY_DDOWN) != 0) - ((to & KEY_DUP) != 0);
+        if (sx || sy) page_step(sx, sx ? 0 : sy);
+    }
     if (tap_.left && tap_.pressed) {
         if (at == PAGE_AT_MOUSE) send_motion((float)mx, (float)my);
         send_button(SDL_BUTTON_LEFT, false);
@@ -254,14 +266,20 @@ static void page_scan(u32 held, u32 down, bool r) {
         const int dx = abs(c.dx) > 20 ? c.dx : abs(c2.dx) > 20 ? c2.dx : 0, dy = abs(c.dy) > 20 ? c.dy : abs(c2.dy) > 20 ? c2.dy : 0;
         if (dx || dy) {
             g_page_arrow = 1;
+            if (g_page_x < 0) { g_page_x = 160; g_page_y = 120; }
             g_page_x += dx / 24;
             g_page_y -= dy / 24;
             g_page_x = g_page_x < 0 ? 0 : g_page_x > 319 ? 319 : g_page_x;
             g_page_y = g_page_y < 0 ? 0 : g_page_y > 239 ? 239 : g_page_y;
-        } else if (!r && down & (KEY_A | KEY_Y)) {
+        } else if (!r && down & (KEY_A | KEY_X | KEY_Y)) {
             if (at == PAGE_AT_FLIP) page_flip();
             if (at == PAGE_AT_CLOSE) tap(SDLK_ESCAPE);
-            if (at == PAGE_AT_MOUSE) page_click(mx, my, down & KEY_A ? SDL_BUTTON_LEFT : SDL_BUTTON_RIGHT);
+            if (at == PAGE_AT_MOUSE) {
+                again = down & KEY_A && page_uses();
+                again_x = mx;
+                again_y = my;
+                page_click(mx, my, down & KEY_Y ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT);
+            }
             return;
         }
     }
@@ -303,6 +321,7 @@ static void scan(void) {
     if (choose && down & ((g_title ? KEY_START : 0) | (g_aimed ? 0 : KEY_A))) tap(SDLK_RETURN);
     for (size_t i = 0; i < sizeof TAPS / sizeof *TAPS && !g_title; i++) {
         SDL_Keycode k = r ? TAPS[i].with_r : TAPS[i].key;
+        if (page_steps() && !r && TAPS[i].pad & (KEY_DUP | KEY_DDOWN | KEY_DLEFT | KEY_DRIGHT)) continue; /* page_scan's */
         if (down & TAPS[i].pad && k) tap(k);
     }
     if (!r && down & KEY_B && g_page != PAGE_TITLE) tap(g_world ? SDLK_R : SDLK_ESCAPE); /* run or walk; back */
@@ -336,8 +355,13 @@ static void scan(void) {
         panel_touch(-1, -1);
         if (panel_key) send_key(panel_key, SDL_GetScancodeFromKey(panel_key, NULL), false);
     }
+    static bool on_page; /* the finger that closed a page is no mouse either: what the hand holds would fall */
+    on_page = held & KEY_TOUCH && (g_page || on_page);
+    static int paged; /* a page was up: four pictures later the view is where it stays, and what the hand holds goes to its middle, to be seen */
+    if (g_page) paged = 4;
+    else if (paged && !--paged && g_page_hand) send_motion(g_view.close ? (float)g_view.x + 160 : 320, g_view.close ? (float)g_view.y + 60 : 120);
     if (g_page) { page_scan(held, down, r); return; } /* after the key of the panel that opened it is up */
-    if (held & KEY_TOUCH && !on_panel) {
+    if (held & KEY_TOUCH && !on_panel && !on_page) {
         if (g_view.close) send_motion((float)(g_view.x + t.px), (float)(g_view.y + t.py));
         else send_motion((float)t.px * 2.0f, (float)t.py * 2.0f);
         if (!touch_btn) touch_btn = r ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
@@ -734,7 +758,7 @@ int SDL_GetAudioStreamAvailable(SDL_AudioStream *st) { return SDL_GetAudioStream
 
 /* ---- Start and end ---- */
 
-bool SDL_Init(SDL_InitFlags f) { return true; }
+bool SDL_Init(SDL_InitFlags f) { hidSetRepeatParameters(18, 6); return true; }
 void SDL_Quit(void) {}
 
 static char g_args[512];

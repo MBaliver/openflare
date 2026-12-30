@@ -184,13 +184,13 @@ story's full pictures go down the top screen by themselves (up on the circle pad
 
 | | In the world | With a window open |
 |---|---|---|
-| Circle pad | walk | move the arrow over the page (a talk: choose the answer) |
-| A | act on the nearest thing: attack, talk, use, pick up; a click at the arrow once the C stick has moved it | click at the arrow (a talk: go on, take the answer) |
-| X | pick up the nearest item | |
+| Circle pad | walk | move an arrow freely over the page (a talk: choose the answer) |
+| A | act on the nearest thing: attack, talk, use, pick up; a click at the arrow once the C stick has moved it | use or wear the item in the frame, press a plate; put down what the hand holds (a talk: go on, take the answer) |
+| X | pick up the nearest item | take the item in the frame, or put it down |
 | Y | the chosen spell (or attack) at the nearest enemy, or at the arrow | right click at the arrow |
 | B | run / walk | back |
 | L | next spell | the other page |
-| D-pad (R held) | belt 1 to 4 (5 to 8) | the same |
+| D-pad (R held) | belt 1 to 4 (5 to 8) | items, shops, storages: a frame from cell to cell and slot to slot; elsewhere the belt |
 | Touch (R held) | the panel | left (right) click there |
 | START (R held) | menu (help) | |
 | SELECT (R held) | map (missions) | |

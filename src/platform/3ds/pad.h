@@ -19,13 +19,16 @@ enum { PAGE_NONE, PAGE_BAG, PAGE_SHELF, PAGE_SPECIAL, PAGE_SHEET, PAGE_MAGIC, PA
 extern int g_page;                /* the page the next picture has */
 extern int g_page_hand;           /* an item is in the hand */
 extern int g_page_x, g_page_y;    /* the finger or the arrow, on the bottom screen */
-extern int g_page_arrow;          /* it is the arrow */
+extern int g_page_arrow;          /* it is the arrow (1) or the D-pad's frame (2) */
 const page_tile *page_tiles(int *n);
 enum { PAGE_AT_MOUSE = 1, PAGE_AT_FLIP, PAGE_AT_CLOSE };
 extern int g_pages;               /* the title's screens have pages too: always on the 3DS, for a preview elsewhere */
 void pad_top(int y);              /* the next picture: the top screen shows all of it from that row on, not the world */
 int page_at(int x, int y, int *mx, int *my); /* what is there; for PAGE_AT_MOUSE, where that is in the picture */
 void page_flip(void);             /* the other one of two open windows */
+int page_steps(void);             /* the D-pad goes from cell to cell here, */
+void page_step(int dx, int dy);   /* with this */
+int page_uses(void);              /* what it is on is an item that A uses or wears */
 
 void panel_drag(int dx, int dy); /* the finger moved on it: the map goes along */
 int panel_touch(int x, int y); /* the key of what is at that point of the bottom screen, 0 = nothing; it looks pressed until (-1, -1) */

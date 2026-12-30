@@ -1500,10 +1500,11 @@ static void draw_window(sf_surface *s, const sf_inv *inv, const sf_i18n *i18n,
         int wii = (inv->alt_set == 1 ? 96 : 99) + (inv->alt_lock[1] ? 1 : 0);
         int si = (inv->alt_set == 0 ? 95 : 98) + (inv->alt_lock[2] ? 2 : 0);
         int sii = (inv->alt_set == 1 ? 96 : 99) + (inv->alt_lock[3] ? 1 : 0);
-        hud_pattern_nokey(s, &b->status, wi, WIN_X + 170, 145);
-        hud_pattern_nokey(s, &b->status, wii, WIN_X + 193, 145);
-        hud_pattern_nokey(s, &b->status, si, WIN_X + 170, 257);
-        hud_pattern_nokey(s, &b->status, sii, WIN_X + 193, 257);
+        const int big = g_page == PAGE_BAG; /* the 3DS's page has them as plates: here only a lock is told */
+        if (!big || inv->alt_lock[0]) hud_pattern_nokey(s, &b->status, wi, WIN_X + 170, 145);
+        if (!big || inv->alt_lock[1]) hud_pattern_nokey(s, &b->status, wii, WIN_X + 193, 145);
+        if (!big || inv->alt_lock[2]) hud_pattern_nokey(s, &b->status, si, WIN_X + 170, 257);
+        if (!big || inv->alt_lock[3]) hud_pattern_nokey(s, &b->status, sii, WIN_X + 193, 257);
     }
     draw_shadow_text(s, WIN_X + 22, 30, sf_tr(i18n, "ui.total_gold", "Total Gold"), 0xFFE0C080u);
     /* The numbers are the engine's (0x408a80 -> 0x405590): right edges at WIN_X + 151, a digit every
@@ -4734,6 +4735,7 @@ int g_page, g_page_hand, g_page_x, g_page_y, g_page_arrow;
 static int g_page_bag, g_page_shelf; /* the bag is chosen while a shelf is open; which: 1 a shop, 2 a storage */
 static int g_page_col;               /* the mission list's second column of twelve */
 static int g_page_left, g_page_was;  /* the status or the magic is chosen while the items are open; the windows open before: 1 those, 2 these */
+static int g_page_iw, g_page_ih;     /* the cells of what the hand holds */
 static page_tile g_tile[40];
 static struct { sf_ui_rect r; int act, mx, my, on; const char *key, *def; } g_btn[8];
 #ifdef __3DS__
@@ -4764,6 +4766,8 @@ static void page_belt(int x, int y, int cols, int c) {
     }
 }
 
+static void page_step_take(const sf_inv *inv);
+
 /* Chooses the page and puts its pieces together. `free`: nothing else covers the windows; `over`: the page that does. */
 void page_pick(const sf_inv *inv, int free, int over) {
     const int shelf = inv->shop ? 1 : inv->store_open ? 2 : 0, bag = inv->open;
@@ -4774,37 +4778,34 @@ void page_pick(const sf_inv *inv, int free, int over) {
     if (shelf != g_page_shelf) g_page_bag = 0;
     g_page_shelf = shelf;
     g_page_hand = inv->held != NULL;
+    g_page_iw = inv->held ? item_w(inv->held) : 0;
+    g_page_ih = inv->held ? item_h(inv->held) : 0;
     g_ntile = g_nbtn = 0;
-    if (!g_page) { g_page_x = 160; g_page_y = 120; } /* between the parts: no item is looked at yet */
+    const int was = g_page;
     g_page = !free || !has_window(inv) ? PAGE_NONE : shelf ? g_page_bag && bag ? PAGE_BAG : PAGE_SHELF : left && (g_page_left || !right) ? left : right;
     if (free && over && has_window(inv)) g_page = over == PAGE_MISSIONS && g_win.mis_sel >= 0 ? PAGE_MISSION : over;
+    if (!was) { g_page_x = g_page_hand ? 160 : -1; g_page_y = g_page_hand ? 120 : -1; } /* no item is looked at yet */
     int sx, sy;
     if (g_page == PAGE_BAG) {
-        enum { C = 27 }; /* a cell: 32 in the window */
-        static const struct { int box, x, y; } EQ[] = { /* EQ_BOX's order */
-            { SF_EQUIP_WEAPON, 0, 0 }, { SF_EQUIP_SHIELD, 2, 0 }, { SF_EQUIP_BODY, 4, 0 }, { SF_EQUIP_HEAD, 6, 0 }, { SF_EQUIP_FEET, 6, 2 },
-            { SF_EQUIP_ACCESSORY, 8, 0 }, { SF_EQUIP_ACCESSORY + 1, 8, 1 }, { SF_EQUIP_ACCESSORY + 2, 9, 0 }, { SF_EQUIP_ACCESSORY + 3, 9, 1 } };
-        for (size_t k = 0; k < sizeof EQ / sizeof *EQ; k++)
-            for (int i = 0; i < NEQ_BOX; i++)
-                if (EQ_BOX[i].slot == EQ[k].box)
-                    page_tile_add(EQ[k].x * C, EQ[k].y * C, EQ_BOX[i].w * C / 32, EQ_BOX[i].h * C / 32, WIN_X + EQ_BOX[i].x, EQ_BOX[i].y,
-                                  EQ_BOX[i].w, EQ_BOX[i].h);
-        page_tile_add(222, 54, 42, 54, WIN_X + 16, 140, 56, 72);   /* the chest */
-        page_tile_add(272, 22, 46, 46, WIN_X + 16, 88, 46, 46);    /* the landmines, their stock and power */
-        page_tile_add(270, 68, 50, 15, WIN_X + 102, 117, 50, 15);
-        page_tile_add(281, 85, 28, 7, WIN_X + 27, 80, 28, 7);
-        page_tile_add(270, 93, 50, 15, WIN_X + 102, 82, 50, 15);
-        page_tile_add(0, 109, 135, 23, WIN_X + 17, 25, 135, 23);   /* the gold; the weight */
-        page_tile_add(135, 109, 135, 23, WIN_X + 17, 224, 135, 23);
+        /* the window's own order: the figure whole, as it names what goes where; the bag under the rest, its cells a shelf's 24 */
+        page_tile_add(220, 0, 100, 166, WIN_X + 160, 16, 144, 240); /* the weapon, the shield, the helmet, the body, the boots */
+        page_tile_add(0, 0, 135, 23, WIN_X + 17, 25, 135, 23);      /* the gold */
+        page_tile_add(0, 38, 136, 76, WIN_X + 16, 140, 136, 76);    /* the chest and the accessories */
+        page_tile_add(0, 118, 135, 23, WIN_X + 17, 224, 135, 23);   /* the weight */
+        page_tile_add(158, 1, 40, 8, WIN_X + 16, 68, 40, 8);        /* the landmines, their stock and power */
+        page_tile_add(155, 10, 46, 46, WIN_X + 16, 88, 46, 46);
+        page_tile_add(153, 57, 50, 15, WIN_X + 102, 117, 50, 15);
+        page_tile_add(164, 74, 28, 7, WIN_X + 27, 80, 28, 7);
+        page_tile_add(153, 82, 50, 15, WIN_X + 102, 82, 50, 15);
         sort_btn_rect(1, &sx, &sy);
-        if (OSF_X(sort_btn)) page_tile_add(270, 114, 50, 12, sx, sy, SORT_W, SORT_H);
-        page_tile_add(0, 132, PACK_W * C, PACK_H * C, WIN_X + GRID_X, GRID_Y, PACK_W * CELL, PACK_H * CELL);
-        page_belt(262, 132, 2, C);
-        page_btn_add(54, 81, 27, 27, PAGE_AT_MOUSE, WIN_X + 180, 148, !inv->alt_set, NULL, "I");
-        page_btn_add(81, 81, 27, 27, PAGE_AT_MOUSE, WIN_X + 203, 148, inv->alt_set, NULL, "II");
-        if (shelf) page_btn_add(108, 81, 54, 27, PAGE_AT_FLIP, 0, 0, 0, shelf == 1 ? "ui.b_shop" : "ui.b_store", shelf == 1 ? "Shop" : "Chest");
-        else page_btn_add(108, 81, 54, 27, PAGE_AT_MOUSE, WIN_X + SPEC_BTN_X + 20, SPEC_BTN_Y + 5, 0, "ui.b_special", "Special");
-        page_btn_add(284, 0, 36, 21, PAGE_AT_CLOSE, 0, 0, 0, NULL, NULL);
+        if (OSF_X(sort_btn)) page_tile_add(154, 130, 50, 12, sx, sy, SORT_W, SORT_H);
+        page_tile_add(0, 144, PACK_W * 24, PACK_H * 24, WIN_X + GRID_X, GRID_Y, PACK_W * CELL, PACK_H * CELL);
+        page_belt(220, 167, 4, 25);
+        page_btn_add(143, 102, 35, 26, PAGE_AT_MOUSE, WIN_X + 180, 148, !inv->alt_set, NULL, "I");
+        page_btn_add(179, 102, 35, 26, PAGE_AT_MOUSE, WIN_X + 203, 148, inv->alt_set, NULL, "II");
+        if (shelf) page_btn_add(219, 218, 64, 22, PAGE_AT_FLIP, 0, 0, 0, shelf == 1 ? "ui.b_shop" : "ui.b_store", shelf == 1 ? "Shop" : "Chest");
+        else page_btn_add(219, 218, 64, 22, PAGE_AT_MOUSE, WIN_X + SPEC_BTN_X + 20, SPEC_BTN_Y + 5, 0, "ui.b_special", "Special");
+        page_btn_add(284, 218, 36, 22, PAGE_AT_CLOSE, 0, 0, 0, NULL, NULL);
     } else if (g_page == PAGE_SHELF) {
         const int pet = shelf == 2 && store_list(inv) == PET_LIST;
         if (pet) { /* four rows and the sale */
@@ -4909,6 +4910,7 @@ void page_pick(const sf_inv *inv, int free, int over) {
     static int last;
     if (g_page != last && g_page == PAGE_TALK) g_page_x = g_page_y = -1; /* no answer is looked at yet */
     last = g_page;
+    page_step_take(inv);
 }
 
 /* The title's screens: PAGE_TITLE and the later ones, 0 none. */
@@ -4941,6 +4943,144 @@ void page_title(int page) {
     }
 }
 
+/* ---- What the D-pad steps over on the items' pages: the worn slots, the chest, the mines, every cell, the pockets, the plates ---- */
+typedef struct { sf_ui_rect r; const void *what; } page_spot; /* `what`: the item there; its cells are one spot */
+static page_spot g_spot[128];
+static int g_nspot, g_step_x, g_step_y;
+
+int page_steps(void) { return g_page >= PAGE_BAG && g_page <= PAGE_SPECIAL; }
+static int page_cells(const page_tile *t) { return t->sw == PACK_W * CELL && t->sh % CELL == 0; } /* a grid */
+
+/* Where the page shows a rectangle of the window; w = 0: nowhere. */
+static sf_ui_rect page_shows(int x, int y, int w, int h) {
+    for (int i = 0; i < g_ntile; i++) {
+        const page_tile *t = &g_tile[i];
+        if (!pt_in(x, y, t->sx, t->sy, t->sw, t->sh)) continue;
+        const int l = t->x + (x - t->sx) * t->w / t->sw, u = t->y + (y - t->sy) * t->h / t->sh;
+        return (sf_ui_rect){ l, u, w * t->w / t->sw, h * t->h / t->sh };
+    }
+    return (sf_ui_rect){ 0, 0, 0, 0 };
+}
+
+static void page_spot_add(const sf_inv *inv, sf_ui_rect r) {
+    int mx, my;
+    if (r.w < 1 || g_nspot == (int)(sizeof g_spot / sizeof *g_spot)) return;
+    const int at = page_at(r.x + r.w / 2, r.y + r.h / 2, &mx, &my);
+    g_spot[g_nspot++] = (page_spot){ r, at != PAGE_AT_MOUSE || inv->held || (inv->shop && !trade_window(inv)) ? NULL
+                                                          : ui_hovered_item(640, 480, inv, NULL, mx, my, NULL, NULL) };
+}
+
+static void page_spots(const sf_inv *inv) {
+    g_nspot = 0;
+    if (g_page < PAGE_BAG || g_page > PAGE_SPECIAL) return;
+    for (int i = 0; i < g_nbtn; i++) page_spot_add(inv, g_btn[i].r);
+    for (int i = 0; i < NEQ_BOX && g_page == PAGE_BAG; i++)
+        page_spot_add(inv, page_shows(WIN_X + EQ_BOX[i].x, EQ_BOX[i].y, EQ_BOX[i].w, EQ_BOX[i].h));
+    if (g_page == PAGE_BAG) {
+        page_spot_add(inv, page_shows(WIN_X + 16, 140, 56, 72));
+        page_spot_add(inv, page_shows(WIN_X + 16, 88, 46, 46));
+    }
+    for (int i = 0; i < g_ntile; i++) {
+        const page_tile *t = &g_tile[i];
+        const int cells = page_cells(t);
+        if (t->sw == 32 || t->sw == SORT_W || (t->sw == STORE_TAB_W && t->sh == 24)) page_spot_add(inv, (sf_ui_rect){ t->x, t->y, t->w, t->h });
+        for (int y = 0; cells && y < t->sh / CELL; y++)
+            for (int x = 0; x < PACK_W; x++) page_spot_add(inv, page_shows(t->sx + x * CELL, t->sy + y * CELL, CELL, CELL));
+    }
+}
+
+/* The spot at a point: all of an item's cells. */
+static int page_spot_at(int x, int y, sf_ui_rect *r, const void **what) {
+    int n = -1;
+    for (int i = 0; i < g_nspot && n < 0; i++) if (pt_in(x, y, g_spot[i].r.x, g_spot[i].r.y, g_spot[i].r.w, g_spot[i].r.h)) n = i;
+    *what = n < 0 ? NULL : g_spot[n].what;
+    if (n < 0) return 0;
+    *r = g_spot[n].r;
+    for (int i = 0; i < g_nspot; i++) {
+        const sf_ui_rect q = g_spot[i].r;
+        if (!*what || g_spot[i].what != *what) continue;
+        const int x1 = r->x + r->w > q.x + q.w ? r->x + r->w : q.x + q.w, y1 = r->y + r->h > q.y + q.h ? r->y + r->h : q.y + q.h;
+        if (q.x < r->x) r->x = q.x;
+        if (q.y < r->y) r->y = q.y;
+        r->w = x1 - r->x;
+        r->h = y1 - r->y;
+    }
+    return 1;
+}
+
+void page_step(int dx, int dy) { g_step_x = dx; g_step_y = dy; } /* page_pick takes it: the nearest spot that way */
+
+static void page_step_take(const sf_inv *inv) {
+    const int dx = g_step_x, dy = g_step_y;
+    const void *what;
+    sf_ui_rect r = { 0, 0, 0, 0 };
+    int best = -1, least = 0;
+    g_step_x = g_step_y = 0;
+    if ((!dx && !dy) || !page_steps()) return;
+    page_spots(inv);
+    g_page_arrow = 2;
+    if (g_page_x < 0) { g_page_x = 12; g_page_y = 156; if (page_spot_at(g_page_x, g_page_y, &r, &what)) return; }
+    page_spot_at(g_page_x, g_page_y, &r, &what);
+    for (int i = 0; i < g_nspot; i++) {
+        const sf_ui_rect q = g_spot[i].r;
+        const int cx = q.x + q.w / 2, cy = q.y + q.h / 2, x = g_page_x, y = g_page_y;
+        const int along = (cx - x) * dx + (cy - y) * dy;
+        const int near = dx > 0 ? q.x - x : dx < 0 ? x - q.x - q.w : dy > 0 ? q.y - y : y - q.y - q.h;
+        const int off = dx ? (y < q.y ? q.y - y : y >= q.y + q.h ? y - q.y - q.h + 1 : 0) : x < q.x ? q.x - x : x >= q.x + q.w ? x - q.x - q.w + 1 : 0;
+        const int cost = 8 * near + 24 * off + (dx ? abs(cy - y) : abs(cx - x));
+        if (along < 4 || near < 0 || (what && g_spot[i].what == what) || (best >= 0 && cost >= least)) continue;
+        best = i;
+        least = cost;
+    }
+    if (best < 0) return;
+    r = g_spot[best].r;
+    page_spot_at(r.x + r.w / 2, r.y + r.h / 2, &r, &what);
+    for (int i = 0; i < g_nspot && what; i++) if (g_spot[i].what == what && g_spot[i].r.x == r.x && g_spot[i].r.y == r.y) best = i; /* its corner */
+    g_page_x = g_spot[best].r.x + g_spot[best].r.w / 2;
+    g_page_y = g_spot[best].r.y + g_spot[best].r.h / 2;
+}
+
+/* The arrow is on an item that A uses or wears: none in the hand, and no shop or storage, where that sells or sends it. */
+int page_uses(void) {
+    sf_ui_rect r;
+    const void *what;
+    return page_steps() && !g_page_shelf && !g_page_hand && page_spot_at(g_page_x, g_page_y, &r, &what) && what;
+}
+
+/* Over the pieces: a frame around what is looked at, and around the places that take what the hand holds. */
+static int g_page_hx, g_page_hy; /* the middle of what the hand holds */
+static void page_marks(sf_surface *s, const sf_inv *inv) {
+    sf_ui_rect r;
+    const void *what;
+    g_page_hx = g_page_x;
+    g_page_hy = g_page_y;
+    if (!page_steps()) return;
+    page_spots(inv);
+    if (inv->held && g_page == PAGE_BAG) {
+        for (int i = 0; i < NEQ_BOX; i++) {
+            if (!equip_slot_accepts(inv, EQ_BOX[i].slot, inv->held, &inv->held_st)) continue;
+            r = page_shows(WIN_X + EQ_BOX[i].x, EQ_BOX[i].y, EQ_BOX[i].w, EQ_BOX[i].h);
+            stroke_rect(s, r.x, r.y, r.w, r.h, 0xFF60D860u);
+            stroke_rect(s, r.x + 1, r.y + 1, r.w - 2, r.h - 2, 0xFF60D860u);
+        }
+        r = page_shows(WIN_X + 16, 140, 56, 72);
+        stroke_rect(s, r.x, r.y, r.w, r.h, 0xFF60D860u);
+    }
+    int mx, my;
+    if (g_page_arrow == 2 && inv->held && page_at(g_page_x, g_page_y, &mx, &my) == PAGE_AT_MOUSE) {
+        const int w = g_page_iw * CELL, h = g_page_ih * CELL;
+        for (int i = 0; i < g_ntile; i++)
+            if (page_cells(&g_tile[i]) && pt_in(g_page_x, g_page_y, g_tile[i].x, g_tile[i].y, g_tile[i].w, g_tile[i].h)) {
+                r = page_shows(mx - w / 2, my - h / 2, w, h);
+                g_page_hx = r.x + r.w / 2;
+                g_page_hy = r.y + r.h / 2;
+                stroke_rect(s, r.x, r.y, r.w, r.h, 0xFFF0D060u);
+                return;
+            }
+    }
+    if (page_spot_at(g_page_x, g_page_y, &r, &what) && (what || g_page_arrow)) stroke_rect(s, r.x, r.y, r.w, r.h, 0xFFF0D060u);
+}
+
 const page_tile *page_tiles(int *n) {
     *n = g_page ? g_ntile : 0;
     return g_tile;
@@ -4970,6 +5110,11 @@ int page_at(int x, int y, int *mx, int *my) {
         if (!pt_in(x, y, t->x, t->y, t->w, t->h)) continue;
         *mx = t->sx + (g_page >= PAGE_TITLE ? t->sw / 2 : (2 * (x - t->x) + 1) * t->sw / (2 * t->w));
         *my = t->sy + (g_page >= PAGE_MISSIONS && g_page != PAGE_DYE ? t->sh / 2 : (2 * (y - t->y) + 1) * t->sh / (2 * t->h)); /* a list's row is all of it: no gaps between them */
+        if (g_page_arrow == 2 && g_page_iw && page_steps() && page_cells(t)) { /* the D-pad's cell is the item's corner; a click is its middle */
+            const int cx = (*mx - t->sx) / CELL, cy = (*my - t->sy) / CELL, xx = PACK_W - g_page_iw, yy = t->sh / CELL - g_page_ih;
+            *mx = t->sx + (cx > xx && xx >= 0 ? xx : cx) * CELL + g_page_iw * CELL / 2;
+            *my = t->sy + (cy > yy && yy >= 0 ? yy : cy) * CELL + g_page_ih * CELL / 2;
+        }
         return PAGE_AT_MOUSE;
     }
     return 0;
@@ -4978,9 +5123,9 @@ int page_at(int x, int y, int *mx, int *my) {
 /* The buttons of the 3DS, for the help. */
 static void page_help(sf_surface *s, const sf_i18n *i18n) {
     static const struct { const char *k, *d; } ROW[] = {
-        { "Circle Pad", "Walk" }, { "A", "Attack, talk, open" }, { "X", "Pick up" }, { "Y", "Cast the chosen spell" },
+        { "Circle Pad", "Walk" }, { "A", "Attack, talk, open; use an item" }, { "X", "Pick up; take or put an item" }, { "Y", "Cast the chosen spell" },
         { "B", "Run or walk; go back" }, { "L", "Next spell; the other page" }, { "R + L", "Plain attack" },
-        { "R + A", "Companion fights or waits" }, { "D-Pad", "Belt 1 to 4; with R, 5 to 8" }, { "START", "Menu; with R, this help" },
+        { "R + A", "Companion fights or waits" }, { "D-Pad", "Belt 1-4, with R 5-8; over the items" }, { "START", "Menu; with R, this help" },
         { "SELECT", "Map; with R, the missions" }, { "R + X, Y, B", "Items, magic, status" }, { "ZL, ZR", "Items, status (New 3DS)" },
         { "C Stick", "Arrow; A and Y click (New 3DS)" }, { "Tap", "Take, put, press" }, { "Hold", "Read what it is" },
         { "Tap twice", "Use, wear, buy or sell" }, { "Drag", "Carry; rest on a page's plate" }, { "R + Tap", "Right click" },
@@ -5040,6 +5185,7 @@ void page_draw(sf_surface *s, const sf_inv *inv, const sf_i18n *i18n) {
     sf_blit_layer(SF_LAYER_PANEL);
     page_base(&bottom, ib, i18n);
     if (g_page == PAGE_HELP) page_help(&bottom, i18n);
+    if (g_page == PAGE_BAG) draw_shadow_text(&bottom, 2, 25, sf_tr(i18n, "ui.to_chest", "Send to the chest"), 0xFFC8B88Cu);
     if (g_page == PAGE_TALK && g_hud) draw_dlg_page(&top, &bottom, g_hud->dlg, g_page_x, g_page_y);
     if (g_tip.hit) {
         draw_item_tooltip(&top, g_tip.inv, g_tip.i18n, g_tip.hit, g_tip.hst, g_tip.hshop, PANEL_TOP_W, 0);
@@ -5050,13 +5196,14 @@ void page_draw(sf_surface *s, const sf_inv *inv, const sf_i18n *i18n) {
     g_tip.sheet = 0;
     page_pieces(&bottom);
     sf_blit_layer(SF_LAYER_HAND);
+    page_marks(&bottom, inv);
     if (inv->held) {
-        const int w = item_w(inv->held) * CELL, h = item_h(inv->held) * CELL, x = g_page_x - w / 2, y = g_page_y - h / 2;
+        const int w = item_w(inv->held) * CELL, h = item_h(inv->held) * CELL, x = g_page_hx - w / 2, y = g_page_hy - h / 2;
         draw_icon_ex(&bottom, ib, inv->held, &inv->held_st, x, y, w, h, 1000, inv->tick);
         stack_count_draw(&bottom, &inv->held_st, x + 3, y + 2);
     }
     if (inv->magic_drag >= 0 && g_page == PAGE_MAGIC) magic_icon(&bottom, ib, inv->magic_drag + 2, g_page_x - 13, g_page_y - 13, 1000);
-    if (g_page_arrow && ib->has_cursor) hud_pattern(&bottom, &ib->cursor, 0, g_page_x, g_page_y);
+    if (g_page_arrow == 1 && ib->has_cursor) hud_pattern(&bottom, &ib->cursor, 0, g_page_x, g_page_y);
     sf_blit_layer(SF_LAYER_UI);
 }
 
@@ -6963,6 +7110,22 @@ int extras_selftest(void) {
         }
         fail += dlg_page_selftest();
         v.shop = NULL;
+        v.magic_open = v.store_wh = 0;
+        page_pick(&v, 1, 0);
+        v.open = 1;
+        page_pick(&v, 1, 0);
+        page_step(1, 0); /* the first one shows where the cursor is */
+        page_pick(&v, 1, 0);
+        fail += g_page_x != 12 || g_page_y != 156;
+        static const struct { int dx, dy, n; } WAY[] = { { 1, 0, 40 }, { 0, -1, 20 }, { -1, 0, 40 }, { 0, 1, 20 } };
+        for (int i = 0; i < 4; i++) { /* on to every side, and it stays on a spot */
+            const int x = g_page_x, y = g_page_y;
+            for (int k = 0; k < WAY[i].n; k++) { page_step(WAY[i].dx, WAY[i].dy); page_pick(&v, 1, 0); }
+            sf_ui_rect r;
+            const void *what;
+            fail += (WAY[i].dx ? (g_page_x - x) * WAY[i].dx : (g_page_y - y) * WAY[i].dy) < 60 || !page_spot_at(g_page_x, g_page_y, &r, &what);
+        }
+        v.open = 0;
         v.magic_open = 0;
         g_page_col = 0;
         page_pick(&v, 1, 0);
