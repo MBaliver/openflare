@@ -1,5 +1,6 @@
 build/
 *.png
+!/src/platform/3ds/meta/*.png
 openflare-video.cfg
 openflare-keys.cfg
 build3ds/

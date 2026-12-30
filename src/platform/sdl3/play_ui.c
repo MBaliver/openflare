@@ -1147,8 +1147,9 @@ static void draw_item_tooltip(sf_surface *s, const sf_inv *inv, const sf_i18n *i
         if (it->cat == SF_ITEM_MISC && it->id == 0) {
             tt_num(&t, TR("ui.tt_price", "Price"), 26, "%9d", item_buy_price(it, st, inv->price_w), 0);
         } else if (mode == 0 || it->key_slot == -1) {
-            tt_num(&t, TR("ui.tt_sale_price", "Sale Price"), 26, "%9d",
-                   mode == 0 ? item_buy_price(it, st, inv->price_w) : item_tip_sell_price(it, st, inv->price_w), 0);
+            const int32_t cost = mode == 0 ? item_buy_price(it, st, inv->price_w) : item_tip_sell_price(it, st, inv->price_w);
+            const int buys = g_page && inv->shop && mode == 0; /* the 3DS tells the two prices apart, and why a touch buys nothing */
+            tt_num(&t, buys ? TR("ui.tt_price", "Price") : TR("ui.tt_sale_price", "Sale Price"), 26, "%9d", cost, buys && cost > inv->gold);
         }
         if (strlen(t.a) == la) t.a[la - 1] = 0;
         if (strlen(t.b) == lb) t.b[lb - 1] = 0;
@@ -3788,7 +3789,7 @@ static void draw_magic_tip(sf_surface *s, const sf_inv *inv, int tip, int mx, in
         int n = txt->rows < TIP_MAX ? txt->rows : TIP_MAX;
         for (int i = 0; i < n; i++) {
             const char *ln = sf_tbd_get_str(txt, i, 0);
-            l[i] = ln && (g_font || strcmp(ln, "\x81\x40")) ? ln : ""; /* a wide blank, which only the game's font has */
+            l[i] = ln && ((g_font && !g_page) || strcmp(ln, "\x81\x40")) ? ln : ""; /* a wide blank, which only the game's font has */
             v[i] = "";
         }
         sheet_text_box_p(s, mx, my, l, v, n, 0xFFE0E0E0u);
@@ -3810,7 +3811,7 @@ static int handle_magic_click(sf_inv *inv, sf_audio *au, int mx, int my) {
     for (int r = 0; r < MAGIC_PER && !inv->held; r++) { /* the rows too need the empty hand */
         int sp = inv->magic_page * MAGIC_PER + r;
         if (sp >= SF_PSTAT_NSPELLS) break;
-        if (ps->spell_flags[sp] == 3 && pt_in(mx, my, 24, MAGIC_Y0 - 3 + MAGIC_ROW * r, 32, 32)) {
+        if (ps->spell_flags[sp] == 3 && pt_in(mx, my, 24, MAGIC_Y0 - 3 + MAGIC_ROW * r, g_page ? 264 : 32, 32)) {
             inv->magic_drag = sp;
             audio_play_sfx(au, 0x39, 0.7f);
         }
@@ -3890,6 +3891,13 @@ void magic_drop(sf_inv *inv, sf_pstat *ps, sf_audio *au, int mx, int my) {
             magic_assign(ps, q, sp);
             audio_play_sfx(au, 0x3a, 0.7f);
         }
+    if (!g_page || !pt_in(mx, my, 24, MAGIC_Y0 - 3 + MAGIC_ROW * (sp % MAGIC_PER), 264, 32)) return;
+    int free = -1; /* a tap on the 3DS: the first empty slot, if it has none */
+    for (int q = SF_PSTAT_NQUICK - 1; q >= 0; q--) {
+        if (ps->quick[q] == sp) return;
+        if (ps->quick[q] < 0) free = q;
+    }
+    if (free >= 0) magic_assign(ps, free, sp);
 }
 
 /* The STATUS window's MAGIC tab and Change Career button. */
@@ -4573,11 +4581,14 @@ int panel_touch(int x, int y) {
     for (int i = 0; i < PANEL_N && x >= 0; i++) {
         const sf_ui_rect r = panel_rect(i);
         if (!pt_in(x, y, r.x - 1, r.y - 1, r.w + 2, r.h + 2)) continue; /* no gaps between them */
+        if (i == PANEL_PARTNER || (i == PANEL_MINE && g_hud && (!g_hud->inv->ps || g_hud->inv->ps->mines < 1))) continue; /* only told there: R + A calls the companion off */
         g_panel_held = i;
         return i < PANEL_SPELL ? (int)SDLK_1 + i : i < PANEL_PARTNER ? (int)SDLK_F1 + i - PANEL_SPELL : KEY[i - PANEL_PARTNER];
     }
     return 0;
 }
+
+int panel_map(void) { return g_hud && g_hud->map_open; }
 
 void panel_drag(int dx, int dy) {
     if (!g_hud || !g_hud->map_open) return;
@@ -4653,6 +4664,23 @@ static void draw_panel_open_map(sf_surface *s, const sf_item_bank *ib, const sf_
     panel_plate(s, ib, MAP_CLOSE, NULL, 0);
 }
 
+int g_pad_r;         /* R is held */
+static int g_low_hp; /* under a quarter: the top screen's edge says so, where the player looks in a fight */
+static void draw_low_hp(sf_surface *top, int tick) {
+    if (!g_low_hp || tick % 24 >= 14) return;
+    for (int i = 0; i < 3; i++) stroke_rect(top, i, i, PANEL_TOP_W - 2 * i, 240 - 2 * i, 0xFFD82020u);
+}
+
+/* The D-pad's direction that drinks a pocket: 0 up, 1 right, 2 down, 3 left. */
+static void draw_pocket_arrow(sf_surface *s, int x, int y, int dir) {
+    for (int k = -1; k < 4; k++) /* a triangle of 4 rows on its black edge */
+        if (dir & 1) fill_rect(s, dir == 1 ? x + 3 - k : x + k, y - k - 1, 1, 2 * k + 3, 0xFF000000u);
+        else fill_rect(s, x - k - 1, dir ? y + 3 - k : y + k, 2 * k + 3, 1, 0xFF000000u);
+    for (int k = 0; k < 4; k++)
+        if (dir & 1) fill_rect(s, dir == 1 ? x + 3 - k : x + k, y - k, 1, 2 * k + 1, 0xFFF0D060u);
+        else fill_rect(s, x - k, dir ? y + 3 - k : y + k, 2 * k + 1, 1, 0xFFF0D060u);
+}
+
 static void draw_panel(sf_surface *s, const sf_item_bank *ib, const sf_inv *inv, const sf_i18n *i18n, int32_t px, int32_t py,
                        int php, int pmax_hp, const partner_t *pt) {
     const uint32_t light = 0xFFE0E0E0u;
@@ -4663,7 +4691,7 @@ static void draw_panel(sf_surface *s, const sf_item_bank *ib, const sf_inv *inv,
     sf_surface bar = { s->px, 640 - 2 * PANEL_BAR_X, HUD_H, s->pitch }; /* its middle is the bar's, 25 to the left; past 320 no screen shows it */
     draw_hud(&bar, ib, inv, php, pmax_hp, pt);
     snprintf(t, sizeof t, "%d/%d", php, pmax_hp);
-    draw_shadow_text(s, 184 - PANEL_BAR_X - text_px_width(t) / 2, 14, t, light);
+    draw_shadow_text(s, 184 - PANEL_BAR_X - text_px_width(t) / 2, 14, t, g_low_hp ? 0xFFF05050u : light);
     snprintf(t, sizeof t, "%d/%d", inv->eff ? (int)inv->eff[SF_PS_MP] : 0, inv->eff ? (int)inv->eff[SF_PS_MP_MAX] : 0);
     draw_shadow_text(s, 209 - PANEL_BAR_X - text_px_width(t) / 2, 41, t, light);
 
@@ -4720,6 +4748,7 @@ static void draw_panel(sf_surface *s, const sf_item_bank *ib, const sf_inv *inv,
         else if (n >= 0) draw_icon_ex(&c, ib, inv->bag[n], &inv->bag_st[n], 0, 0, r.w, r.h, 1000, inv->tick);
         if (n >= 0 && OSF_X(hud_belt_count)) hudx_belt_count(&c, inv, i, 3, 2);
         else if (n >= 0) stack_count_draw(&c, &inv->bag_st[n], 3, 2);
+        if (i / 4 == g_pad_r) draw_pocket_arrow(&c, i % 4 & 1 ? 24 : 26, i % 4 & 1 ? 6 : 4, i % 4);
     }
 }
 
@@ -4851,8 +4880,8 @@ void page_pick(const sf_inv *inv, int free, int over) {
     } else if (g_page == PAGE_MAGIC) { /* its six rows without the space between them, the arrows and the quick slots under them */
         for (int r = 0; r < MAGIC_PER; r++) page_tile_add(0, 32 * r, 288, 32, 16, MAGIC_Y0 - 3 + MAGIC_ROW * r, 288, 32);
         page_tile_add(0, 206, 256, 32, MAGIC_SLOT_X, MAGIC_SLOT_Y, 256, 32);
-        page_tile_add(288, 116, 32, 16, 17, MAGIC_ARROW_Y, 32, 16);
-        page_tile_add(288, 156, 32, 16, 272, MAGIC_ARROW_Y, 32, 16);
+        page_btn_add(289, 100, 30, 28, PAGE_AT_MOUSE, 32, MAGIC_ARROW_Y + 8, 0, NULL, "<");
+        page_btn_add(289, 132, 30, 28, PAGE_AT_MOUSE, 287, MAGIC_ARROW_Y + 8, 0, NULL, ">");
         page_btn_add(258, 193, 62, 22, PAGE_AT_MOUSE, 80, 20, 0, "ui.b_status", "Status");
         page_btn_add(284, 216, 36, 24, PAGE_AT_CLOSE, 0, 0, 0, NULL, NULL);
     } else if (g_page == PAGE_MISSIONS) { /* one column of the list's two */
@@ -4860,30 +4889,34 @@ void page_pick(const sf_inv *inv, int free, int over) {
         const int first = g_win.mis_page * MIS_PER_PAGE + g_page_col * MIS_PER_COL + 1;
         for (int r = 0; r < MIS_PER_COL; r++)
             page_tile_add(8, 2 + 17 * r, 294, 17, MIS_X + g_page_col * MIS_COL_W, MIS_Y + 2 + MIS_ROW_H * r, 294, 17);
-        snprintf(part, sizeof part, "%d-%d", first, first + MIS_PER_COL - 1);
-        page_btn_add(8, 210, 38, 28, PAGE_AT_MOUSE, 285, 20, g_win.mis_page == 0, NULL, "I");
-        page_btn_add(50, 210, 38, 28, PAGE_AT_MOUSE, 353, 20, g_win.mis_page == 1, NULL, "II");
-        page_btn_add(110, 210, 90, 28, PAGE_AT_FLIP, 0, 0, 0, NULL, part);
+        const int next = first + (g_page_col ? -MIS_PER_COL : MIS_PER_COL); /* what the plate goes to */
+        snprintf(part, sizeof part, g_page_col ? "< %d-%d" : "%d-%d >", next, next + MIS_PER_COL - 1);
+        page_btn_add(8, 210, 50, 28, PAGE_AT_MOUSE, 285, 20, g_win.mis_page == 0, NULL, "1-24");
+        page_btn_add(62, 210, 50, 28, PAGE_AT_MOUSE, 353, 20, g_win.mis_page == 1, NULL, "25-48");
+        page_btn_add(140, 210, 90, 28, PAGE_AT_FLIP, 0, 0, 0, NULL, part);
         page_btn_add(284, 216, 36, 24, PAGE_AT_CLOSE, 0, 0, 0, NULL, NULL);
     } else if (g_page == PAGE_MISSION) { /* what one of them says: a touch puts it away */
         page_tile_add(15, 0, 290, 240, 175, 84, 290, 240);
     } else if (g_page == PAGE_MENU) { /* its rows of 16 in 14, OpenFlare's button beside the cross */
-        for (int r = 0; r < 8; r++) page_tile_add(16, 2 + 14 * r, 288, 14, 176, 85 + 16 * r, 288, 14);
-        page_tile_add(16, 115, 288, 16, 176, 217, 288, 16);
-        page_tile_add(16, 131, 288, 16, 176, 237, 288, 16);
-        for (int r = 0; r < 5; r++) page_tile_add(16, 149 + 14 * r, 288, 14, 176, 253 + 16 * r, 288, 14);
-        page_tile_add(40, 221, 240, 18, 200, 341, 240, 18);
-        page_btn_add(284, 220, 36, 20, PAGE_AT_CLOSE, 0, 0, 0, NULL, NULL);
+        for (int r = 1; r < 8; r++) page_tile_add(16, 14 * r - 12, 288, 14, 176, 85 + 16 * r, 288, 14); /* the first one is the PC's screen */
+        page_tile_add(16, 102, 288, 16, 176, 217, 288, 16);
+        page_tile_add(16, 118, 288, 16, 176, 237, 288, 16);
+        page_btn_add(4, 142, 96, 30, PAGE_AT_MOUSE, 320, 0x124, 0, "ui.m_help", "HELP"); /* the missions and the map are the panel's */
+        page_btn_add(104, 142, 212, 30, PAGE_AT_MOUSE, 320, 350, 0, "ui.m_openflare", "OpenFlare Options");
+        page_btn_add(4, 176, 180, 30, PAGE_AT_MOUSE, 320, 0x134, 0, "ui.m_save_title", "Save and Return to Title");
+        page_btn_add(188, 176, 128, 30, PAGE_AT_MOUSE, 320, 0x144, 0, "ui.m_save_exit", "Save and Exit");
+        page_btn_add(284, 214, 36, 26, PAGE_AT_CLOSE, 0, 0, 0, NULL, NULL);
     } else if (g_page == PAGE_OPTIONS) { /* a section's rows of 18 in 14: the name, then ON and OFF. The window's shape and the keys are the PC's */
+        static const short TAB_X[OSF_NSEC + 1] = { 0, 52, 120, 172, 256, 320 };
         for (int k = 0; k < OSF_NSEC; k++)
-            page_btn_add(64 * k, 0, 64, 24, PAGE_AT_MOUSE, g_osf_tab_x[k], PAGE_TOP + 6, k == g_osf_tab, OSF_SEC[k].key, OSF_SEC[k].def);
+            page_btn_add(TAB_X[k], 0, TAB_X[k + 1] - TAB_X[k], 24, PAGE_AT_MOUSE, g_osf_tab_x[k], PAGE_TOP + 6, k == g_osf_tab, OSF_SEC[k].key, OSF_SEC[k].def);
         for (int r = 0; r < 13; r++) {
             const int y = PAGE_TOP + 28 + MENU_ROW * r;
             page_tile_add(2, 26 + 14 * r, 262, 14, PAGE_L + 12, y, 262, 14);
             page_tile_add(264, 26 + 14 * r, 54, 14, PAGE_R - 64, y, 54, 14);
         }
-        page_btn_add(2, 212, 80, 26, PAGE_AT_MOUSE, g_osf_btn_x[OR_SAVE - OR_KEYS], PAGE_FOOT + 6, 0, "ui.m_save", "Save");
-        page_btn_add(86, 212, 150, 26, PAGE_AT_MOUSE, g_osf_btn_x[OR_EXIT - OR_KEYS], PAGE_FOOT + 6, 0, "ui.m_exit", "Exit without Saving");
+        page_btn_add(2, 212, 100, 26, PAGE_AT_MOUSE, g_osf_btn_x[OR_SAVE - OR_KEYS], PAGE_FOOT + 6, 0, "ui.p_save", "Save the Game");
+        page_btn_add(106, 212, 150, 26, PAGE_AT_MOUSE, g_osf_btn_x[OR_EXIT - OR_KEYS], PAGE_FOOT + 6, 0, "ui.m_exit", "Exit without Saving");
         page_btn_add(284, 214, 36, 26, PAGE_AT_CLOSE, 0, 0, 0, NULL, NULL);
     } else if (g_page == PAGE_ASK) {
         page_tile_add(16, 70, 288, 20, 176, 166, 288, 20);
@@ -4948,8 +4981,19 @@ typedef struct { sf_ui_rect r; const void *what; } page_spot; /* `what`: the ite
 static page_spot g_spot[128];
 static int g_nspot, g_step_x, g_step_y;
 
-int page_steps(void) { return g_page >= PAGE_BAG && g_page <= PAGE_SPECIAL; }
-static int page_cells(const page_tile *t) { return t->sw == PACK_W * CELL && t->sh % CELL == 0; } /* a grid */
+int page_steps(void) { return g_page >= PAGE_BAG && g_page < PAGE_TALK; }
+static int page_cells(const page_tile *t) { return g_page <= PAGE_SPECIAL && t->sw == PACK_W * CELL && t->sh % CELL == 0; } /* a grid */
+int page_plate(int x, int y) { /* no item there that a long touch only reads */
+    if (g_page >= PAGE_MISSIONS) return 1;
+    for (int i = 0; i < g_nbtn; i++) if (pt_in(x, y, g_btn[i].r.x, g_btn[i].r.y, g_btn[i].r.w, g_btn[i].r.h)) return 1;
+    return 0;
+}
+
+/* The one window open that L goes to from this one, where there are no two to turn: its key, else 0. */
+int page_next(void) {
+    if (g_page_shelf || g_page_was == 3) return 0;
+    return g_page == PAGE_BAG ? 'x' : g_page == PAGE_SPECIAL ? 'i' : g_page == PAGE_SHEET ? 'm' : g_page == PAGE_MAGIC ? 's' : 0;
+}
 
 /* Where the page shows a rectangle of the window; w = 0: nowhere. */
 static sf_ui_rect page_shows(int x, int y, int w, int h) {
@@ -4965,14 +5009,36 @@ static sf_ui_rect page_shows(int x, int y, int w, int h) {
 static void page_spot_add(const sf_inv *inv, sf_ui_rect r) {
     int mx, my;
     if (r.w < 1 || g_nspot == (int)(sizeof g_spot / sizeof *g_spot)) return;
-    const int at = page_at(r.x + r.w / 2, r.y + r.h / 2, &mx, &my);
-    g_spot[g_nspot++] = (page_spot){ r, at != PAGE_AT_MOUSE || inv->held || (inv->shop && !trade_window(inv)) ? NULL
-                                                          : ui_hovered_item(640, 480, inv, NULL, mx, my, NULL, NULL) };
+    const sf_econ_state *st = NULL; /* one for each item, where equal ones share the rest */
+    if (g_page <= PAGE_SPECIAL && page_at(r.x + r.w / 2, r.y + r.h / 2, &mx, &my) == PAGE_AT_MOUSE && !inv->held && (!inv->shop || trade_window(inv)))
+        ui_hovered_item(640, 480, inv, NULL, mx, my, &st, NULL);
+    g_spot[g_nspot++] = (page_spot){ r, st };
+}
+
+/* The same on the pages of rows: what answers in each of them, then the plates. */
+static void page_rows(const sf_inv *inv) {
+    for (int i = 0; i < g_ntile; i++) {
+        const page_tile *t = &g_tile[i];
+        const sf_ui_rect r = { t->x, t->y, t->w, t->h };
+        if (g_page == PAGE_MAGIC && i < MAGIC_PER) page_spot_add(inv, r);
+        else if (g_page == PAGE_MAGIC) for (int q = 0; q < 8; q++) page_spot_add(inv, (sf_ui_rect){ t->x + 32 * q, t->y, 32, 32 });
+        else if (g_page == PAGE_MISSIONS) {
+            if (!inv->game || mission_state(inv->game, g_win.mis_page * MIS_PER_PAGE + g_page_col * MIS_PER_COL + i)) page_spot_add(inv, r);
+        } else if (g_page == PAGE_MENU && i < 7) { /* ON and OFF; the last two rows have five words */
+            for (int k = 0; k < (i < 5 ? 2 : 5); k++)
+                page_spot_add(inv, i < 5 ? (sf_ui_rect){ 214 + 60 * k, t->y, 30, 14 } : (sf_ui_rect){ 154 + 30 * k, t->y, 29, 14 });
+        } else if (g_page == PAGE_OPTIONS && i & 1) {
+            for (int k = 0; k < 2; k++) page_spot_add(inv, (sf_ui_rect){ t->x + 27 * k, t->y, 27, 14 });
+        } else if (g_page == PAGE_MISSION || g_page == PAGE_GATE || g_page == PAGE_CARD) { if (t->h < 40 || g_page == PAGE_MISSION) page_spot_add(inv, r); }
+        else if (g_page == PAGE_SHEET && t->sy == 64 && inv_has_class_offer(inv)) page_spot_add(inv, r);
+    }
+    for (int i = 0; i < g_nbtn; i++) page_spot_add(inv, g_btn[g_page == PAGE_ASK ? g_nbtn - 1 - i : i].r); /* the question: NO first */
 }
 
 static void page_spots(const sf_inv *inv) {
     g_nspot = 0;
-    if (g_page < PAGE_BAG || g_page > PAGE_SPECIAL) return;
+    if (!page_steps()) return;
+    if (g_page > PAGE_SPECIAL) { page_rows(inv); return; }
     for (int i = 0; i < g_nbtn; i++) page_spot_add(inv, g_btn[i].r);
     for (int i = 0; i < NEQ_BOX && g_page == PAGE_BAG; i++)
         page_spot_add(inv, page_shows(WIN_X + EQ_BOX[i].x, EQ_BOX[i].y, EQ_BOX[i].w, EQ_BOX[i].h));
@@ -5019,7 +5085,12 @@ static void page_step_take(const sf_inv *inv) {
     if ((!dx && !dy) || !page_steps()) return;
     page_spots(inv);
     g_page_arrow = 2;
-    if (g_page_x < 0) { g_page_x = 12; g_page_y = 156; if (page_spot_at(g_page_x, g_page_y, &r, &what)) return; }
+    if (g_page_x < 0 && g_nspot) { /* the first press shows where it is: the bag's corner, the first row */
+        const sf_ui_rect q = g_spot[0].r;
+        g_page_x = g_page > PAGE_SPECIAL ? q.x + q.w / 2 : 12;
+        g_page_y = g_page > PAGE_SPECIAL ? q.y + q.h / 2 : 156;
+        if (page_spot_at(g_page_x, g_page_y, &r, &what)) return;
+    }
     page_spot_at(g_page_x, g_page_y, &r, &what);
     for (int i = 0; i < g_nspot; i++) {
         const sf_ui_rect q = g_spot[i].r;
@@ -5044,7 +5115,7 @@ static void page_step_take(const sf_inv *inv) {
 int page_uses(void) {
     sf_ui_rect r;
     const void *what;
-    return page_steps() && !g_page_shelf && !g_page_hand && page_spot_at(g_page_x, g_page_y, &r, &what) && what;
+    return page_steps() && g_page <= PAGE_SPECIAL && !g_page_shelf && !g_page_hand && page_spot_at(g_page_x, g_page_y, &r, &what) && what;
 }
 
 /* Over the pieces: a frame around what is looked at, and around the places that take what the hand holds. */
@@ -5124,11 +5195,11 @@ int page_at(int x, int y, int *mx, int *my) {
 static void page_help(sf_surface *s, const sf_i18n *i18n) {
     static const struct { const char *k, *d; } ROW[] = {
         { "Circle Pad", "Walk" }, { "A", "Attack, talk, open; use an item" }, { "X", "Pick up; take or put an item" }, { "Y", "Cast the chosen spell" },
-        { "B", "Run or walk; go back" }, { "L", "Next spell; the other page" }, { "R + L", "Plain attack" },
-        { "R + A", "Companion fights or waits" }, { "D-Pad", "Belt 1-4, with R 5-8; over the items" }, { "START", "Menu; with R, this help" },
-        { "SELECT", "Map; with R, the missions" }, { "R + X, Y, B", "Items, magic, status" }, { "ZL, ZR", "Items, status (New 3DS)" },
+        { "B", "Run or walk; go back" }, { "L", "Next spell; the other page" }, { "R + L", "Y hits in place of the spell" },
+        { "R + A", "Companion fights or waits" }, { "D-Pad", "Belt 1-4, with R 5-8; in the pages" }, { "START", "Menu; with R, this help" },
+        { "SELECT", "Map; with R, the missions" }, { "R + X, Y, B", "Items, other weapon, power mode" }, { "ZL, ZR", "Items, status (New 3DS)" },
         { "C Stick", "Arrow; A and Y click (New 3DS)" }, { "Tap", "Take, put, press" }, { "Hold", "Read what it is" },
-        { "Tap twice", "Use, wear, buy or sell" }, { "Drag", "Carry; rest on a page's plate" }, { "R + Tap", "Right click" },
+        { "Tap twice", "Use, wear, buy or sell" }, { "Drag", "Carry; rest on a page's plate" }, { "R + Tap", "Split the gold (right click)" },
     };
     for (int i = 0; i < (int)(sizeof ROW / sizeof *ROW); i++) {
         char kk[24], kd[24];
@@ -5185,7 +5256,12 @@ void page_draw(sf_surface *s, const sf_inv *inv, const sf_i18n *i18n) {
     sf_blit_layer(SF_LAYER_PANEL);
     page_base(&bottom, ib, i18n);
     if (g_page == PAGE_HELP) page_help(&bottom, i18n);
-    if (g_page == PAGE_BAG) draw_shadow_text(&bottom, 2, 25, sf_tr(i18n, "ui.to_chest", "Send to the chest"), 0xFFC8B88Cu);
+    if (g_page == PAGE_BAG && inv->shop) draw_shadow_text(&bottom, 2, 25, sf_tr(i18n, "ui.shop_sell", "Tap twice to sell"), 0xFFF0D060u);
+    else if (g_page == PAGE_BAG) {
+        draw_shadow_text(&bottom, 2, 25, sf_tr(i18n, "ui.to_chest", "To chest"), 0xFFC8B88Cu);
+        draw_shadow_text(&bottom, 66, 25, sf_tr(i18n, "ui.accessories", "Accessories"), 0xFFC8B88Cu);
+    }
+    if (g_page == PAGE_MAGIC) draw_shadow_text(&bottom, 4, 193, sf_tr(i18n, "ui.magic_tap", "Tap a spell: it gets a slot"), 0xFFC8B88Cu);
     if (g_page == PAGE_TALK && g_hud) draw_dlg_page(&top, &bottom, g_hud->dlg, g_page_x, g_page_y);
     if (g_tip.hit) {
         draw_item_tooltip(&top, g_tip.inv, g_tip.i18n, g_tip.hit, g_tip.hst, g_tip.hshop, PANEL_TOP_W, 0);
@@ -5194,6 +5270,7 @@ void page_draw(sf_surface *s, const sf_inv *inv, const sf_i18n *i18n) {
     } else if (g_tip.sheet && g_page == PAGE_SHEET) draw_sheet_tooltip(&top, inv, i18n, g_tip.mx, g_tip.my);
     if (g_page == PAGE_MAGIC) draw_magic_tip(&top, inv, g_magic_tip, PANEL_TOP_W, 0);
     g_tip.sheet = 0;
+    draw_low_hp(&top, inv->tick);
     page_pieces(&bottom);
     sf_blit_layer(SF_LAYER_HAND);
     page_marks(&bottom, inv);
@@ -5870,6 +5947,7 @@ void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
      * bar (13), the windows (14) and the menu (12); layers compose from 20 to 0. */
     if (g_game_ui) draw_compass(s, ib, aname);
 
+    g_low_hp = php > 0 && php * 4 < pmax_hp;
     if (g_panel) { /* no window is open: the bottom screen has the panel in the bar's place */
         char name[96];
         if (g_hud) {
@@ -5880,6 +5958,7 @@ void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
         }
         if (g_prehud) g_prehud(s, g_prehud_arg); /* the map is uncovered there */
         draw_panel(&bottom, ib, inv, i18n, px, py, php, pmax_hp, pt);
+        draw_low_hp(&(sf_surface){ bottom.px - 240L * bottom.pitch, PANEL_TOP_W, 240, bottom.pitch }, inv->tick);
         g_tip.hit = NULL;
         g_tip.sheet = 0;
         g_zv = world_zv;
@@ -6135,6 +6214,8 @@ void missions_open(sf_game *g) {
     win_close_others(g);
     g_win.missions = !was;
     g_win.mis_sel = -1;
+    for (int n = 2 * MIS_PER_PAGE - 1; g_pages && n >= 0; n--) /* the 3DS shows twelve: those with the last one still open */
+        if (mission_state(g, n) == 1) { g_win.mis_page = n / MIS_PER_PAGE; g_page_col = n % MIS_PER_PAGE / MIS_PER_COL; break; }
 }
 
 /* The quest banner's click (0x4050f0): the same opening, but the old selection (0x48d770) stays; only
@@ -7070,7 +7151,8 @@ int extras_selftest(void) {
             for (int w; at < n; at += w) fail += (w = panel_cut(at, n, 32, &from)) < 1 || from < 0 || from + w > 32;
             fail += at != n;
         }
-        fail += r.x < 1 || r.y < 1 || r.x + r.w > 319 || r.y + r.h > 239 || !panel_touch(r.x + r.w / 2, r.y + r.h / 2) || g_panel_held != i;
+        fail += r.x < 1 || r.y < 1 || r.x + r.w > 319 || r.y + r.h > 239 ||
+                (i != PANEL_PARTNER && (!panel_touch(r.x + r.w / 2, r.y + r.h / 2) || g_panel_held != i));
     }
     fail += panel_touch(-1, -1) != 0 || g_panel_held != -1;
     { /* its pages: every piece on the screen and on no other one, and a touch in its middle is the window's */
@@ -7525,8 +7607,16 @@ int osf_walk(sf_surface *s, const sf_i18n *i18n, const video_cfg *v, int mx, int
         }
     }
     int list[OR_ROWS + 64], n = 0;
-    for (int r = 0; r < OR_KEYS; r++) if (R[r].sec == tab) list[n++] = r;
-    for (int i = 0; i < nx && n < OR_KEYS + 64; i++) if (OSF_XT[i].sec == tab) list[n++] = OR_X0 + i;
+    for (int r = 0; r < OR_KEYS; r++) {
+        if (g_pages && (r <= OR_SIZE || r == OR_BG_SOUND || r == OR_CLOSE_BTN || r == OR_HELP_EXTRA)) continue; /* no window, no keys */
+        if (R[r].sec == tab) list[n++] = r;
+    }
+    for (int i = 0; i < nx && n < OR_KEYS + 64; i++) {
+        static const char *const PC[] = { "hard_net", "alt_tags", "ctrl_move", "zoom", "zoom_region" }; /* a network, Alt, Ctrl and the wheel */
+        int pc = 0;
+        for (size_t k = 0; k < sizeof PC / sizeof *PC; k++) pc |= !strcmp(OSF_XT[i].key, PC[k]);
+        if (OSF_XT[i].sec == tab && !(g_pages && pc)) list[n++] = OR_X0 + i;
+    }
     { /* the buttons, in one line at the foot */
         int tw = 0;
         for (int r = OR_KEYS; r < OR_ROWS; r++) tw += text_px_width(sf_tr(i18n, R[r].key, R[r].def));
@@ -7611,6 +7701,7 @@ int confirm_walk(sf_surface *s, const sf_i18n *i18n, int mode, int mx, int my) {
     }
     const char *msg = mode == CONFIRM_RETURN_TITLE
                     ? sf_tr(i18n, "ui.confirm_title", "Return to the Title Screen?         ") /* the engine centres its strings with these blanks */
+                    : g_pages && mode == CONFIRM_EXIT_NOSAVE ? sf_tr(i18n, "ui.confirm_lose", "Exit? What is not saved is lost.")
                     : sf_tr(i18n, "ui.confirm_exit", "Is it O.K. to exit the game?        ");
     const char *yes_lbl = sf_tr(i18n, "ui.yes", "YES");
     const char *no_lbl = sf_tr(i18n, "ui.no", "NO");

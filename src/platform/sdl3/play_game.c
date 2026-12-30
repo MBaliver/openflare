@@ -923,6 +923,7 @@ void draw_dlg_page(sf_surface *top, sf_surface *bottom, const sf_dlg *d, int mx,
     if (!d->open) return;
     const int hover = dlg_walk(NULL, d, NULL, NULL, mx, my, -1);
     dlg_walk(bottom, d, NULL, NULL, mx, my, hover >= 0 ? hover : d->sel);
+    if (d->nitems <= 0 && SDL_GetTicks() % 900 < 600) talk_put(bottom, 294, 222, "A >", 3, 0xFFF0D060u); /* it waits for a press */
     if (!d->anchored) return;
     int x, y;
     balloon_anchor(d, &x, &y);

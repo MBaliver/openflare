@@ -557,9 +557,10 @@ static void saves_tick(title_state *st, sf_audio *au) {
     if (st->dialog == DLG_NONE) {
         int s0 = st->save_sel;
         if (n && !st->lock) {
-            if ((keys & ST_K_UP) && (st->save_sel -= 2) < 0) st->save_sel = 0;
+            const int row = g_pages ? 1 : 2; /* the 3DS's page has one column */
+            if ((keys & ST_K_UP) && (st->save_sel -= row) < 0) st->save_sel = 0;
             if (keys & ST_K_DOWN) {
-                st->save_sel += 2;
+                st->save_sel += row;
                 if (st->save_sel > n - 1) st->save_sel = n - 1;
             }
             if ((keys & ST_K_LEFT) && (st->save_sel -= 1) < 0) st->save_sel = 0;

@@ -118,8 +118,8 @@ static const struct { u32 pad; SDL_Keycode key, with_r; } TAPS[] = {
     { KEY_DDOWN, SDLK_3, SDLK_7 },
     { KEY_DLEFT, SDLK_4, SDLK_8 },
     { KEY_X, 0, SDLK_I },                 /* the first model has no ZL and ZR */
-    { KEY_Y, 0, SDLK_M },
-    { KEY_B, 0, SDLK_S },
+    { KEY_Y, 0, SDLK_CAPSLOCK },          /* the other weapons */
+    { KEY_B, 0, SDLK_P },                 /* the power mode */
     { KEY_A, 0, SDLK_SPACE },             /* the companion fights or waits */
     { KEY_L, 0, SDLK_F9 },                /* the plain attack in place of a spell */
 };
@@ -227,7 +227,7 @@ static void page_scan(u32 held, u32 down, bool r) {
         else if (SDL_GetTicks() > tap_.over + 500) { page_flip(); tap_.over = ~0ull >> 1; }
     } else if (tap_.on) {
         tap_.on = false;
-        tap_.left = tap_.full || tap_.drag || NO_ARROW || SDL_GetTicks() - tap_.since < 450;
+        tap_.left = tap_.full || tap_.drag || NO_ARROW || page_plate(tap_.x, tap_.y) || SDL_GetTicks() - tap_.since < 450;
         if (!tap_.full && !tap_.drag) { g_page_x = tap_.x; g_page_y = tap_.y; }
     }
     if (g_page_up && g_page_wait < 2) { send_button(g_page_up, false); g_page_up = 0; }
@@ -271,7 +271,8 @@ static void page_scan(u32 held, u32 down, bool r) {
             g_page_y -= dy / 24;
             g_page_x = g_page_x < 0 ? 0 : g_page_x > 319 ? 319 : g_page_x;
             g_page_y = g_page_y < 0 ? 0 : g_page_y > 239 ? 239 : g_page_y;
-        } else if (!r && down & (KEY_A | KEY_X | KEY_Y)) {
+        } else if (!r && down & KEY_A && g_page_x < 0) page_step(0, 1); /* shows the frame */
+        else if (!r && down & (KEY_A | KEY_X | KEY_Y)) {
             if (at == PAGE_AT_FLIP) page_flip();
             if (at == PAGE_AT_CLOSE) tap(SDLK_ESCAPE);
             if (at == PAGE_AT_MOUSE) {
@@ -303,6 +304,7 @@ static void scan(void) {
     hidScanInput();
     u32 held = hidKeysHeld(), down = hidKeysDown();
     const bool r = held & KEY_R;
+    g_pad_r = r;
     const bool pan = g_view.close && !g_page, choose = g_title || g_page == PAGE_TALK;
     if (g_title && g_page_wait > 0) g_page_wait--; /* else pad_world does */
     for (size_t i = 0; i < sizeof WALK / sizeof *WALK; i++) {
@@ -324,8 +326,8 @@ static void scan(void) {
         if (page_steps() && !r && TAPS[i].pad & (KEY_DUP | KEY_DDOWN | KEY_DLEFT | KEY_DRIGHT)) continue; /* page_scan's */
         if (down & TAPS[i].pad && k) tap(k);
     }
-    if (!r && down & KEY_B && g_page != PAGE_TITLE) tap(g_world ? SDLK_R : SDLK_ESCAPE); /* run or walk; back */
-    if (!r && down & KEY_L && g_page) page_flip();
+    if (!r && down & KEY_B && g_page != PAGE_TITLE) tap(g_world && !panel_map() ? SDLK_R : SDLK_ESCAPE); /* run or walk; back */
+    if (!r && down & KEY_L && g_page) { if (page_next()) tap((SDL_Keycode)page_next()); else page_flip(); }
     else if (!r && down & KEY_L && !g_world) g_view.close ^= 1;
     if (!r && down & KEY_L && g_world) { /* the next spell */
         SDL_Event ev;
@@ -421,7 +423,7 @@ void SDL_WarpMouseInWindow(SDL_Window *w, float x, float y) { g_mx = x; g_my = y
 static const struct { SDL_Keycode k; SDL_Scancode sc; const char *n; } NAMES[] = {
     { SDLK_RETURN, SDL_SCANCODE_RETURN, "Return" }, { SDLK_ESCAPE, SDL_SCANCODE_ESCAPE, "Escape" },
     { SDLK_BACKSPACE, SDL_SCANCODE_BACKSPACE, "Backspace" }, { SDLK_TAB, SDL_SCANCODE_TAB, "Tab" },
-    { SDLK_SPACE, SDL_SCANCODE_SPACE, "Space" }, { SDLK_LSHIFT, SDL_SCANCODE_LSHIFT, "Left Shift" },
+    { SDLK_CAPSLOCK, SDL_SCANCODE_CAPSLOCK, "CapsLock" }, { SDLK_SPACE, SDL_SCANCODE_SPACE, "Space" }, { SDLK_LSHIFT, SDL_SCANCODE_LSHIFT, "Left Shift" },
     { SDLK_LCTRL, SDL_SCANCODE_LCTRL, "Left Ctrl" }, { SDLK_LALT, SDL_SCANCODE_LALT, "Left Alt" },
     { SDLK_UP, SDL_SCANCODE_UP, "Up" }, { SDLK_DOWN, SDL_SCANCODE_DOWN, "Down" },
     { SDLK_LEFT, SDL_SCANCODE_LEFT, "Left" }, { SDLK_RIGHT, SDL_SCANCODE_RIGHT, "Right" },

@@ -3893,6 +3893,9 @@ title_session:
                 if (hit[KA_MAP] && !rep) { /* 0x4429b0: the map shuts the left half's windows and the mission list only */
                     game.map_open ^= 1;
                     if (game.map_open) { inv.sheet_open = inv.magic_open = inv.store_open = 0; g_win.missions = 0; }
+#ifdef __3DS__
+                    if (game.map_open) inv.open = inv.special_open = 0; /* the map is the panel's, which no window leaves room for */
+#endif
                 }
                 if (hit[KA_MISSIONS] && !rep) missions_open(&game);
                 if (hit[KA_HELP] && !rep) help_open(&game);
@@ -4035,8 +4038,9 @@ title_session:
                 if (pad_wait > 0) pad_wait--;
                 if (!act) pad_wait = 0;
                 else if (!pad_wait) {
-                    int tx, ty, k = near_target(&world, &items, cam_x, cam_y, px, py, act == PAD_ACT ? 0x1Eu : act == PAD_TAKE ? 0x10u : 0x2u,
+                    int tx, ty, k = near_target(&world, &items, cam_x, cam_y, px, py, act == PAD_ACT ? 0xEu : act == PAD_TAKE ? 0x10u : 0x2u,
                                                 &tx, &ty);
+                    if (!k && act == PAD_ACT) k = near_target(&world, &items, cam_x, cam_y, px, py, 0x10u, &tx, &ty); /* what lies there only when nothing else is near: it would hold A in a fight */
                     if (!k && act == PAD_CAST) { /* nobody near: the spell goes where the player stands */
                         sf_obl_world_to_pixel(px, py, &tx, &ty);
                         tx -= cam_x;

@@ -28,8 +28,12 @@ int page_at(int x, int y, int *mx, int *my); /* what is there; for PAGE_AT_MOUSE
 void page_flip(void);             /* the other one of two open windows */
 int page_steps(void);             /* the D-pad goes from cell to cell here, */
 void page_step(int dx, int dy);   /* with this */
+int page_plate(int x, int y);     /* a long touch there is a press too */
+int page_next(void);              /* the key of the window L goes to, 0 = page_flip */
 int page_uses(void);              /* what it is on is an item that A uses or wears */
 
+extern int g_pad_r;
+int panel_map(void); /* the map is open on it */
 void panel_drag(int dx, int dy); /* the finger moved on it: the map goes along */
 int panel_touch(int x, int y); /* the key of what is at that point of the bottom screen, 0 = nothing; it looks pressed until (-1, -1) */
 #endif
