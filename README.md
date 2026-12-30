@@ -7,7 +7,7 @@ With every OpenFlare option off it plays as the original does: the same draws of
 compared tick by tick with the original program. It also plays online with the original, as host or as guest. On top of
 that it brings wide screens, borderless full screen, configurable keys and other options.
 
-OpenFlare contains **no game data** (the 3DS package has the game's icon, three seconds of its music and a picture of its two heroes, for the HOME Menu). You need your own copy of ShadowFlare (the Steam release works).
+OpenFlare contains **no game data** (the 3DS package has the game's icon, three seconds of its music and a picture of its two heroes, for the HOME Menu). You need your own copy of ShadowFlare for PC. It is tested with the full game, episodes 1 to 4; the first episode was released as freeware.
 
 ## Play
 
