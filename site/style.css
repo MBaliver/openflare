@@ -70,3 +70,35 @@ footer p { margin-bottom:.5rem; }
   .opts { float:none; width:100%; margin:0 0 1.5rem; }
   .chart svg { height:11rem; }
 }
+
+/* the 3DS page: each capture has both screens, the top one 400x240 and, 4 lines below, the touch one, 320x240 in the middle */
+.ds { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2rem 3.5rem; align-items:center; }
+.console { width:calc(400px + 2rem + 2px); max-width:100%; padding:1rem; background:var(--panel); border:1px solid var(--line); border-radius:12px; }
+.top, .bottom { background:#000 no-repeat; image-rendering:pixelated; }
+.top { aspect-ratio:400/240; background-size:100% auto; background-position:top; }
+.bottom { width:80%; margin:1.3rem auto 0; aspect-ratio:320/240; background-size:125% auto; background-position:bottom; }
+.scenes { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.4rem 0 .9rem; }
+.scenes button { font:inherit; font-size:1rem; color:var(--soft); background:var(--panel); border:1px solid var(--line); border-radius:2px; padding:.4rem .9rem; min-height:2.6rem; cursor:pointer; }
+.scenes button:hover { color:var(--cream); border-color:var(--bronze); }
+.scenes button[aria-pressed=true] { color:#16110a; background:#c29a54; border-color:#e6c583; }
+.scenes button:focus-visible { outline:3px solid var(--cream); outline-offset:3px; }
+.caption { font:italic 1.0625rem/1.55 var(--serif); min-height:3.2em; margin:0; }
+.install { display:grid; grid-template-columns:minmax(0,1fr) 270px; gap:1.5rem 4rem; align-items:start; }
+.qr img { display:block; image-rendering:pixelated; } /* 45 modules, 6 px each */
+.qr p { color:var(--soft); font-size:1rem; line-height:1.55; margin-top:.7rem; }
+table { width:100%; border-collapse:collapse; margin-bottom:1.6rem; }
+th, td { text-align:left; vertical-align:top; padding:.55rem 1.2rem .55rem 0; border-bottom:1px solid var(--line); }
+thead th { color:var(--soft); font-size:1rem; font-weight:400; }
+tbody th { width:9.5rem; color:var(--cream); font-weight:650; }
+.held { max-width:44rem; }
+ul { padding-left:1.4rem; margin:0 0 1.4rem; } ul li { margin-bottom:.5rem; } ul li::marker { color:var(--bronze); }
+
+@media (max-width:56rem) {
+  .ds, .install { grid-template-columns:minmax(0,1fr); }
+  .console { margin:0 auto; }
+}
+@media (max-width:30rem) {
+  .console { width:auto; max-width:none; margin:0 -1.25rem; padding:.8rem 0; border-width:1px 0; border-radius:0; } /* edge to edge: nearer to a pixel for a pixel */
+  th, td { padding-right:.7rem; font-size:1rem; line-height:1.5; }
+  tbody th { width:5.8rem; }
+}

@@ -157,7 +157,7 @@ Needs devkitPro with `3ds-dev`, and the SDL3 headers of the PC:
 ```
 cmake -B build3ds -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/3DS.cmake -DCMAKE_BUILD_TYPE=Release
 cmake --build build3ds                  # openflare.3dsx (the game), sf3ds.3dsx (a map viewer that shows costs)
-TOOLS_3DS=DIR sh tools/3ds-cia.sh       # openflare.cia, with makerom and bannertool from DIR
+TOOLS_3DS=DIR GAME=DIR sh tools/3ds-cia.sh   # openflare.cia, with makerom and bannertool from the first; GAME, a copy of ShadowFlare, gives its icon and music
 ```
 
 Copy your game's folder to `sdmc:/3ds/openflare/ShadowFlare`. Sound needs `sdmc:/3ds/dspfirm.cdc`. What a picture costs goes to
@@ -177,7 +177,7 @@ An open window has a page of its own there, made of the window's own pieces, who
 storages, status, magic, special items, missions, the menu, its options, the gate's list, the dyes, the card table and the help,
 which lists these buttons. What an item, an element or a spell
 is comes up on the top screen. A tap takes an item or puts it down, two taps wear, use, buy or sell it, a touch that rests only
-reads it, and it can be dragged; R and a tap is the right click. A shop's shelf and the items are two pages: the plate with the
+reads it, and it can be dragged; R and a tap is the right click, which splits a pile of gold. A tap on a spell gives it a slot. A shop's shelf and the items are two pages: the plate with the
 other's name, or L, turns them, and so does an item held on that plate. A spell is dragged to its quick slot.
 What people say is there too, with a plate for each answer: a touch or the D-pad and A; the top screen marks who speaks. The
 story's full pictures go down the top screen by themselves (up on the circle pad goes back to their beginning).
@@ -188,13 +188,13 @@ story's full pictures go down the top screen by themselves (up on the circle pad
 | A | act on the nearest thing: attack, talk, use, pick up; a click at the arrow once the C stick has moved it | use or wear the item in the frame, press a plate; put down what the hand holds (a talk: go on, take the answer) |
 | X | pick up the nearest item | take the item in the frame, or put it down |
 | Y | the chosen spell (or attack) at the nearest enemy, or at the arrow | right click at the arrow |
-| B | run / walk | back |
-| L | next spell | the other page |
-| D-pad (R held) | belt 1 to 4 (5 to 8) | items, shops, storages: a frame from cell to cell and slot to slot; elsewhere the belt |
+| B | run / walk; closes the map | back |
+| L | next spell | the other page or window (items and special items, status and magic) |
+| D-pad (R held) | belt 1 to 4 (5 to 8) | a frame from cell to cell, slot to slot and button to button |
 | Touch (R held) | the panel | left (right) click there |
 | START (R held) | menu (help) | |
 | SELECT (R held) | map (missions) | |
-| R + X, Y, B | items, magic, status | |
+| R + X, Y, B | items, the other weapons, the power mode | |
 | R + A, L | companion active / inactive, plain attack | |
 | ZL, ZR (R held) | items, status (special items, magic) | |
 | C stick | show and move the arrow, until the player walks | move the arrow |
