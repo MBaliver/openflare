@@ -534,11 +534,12 @@ static void be_read(uint32_t *out, int x, int y, int w, int h) {
 /* The interface as a texture, for the pieces: each is a quad of it. They stand after the picture's own vertices. */
 enum { MAX_PIECES = 40 };
 static const short (*g_pieces)[8];
-static int g_npieces, g_piece_at;
+static int g_npieces, g_piece_at, g_piece_whole;
 static C3D_Tex g_ui_tex;
 static C3D_RenderTarget *g_ui;
 
-void gpu_pieces(const short (*pieces)[8], int n) {
+void gpu_pieces(const short (*pieces)[8], int n, int whole) {
+    g_piece_whole = whole;
     g_pieces = pieces;
     g_npieces = n > MAX_PIECES ? MAX_PIECES : n;
 }
@@ -577,7 +578,7 @@ static void ui_draw(void) {
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, g_uproj, &m);
     for (int i = 0; i < g_nbatch; i++) {
         const batch *b = &g_batch[i];
-        if (b->layer != SF_LAYER_UI || !b->count) continue;
+        if ((b->layer != SF_LAYER_UI && !(g_piece_whole && b->layer == SF_LAYER_WORLD)) || !b->count) continue;
         state(b, was);
         C3D_DrawArrays(GPU_TRIANGLES, b->start, b->count);
         g_stats.batches++;

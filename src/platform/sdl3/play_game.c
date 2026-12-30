@@ -1,5 +1,6 @@
 #include "play.h"
 #include "play_net.h"
+#include "../3ds/pad.h"
 
 #include <dirent.h>
 #include <time.h>
@@ -654,10 +655,9 @@ enum { BALLOON_COLS = 66, BALLOON_ROWS = 28, BALLOON_LINE_H = 12 };
 
 const sf_upd *g_balloon_art;
 
-#ifdef __3DS__
-/* The bottom screen is 320 wide: 49 columns and the balloon's rim. A line that is wider was broken for the 640 of the
+/* The 3DS's bottom screen is 320 wide: 49 columns and the balloon's rim. A line that is wider was broken for the 640 of the
  * original, so it goes on with the next one; blank lines and menus stay. */
-#define BALLOON_FIT 49
+enum { BALLOON_FIT = 49 };
 static const char *balloon_text(const char *txt) {
     static char b[sizeof ((sf_dlg *)0)->text];
     snprintf(b, sizeof b, "%s", txt);
@@ -667,10 +667,6 @@ static const char *balloon_text(const char *txt) {
     }
     return b;
 }
-#else
-#define BALLOON_FIT 90 /* DLG_COLS: as the script has it */
-#define balloon_text(t) (t)
-#endif
 
 /* The speaker's feet on screen. */
 static void balloon_anchor(const sf_dlg *d, int *x, int *y) {
@@ -687,7 +683,7 @@ static int balloon_layout(const sf_dlg *d, char lines[][DLG_COLS + 1],
                           sf_ui_rect *pan, int *rows) {
     /* The engine's text box (0x456550) keeps every line, blank ones too, menus
      * included: the height counts a line per line break. */
-    int n = dlg_wrap_ex(balloon_text(d->text), d->translated && BALLOON_COLS < BALLOON_FIT ? BALLOON_COLS : BALLOON_FIT, lines, DLG_MAX_LINES, 0), widest = 1, x, y;
+    int n = dlg_wrap_ex(d->text, d->translated ? BALLOON_COLS : DLG_COLS, lines, DLG_MAX_LINES, 0), widest = 1, x, y;
     for (int i = 0; i < n; i++) {
         int len = 0;
         for (const char *c = lines[i]; *c; c++) len += *c != '~';
@@ -708,7 +704,7 @@ static int balloon_layout(const sf_dlg *d, char lines[][DLG_COLS + 1],
         pan->y = y - 16 - pan->h;
     }
     /* "Keep Balloons On Screen" (off: the engine's place, whatever the screen shows) */
-    if (g_opt.balloon_on_screen || BALLOON_FIT < 90) {
+    if (g_opt.balloon_on_screen) {
         if (pan->x > SCREEN_W - pan->w - 9) pan->x = SCREEN_W - pan->w - 9;
         if (pan->x < 9) pan->x = 9;
         if (pan->y < 9) pan->y = 9;
@@ -720,7 +716,7 @@ static int balloon_layout(const sf_dlg *d, char lines[][DLG_COLS + 1],
  * grey 0xA0 and 0xE0 going in) 9 px out; Hukidasi.njp corners 0..3 (9x9)
  * over the rim's ends, and the tail under the middle: 4 (speech) at y + h + 5
  * or 5 (bubbles) at y + h + 10. */
-static void draw_balloon(sf_surface *s, const sf_dlg *d, const sf_ui_rect *p) {
+static void draw_balloon(sf_surface *s, const sf_dlg *d, const sf_ui_rect *p, int tail) {
     static const uint32_t rim[4] = { 0xFF000000u, 0xFF000000u, 0xFFA0A0A0u, 0xFFE0E0E0u };
     const uint32_t white = 0xFFFFFFFFu;
     int x = p->x, y = p->y, w = p->w, h = p->h;
@@ -738,12 +734,58 @@ static void draw_balloon(sf_surface *s, const sf_dlg *d, const sf_ui_rect *p) {
     sf_draw_pattern(s, g_balloon_art, 2, x + w, y - 9, -1);
     sf_draw_pattern(s, g_balloon_art, 1, x - 9, y + h, -1);
     sf_draw_pattern(s, g_balloon_art, 3, x + w, y + h, -1);
+    if (!tail) return;
     if (d->thought) sf_draw_pattern(s, g_balloon_art, 5, x + w / 2 - 5, y + h + 10, -1);
     else sf_draw_pattern(s, g_balloon_art, 4, x + w / 2 - 5, y + h + 5, -1);
 }
 
+/* ---- A talk on the 3DS's bottom screen (3ds/pad.h, PAGE_TALK) ----
+ * The balloon as wide as the screen, with what is no answer; under it a plate for each answer. The mouse is the finger there. */
+enum { TALK_ROWS = 18 };
+
+static int talk_text(const sf_dlg *d, char lines[][DLG_COLS + 1]) {
+    static char t[sizeof d->text];
+    size_t o = 0;
+    for (const char *p = d->text, *e; *p; p = e) {
+        e = p + strcspn(p, "\n");
+        if (*e) e++;
+        if (d->nitems && memchr(p, '~', (size_t)(e - p))) continue;
+        memcpy(t + o, p, (size_t)(e - p));
+        o += (size_t)(e - p);
+    }
+    t[o] = 0;
+    return dlg_wrap_ex(balloon_text(t), BALLOON_FIT, lines, DLG_MAX_LINES, 1);
+}
+
+static sf_ui_rect talk_plate(const sf_dlg *d, int i, int rows) {
+    const int y = rows ? rows * BALLOON_LINE_H + 30 : 3, two = d->nitems == 2;
+    int h = (239 - y) / (two ? 1 : d->nitems);
+    if (h > 38) h = 38;
+    return two ? (sf_ui_rect){ 6 + 156 * i, y, 152, h - 2 } : (sf_ui_rect){ 6, y + h * i, 308, h - 2 };
+}
+
+/* `n` bytes of a script's text; `s` NULL: only how wide it is. */
+static int talk_put(sf_surface *s, int x, int y, const char *t, size_t n, uint32_t col) {
+    const int x0 = x;
+    for (const unsigned char *c = (const unsigned char *)t, *e = c + n; c < e && *c; c++) {
+        const int wide = g_font && !g_opt.latin1_accents && sjis_lead(*c) && c + 1 < e && c[1] >= 0x40;
+        char pair[3] = { (char)c[0], (char)c[1], 0 };
+        if (s && wide) draw_text(s, x, y, pair, col);
+        else if (s) draw_glyph(s, x, y, *c, col);
+        c += wide;
+        x += wide ? 12 : 6;
+    }
+    return x - x0;
+}
+
 static int dlg_layout(const sf_dlg *d, const sf_ui_layout *ui, char lines[][DLG_COLS + 1],
                       sf_ui_rect *pan, int *rows) {
+    if (g_page == PAGE_TALK) {
+        const int n = talk_text(d, lines);
+        *rows = n < TALK_ROWS ? n : TALK_ROWS;
+        *pan = (sf_ui_rect){ 9, 9, 302, *rows * BALLOON_LINE_H + 8 };
+        return n;
+    }
     if (d->anchored) return balloon_layout(d, lines, pan, rows);
     *pan = sf_ui_resolve(ui, "dlg_panel", SCREEN_W, SCREEN_H, 560, 96);
     int n = dlg_wrap(d->text, (pan->w - 16) / 6, lines, DLG_MAX_LINES);
@@ -786,9 +828,31 @@ int dlg_walk(sf_surface *s, const sf_dlg *d, const sf_ui_layout *ui, const sf_i1
     int rows, hit = -1;
     if (!d->open) return -1;
     int n = dlg_layout(d, ui, lines, &pan, &rows);
+    if (g_page == PAGE_TALK) {
+        if (s && n) draw_balloon(s, d, &pan, 0);
+        for (int r = 0; s && r < rows && d->line0 + r < n; r++)
+            talk_put(s, pan.x + 4, pan.y + 4 + r * BALLOON_LINE_H, lines[d->line0 + r], DLG_COLS, 0xFF000000u);
+        const char *a = d->text;
+        for (int i = 0; i < d->nitems && (a = strchr(a, '~')) != NULL; i++) {
+            const char *e = strchr(++a, '~');
+            if (!e) break;
+            size_t len = (size_t)(e - a);
+            while (len && a[len - 1] == ' ') len--;
+            const sf_ui_rect r = talk_plate(d, i, rows);
+            if (pt_in(mx, my, r.x, r.y, r.w, r.h)) hit = i;
+            if (s) {
+                const int x = r.x + (r.w - talk_put(NULL, 0, 0, a, len, 0)) / 2, y = r.y + r.h / 2 - 6;
+                panel_piece(s, g_frame_art, i == hot ? 35 : 32, r);
+                talk_put(s, x + 1, y + 1, a, len, 0xFF000000u);
+                talk_put(s, x, y, a, len, i == hot ? 0xFFFFE070u : 0xFFE0E0E0u);
+            }
+            a = e + 1;
+        }
+        return hit;
+    }
 
     if (s && d->anchored) {
-        draw_balloon(s, d, &pan);
+        draw_balloon(s, d, &pan, 1);
     } else if (s) {
         if (g_frame_art) {
             draw_frame(s, g_frame_art, pan.x - FRAME_X, pan.y - FRAME_Y,
@@ -849,9 +913,46 @@ int dlg_walk(sf_surface *s, const sf_dlg *d, const sf_ui_layout *ui, const sf_i1
 
 void draw_dialogue_ui(sf_surface *s, const sf_dlg *d, const sf_ui_layout *ui,
                              const sf_i18n *i18n, int mx, int my) {
-    if (!d->open) return;
+    if (!d->open || g_page == PAGE_TALK) return;
     int hover = dlg_walk(NULL, d, ui, i18n, mx, my, -1);
     dlg_walk(s, d, ui, i18n, mx, my, hover >= 0 ? hover : d->sel);
+}
+
+/* The page, and over the speaker's head on the top screen a balloon that only says who it is. */
+void draw_dlg_page(sf_surface *top, sf_surface *bottom, const sf_dlg *d, int mx, int my) {
+    if (!d->open) return;
+    const int hover = dlg_walk(NULL, d, NULL, NULL, mx, my, -1);
+    dlg_walk(bottom, d, NULL, NULL, mx, my, hover >= 0 ? hover : d->sel);
+    if (!d->anchored) return;
+    int x, y;
+    balloon_anchor(d, &x, &y);
+    sf_ui_rect p = { x * PANEL_TOP_W / 640 - 2, (y - d->lift - PANEL_TOP_Y) * 240 / 384 - 22, 18, 6 };
+    if (p.x < 10 || p.x > PANEL_TOP_W - 28 || p.y > 200) return;
+    if (p.y < 10) p.y = 10;
+    draw_balloon(top, d, &p, 1);
+    talk_put(top, p.x, p.y - 4, "...", 3, 0xFF000000u);
+}
+
+/* Every answer has a plate of its own on the screen, a finger's height, and a touch in its middle takes it. */
+int dlg_page_selftest(void) {
+    static sf_dlg d;
+    int fail = 0;
+    const int was = g_page;
+    g_page = PAGE_TALK;
+    d.open = 1;
+    for (int text = 0; text < 5; text++) /* the game's own: 4 lines over 4 answers, none over 8 */
+        for (d.nitems = 1; d.nitems <= (text ? 4 : 8); d.nitems++) {
+            d.text[0] = 0;
+            for (int i = 0; i < text; i++) strcat(d.text, "A line.\n");
+            for (int i = 0; i < d.nitems; i++) strcat(d.text, d.nitems == 2 ? "  ~YES~" : "  - ~Trade   ~\n");
+            for (int i = 0; i < d.nitems; i++) {
+                const sf_ui_rect r = talk_plate(&d, i, text);
+                fail += r.x < 0 || r.y < (text ? text * BALLOON_LINE_H + 26 : 0) || r.x + r.w > 320 || r.y + r.h > 240 || r.h < 24 ||
+                        dlg_walk(NULL, &d, NULL, NULL, r.x + r.w / 2, r.y + r.h / 2, -1) != i;
+            }
+        }
+    g_page = was;
+    return fail;
 }
 
 /* Character numbers: 0 = the player, 10000000 + object, 12000000 + NPC,

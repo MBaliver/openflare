@@ -15,6 +15,9 @@ static int in_box(int x, int y, int l, int r, int t, int b) {
 }
 
 int mode_dlg_tick(mode_dlg *d, int mx, int my, int click, unsigned keys, int lock, sf_audio *au) {
+#ifdef __3DS__
+    return MODE_SINGLE; /* net_none.c: nothing to choose */
+#endif
     if ((keys & MK_UP) && !lock && d->sel != 0) {
         d->sel--;
         sfx(au, 0x3a);

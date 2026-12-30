@@ -4,6 +4,7 @@
 #include "play_replay.h"
 #include "play_netpage.h"
 #include "play_net.h"
+#include "../3ds/pad.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -683,7 +684,9 @@ select_action play_select_run(SDL_Window *win, SDL_Renderer *ren, SDL_Texture *t
         audio_update_bgm(au);
 
         sf_surface s = { fb, sw, sh, sw };
-        render_select_frame(&s, st, items, 1, (int)lx, (int)ly);
+        page_title(g_pages && st->phase == SEL_PHASE_SEX ? PAGE_SEX : PAGE_NONE);
+        render_select_frame(&s, st, items, !g_page, (int)lx, (int)ly);
+        page_title_draw(&s, items);
         if (items && items->has_cursor) {
             if (lx >= 0 && ly >= 0 && lx < sw && ly < sh) SDL_HideCursor();
             else SDL_ShowCursor();
@@ -702,6 +705,7 @@ select_action play_select_run(SDL_Window *win, SDL_Renderer *ren, SDL_Texture *t
     }
 
     set_text_input(st, win, 0);
+    page_title(PAGE_NONE);
     select_action res = st->result;
     if (res == SELECT_ACT_CONFIRM && out_save && out_save_sz > 0)
         snprintf(out_save, out_save_sz, "%s", st->result_save);
@@ -726,7 +730,9 @@ int play_select_crop(const char *gamedir, const char *out_png, int sw, int sh) {
         return -1;
     }
     sf_surface s = { fb, sw, sh, sw };
+    page_title(g_pages ? PAGE_SEX : PAGE_NONE);
     render_select_frame(&s, st, NULL, 0, -1, -1);
+    page_title_draw(&s, NULL);
 
     SDL_Surface *surf = SDL_CreateSurfaceFrom(sw, sh, SDL_PIXELFORMAT_ARGB8888, fb, sw * 4);
     int ok = surf && SDL_SavePNG(surf, out_png);

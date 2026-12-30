@@ -3,6 +3,7 @@
 #include "play_replay.h"
 #include "play_netpage.h"
 #include "play_net.h"
+#include "../3ds/pad.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -988,6 +989,12 @@ static void render_title_frame(sf_surface *s, const title_state *st, const sf_it
     }
 }
 
+/* The screen's page on the 3DS. */
+static int title_page(const title_state *st) {
+    if (!g_pages || (st->screen == TS_MAIN && g_net_error > 0)) return PAGE_NONE;
+    return st->screen == TS_MAIN ? PAGE_TITLE : st->dialog == DLG_DELETE ? PAGE_DELETE : PAGE_SAVES;
+}
+
 static void handle_mouse_hover(title_state *st) {
     if (st->screen == TS_SAVES) return;
     if (st->fade_in > 0 || st->trans > 0 || g_net_error_ticks > 0) return;
@@ -1127,7 +1134,9 @@ title_action play_title_run(SDL_Window *win, SDL_Renderer *ren, SDL_Texture *tex
         audio_update_bgm(au);
 
         sf_surface s = { fb, sw, sh, sw };
-        render_title_frame(&s, st, items, 1, (int)lx, (int)ly);
+        page_title(title_page(st));
+        render_title_frame(&s, st, items, !g_page, (int)lx, (int)ly);
+        page_title_draw(&s, items);
         if (items && items->has_cursor) {
             if (lx >= 0 && ly >= 0 && lx < sw && ly < sh) SDL_HideCursor();
             else SDL_ShowCursor();
@@ -1145,6 +1154,7 @@ title_action play_title_run(SDL_Window *win, SDL_Renderer *ren, SDL_Texture *tex
         }
     }
 
+    page_title(PAGE_NONE);
     title_action res = st->result;
     if (res == TITLE_ACT_LOAD_SAVE && out_save && out_save_sz > 0)
         snprintf(out_save, out_save_sz, "%s", st->result_save);
@@ -1180,7 +1190,9 @@ int play_title_crop(const char *gamedir, int saves, int del_slot,
         g_net_error = atoi(getenv("OPENFLARE_TITLE_ERROR"));
         g_net_error_ticks = 150;
     }
+    page_title(title_page(st));
     render_title_frame(&s, st, NULL, 0, -1, -1);
+    page_title_draw(&s, NULL);
 
     SDL_Surface *surf = SDL_CreateSurfaceFrom(sw, sh, SDL_PIXELFORMAT_ARGB8888, fb, sw * 4);
     int ok = surf && SDL_SavePNG(surf, out_png);

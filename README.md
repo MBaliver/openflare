@@ -164,28 +164,32 @@ Copy your game's folder to `sdmc:/3ds/openflare/ShadowFlare`. Sound needs `sdmc:
 `sdmc:/3ds/openflare/log.txt`. An `args.txt` beside it is a command line for tests; `--first-model` in it gives a New model the
 clock, the memory and the caches of the first one.
 
-On the title's screens the D-pad (or the circle pad) chooses, A or START is Enter, B goes back.
+On the title's screens the bottom one has the buttons, the six games or the two characters to touch; or the D-pad (or the
+circle pad) chooses, A or START is Enter, B goes back. The system's keyboard asks for the name, and for how much gold to take
+off a pile. A game is always a single player's: there is no network yet.
 
 The top screen shows the world, with its names and messages. The bottom one is a panel made of the game's own art: the bar with
 HP and MP, the map around the player, experience, the windows' buttons, the eight spell slots with the plain attack, and the
 belt. A touch uses what it is on: the companion's gauge makes it fight or wait, the crossed swords are the increased power, the
-map opens the large one. The landmine has a button on the map while there are any.
+map opens the large one, which fills the screen while the game goes on: a finger drags it, *Centre* brings it back over the
+player, SELECT or its cross shuts it. The landmine has a button on the map while there are any.
 An open window has a page of its own there, made of the window's own pieces, whole and without scrolling: items, shops and
-storages, status, magic, special items, missions, the menu, its options and the gate's list. What an item, an element or a spell
+storages, status, magic, special items, missions, the menu, its options, the gate's list, the dyes, the card table and the help,
+which lists these buttons. What an item, an element or a spell
 is comes up on the top screen. A tap takes an item or puts it down, two taps wear, use, buy or sell it, a touch that rests only
 reads it, and it can be dragged; R and a tap is the right click. A shop's shelf and the items are two pages: the plate with the
 other's name, or L, turns them, and so does an item held on that plate. A spell is dragged to its quick slot.
-The help and what people say still show 320 x 240 of the window at its own size, or the whole picture at half size (L); what
-people say is broken into lines that fit there.
+What people say is there too, with a plate for each answer: a touch or the D-pad and A; the top screen marks who speaks. The
+story's full pictures go down the top screen by themselves (up on the circle pad goes back to their beginning).
 
 | | In the world | With a window open |
 |---|---|---|
-| Circle pad | walk | move the arrow over the page (the help: move over the window; the map: scroll it) |
-| A | act on the nearest thing: attack, talk, use, pick up; a click at the arrow once the C stick has moved it | click at the arrow |
+| Circle pad | walk | move the arrow over the page (a talk: choose the answer) |
+| A | act on the nearest thing: attack, talk, use, pick up; a click at the arrow once the C stick has moved it | click at the arrow (a talk: go on, take the answer) |
 | X | pick up the nearest item | |
 | Y | the chosen spell (or attack) at the nearest enemy, or at the arrow | right click at the arrow |
 | B | run / walk | back |
-| L | next spell | the other page (help, talk: magnifier on / off) |
+| L | next spell | the other page |
 | D-pad (R held) | belt 1 to 4 (5 to 8) | the same |
 | Touch (R held) | the panel | left (right) click there |
 | START (R held) | menu (help) | |

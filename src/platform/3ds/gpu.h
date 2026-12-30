@@ -24,7 +24,7 @@ void gpu_present(int view_x, int view_y, int view_w, int view_h, int world_only)
 /* The rectangle of the picture on the bottom screen, from the next gpu_present on. */
 void gpu_bottom(int x, int y, int w, int h);
 /* Or `n` pieces of the picture's interface there, over what SF_LAYER_PANEL has of it and under SF_LAYER_HAND; for the next gpu_present. */
-void gpu_pieces(const short (*pieces)[8], int n); /* x, y, w, h on the screen; x, y, w, h in the picture */
+void gpu_pieces(const short (*pieces)[8], int n, int whole); /* whole: of its world layer too; x, y, w, h on the screen; x, y, w, h in the picture */
 void gpu_get_stats(gpu_stats *out);
 
 #endif

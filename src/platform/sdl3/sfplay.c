@@ -321,7 +321,7 @@ typedef struct {
 static void prehud_draw(sf_surface *s, void *arg) {
     prehud_ctx *c = arg;
     game_map_reveal(c->game, c->px, c->py);
-    draw_automap(s, c->game, c->px, c->py);
+    if (!g_panel) draw_automap(s, c->game, c->px, c->py); /* the panel has it on the 3DS */
     g_win.mx = c->mx;
     g_win.my = c->my;
     g_win.mdown = (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON_LMASK) != 0;
@@ -458,7 +458,7 @@ int main(int argc, char **argv) {
     int crop_osf = 0, crop_alt = 0, crop_ctrl = 0, crop_sort = -1, crop_autogold = 0;
     int crop_pet = -1, test_pet = 0, test_stack = 0;
     int test_zoom = -9; /* --test-zoom N (with --crop): the camera zoom's level N against 1:1 */
-    int crop_tab = 0, crop_sim = 0, crop_sheet = 0, crop_menu = 0, crop_confirm = 0, crop_width = 0, crop_gate = 0;
+    int crop_tab = 0, crop_sim = 0, crop_sheet = 0, crop_menu = 0, crop_confirm = 0, crop_width = 0, crop_gate = 0, crop_dye = 0;
     int crop_magic = 0, crop_special = 0;
     int crop_missions = 0, crop_mission = -1, crop_help = -1, crop_staff = -1, crop_epilogue = 0, crop_text = 0;
     int crop_compass = 8;
@@ -485,7 +485,7 @@ int main(int argc, char **argv) {
         } else if (!strcmp(argv[i], "--crop-panel") && i + 1 < argc) { /* the 3DS's: over the world at (0, 0), all of the bottom screen at (0, 240) */
             crop_mode = g_panel = 1; crop_out = argv[++i];
         } else if (!strcmp(argv[i], "--crop-page") && i + 2 < argc) { /* with --crop-inv, --crop-shop, --crop-store: the 3DS's page; the finger at X Y of it */
-            crop_page = 1; crop_mx = atoi(argv[++i]); crop_my = atoi(argv[++i]);
+            crop_page = g_pages = 1; crop_mx = atoi(argv[++i]); crop_my = atoi(argv[++i]);
         } else if (!strcmp(argv[i], "--crop-flip")) { /* the bag's page, not the shelf's */
             crop_page = 2;
         } else if (!strcmp(argv[i], "--crop-vol") && i + 1 < argc) {
@@ -609,6 +609,8 @@ int main(int argc, char **argv) {
             new_sex = 0;
         } else if (!strcmp(argv[i], "--crop-cmd") && i + 1 < argc) {
             crop_cmd = argv[++i];
+        } else if (!strcmp(argv[i], "--crop-dye")) {
+            crop_dye = 1;
         } else if (!strcmp(argv[i], "--crop-store")) {
             crop_store = 1;
         } else if (!strcmp(argv[i], "--crop-pet") && i + 1 < argc) {
@@ -3042,8 +3044,11 @@ title_session:
             }
         }
         for (int k = 0; k < crop_tab; k++) bar_tab_tick(&game, menu_open); /* the bar's CLOSE tab, T ticks after a window opened */
+        if (crop_dye) dye_open(&game);
+        if (crop_map && g_panel) game_map_reveal(&game, px, py), game.map_open = 1;
         if (crop_page) {
-            const int over = crop_missions ? PAGE_MISSIONS : crop_osf ? PAGE_OPTIONS : crop_menu ? PAGE_MENU : crop_confirm ? PAGE_ASK : crop_gate ? PAGE_GATE : 0;
+            const int over = crop_missions ? PAGE_MISSIONS : crop_osf ? PAGE_OPTIONS : crop_menu ? PAGE_MENU : crop_confirm ? PAGE_ASK : crop_gate ? PAGE_GATE
+                           : dlg.open ? PAGE_TALK : game.card_on ? PAGE_CARD : crop_help >= 0 ? PAGE_HELP : g_win.dye ? PAGE_DYE : 0;
             if (crop_missions) { g_win.mis_sel = mission_state(&game, crop_mission) ? crop_mission : -1; }
             page_pick(&inv, 1, over);
             if (crop_page == 2) { page_flip(); page_pick(&inv, 1, over); }
@@ -3058,7 +3063,7 @@ title_session:
                      &au, &cfg.ui, &i18n, &dlg, chk, chi, crop_mx, crop_my, &game.partner);
         if (crop_alt) fprintf(stderr, "alt tags: %d drawn, under %d,%d: drop %d\n", g_atag_count(), crop_mx, crop_my,
                               alt_tag_at(crop_mx, crop_my));
-        if (crop_map) { /* the automap after revealing around the player */
+        if (crop_map && !g_panel) { /* the automap after revealing around the player */
             game_map_reveal(&game, px, py);
             game.map_open = 1;
             draw_automap(&s, &game, px, py);
@@ -3769,10 +3774,12 @@ title_session:
                 continue;
             }
             if (dead) {
+#ifndef __3DS__ /* B is ESC there: it must not end the game, which gets up by itself */
                 if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_ESCAPE) {
                     g_exit_cfg = 1;
                     goto done;
                 }
+#endif
                 continue;
             }
             if (g_win.dye && !dlg.open) { /* the dye window: ESC is Cancel, clicks above the bar */
@@ -4015,22 +4022,16 @@ title_session:
 #ifdef __3DS__
             { /* the pad's buttons act on what is nearest; with a window open they are the arrow's */
                 static int pad_wait;
-#define NO_WINDOW (!dead && !menu_open && !dlg.open && !inv.shop && !inv.held && !inv.open && !inv.special_open && \
+#define NO_WINDOW (!menu_open && !dlg.open && !inv.shop && !inv.held && !inv.open && !inv.special_open && \
                    !inv.sheet_open && !inv.magic_open && !inv.store_open && !inv.gprompt.open && !game.card_on && \
-                   !game.identify_pick && !game.map_open && !g_win.missions && !g_win.help && !g_win.dye && !g_win.warp && \
+                   !game.identify_pick && !g_win.missions && !g_win.help && !g_win.dye && !g_win.warp && \
                    !au.vol_open && game.vis_len < 0)
-                const int world_free = !warp_waiting && NO_WINDOW;
-                const int lw = inv.sheet_open || inv.magic_open || inv.store_open || inv.shop || game.map_open || g_win.missions || g_win.help;
+                const int world_free = !warp_waiting && !dead && NO_WINDOW; /* the map open too: it is the panel's */
+                const int lw = inv.sheet_open || inv.magic_open || inv.store_open || inv.shop || g_win.missions || g_win.help;
                 int vx = lw ? 0 : inv.open || inv.special_open ? 320 : 160, vy = lw || inv.open || inv.special_open ? 0 : 60;
-                if (game.map_open) vy = 90; /* the player's spot in the middle */
                 if (menu_open && confirm_mode != CONFIRM_NONE) vy = 100; /* the question in the menu's place */
-                if (dlg.open) {
-                    sf_ui_rect box;
-                    dlg_place(&dlg, &cfg.ui, &box);
-                    vx = box.x + box.w / 2 - 160;
-                    vy = box.y + box.h / 2 - 120;
-                }
-                const int act = pad_world(world_free, vx, vy, game.map_open);
+                if (game.vis_len >= 0) vx = -1; /* a full-screen picture: all of it */
+                const int act = pad_world(world_free, vx, vy);
                 if (pad_wait > 0) pad_wait--;
                 if (!act) pad_wait = 0;
                 else if (!pad_wait) {
@@ -4166,12 +4167,12 @@ title_session:
                     chain_took = 1;
                     continue;
                 }
-                if (game.map_open && button == SDL_BUTTON_RIGHT && mx < 320 && my < WIN_BOTTOM) {
+                if (game.map_open && !g_panel && button == SDL_BUTTON_RIGHT && mx < 320 && my < WIN_BOTTOM) {
                     game.map_open = 0; /* 0x44ad40: a right click in the map's half closes it */
                     chain_took = 1;
                     continue;
                 }
-                if (game.map_open && mx < 320 && my < 412) {
+                if (game.map_open && !g_panel && mx < 320 && my < 412) {
                     chain_took = 1;
                     continue;
                 }
@@ -4218,7 +4219,7 @@ title_session:
                 game.ptr_obj = pk == 3 ? world.sobjs[pi].mct_id : -1;
             }
             int over_ui = (items.has_hud && my >= SCREEN_H - HUD_H) ||
-                          ((inv.sheet_open || inv.magic_open || inv.store_open || game.map_open) && mx < 320 && my < 412) ||
+                          ((inv.sheet_open || inv.magic_open || inv.store_open || (game.map_open && !g_panel)) && mx < 320 && my < 412) ||
                           (inv.open && mx >= WIN_X && my < 412) ||
                           (inv.special_open && mx >= SCREEN_W - 320 && my < 412);
             const int in_world = !modal && !chain_took && !over_ui && !menu_open && !game.card_on && !dlg.open &&
@@ -4768,11 +4769,11 @@ title_session:
             game.map_tick++;
             if (game.map_open) {
                 if (++game.map_flash == 60) game.map_flash = 0; /* 0x40d4d0 counts as it draws */
-                game.map_sx += 16 * (keys_held(KA_MOVE_RIGHT) - keys_held(KA_MOVE_LEFT));
-                game.map_sy += 10 * (keys_held(KA_MOVE_DOWN) - keys_held(KA_MOVE_UP));
+                if (!g_panel) game.map_sx += 16 * (keys_held(KA_MOVE_RIGHT) - keys_held(KA_MOVE_LEFT));
+                if (!g_panel) game.map_sy += 10 * (keys_held(KA_MOVE_DOWN) - keys_held(KA_MOVE_UP));
             }
         }
-        if (!au.vol_open && !dlg.open && !dead && !game.map_open) {
+        if (!au.vol_open && !dlg.open && !dead && (!game.map_open || g_panel)) {
             sx_in = keys_held(KA_MOVE_RIGHT) - keys_held(KA_MOVE_LEFT); /* OpenFlare extra */
             sy_in = keys_held(KA_MOVE_DOWN) - keys_held(KA_MOVE_UP);
         }
@@ -5816,11 +5817,16 @@ title_session:
             g_under = OLD_PICS && SCREEN_W == 640 ? old_pic[old_cur] : NULL;
             g_alt_tags = OSF_X(alt_tags) && keys_held(KA_SHOW_DROPS);
 #ifdef __3DS__
+            if (inv.store_open && !inv.open) { inv.open = 1; inv.special_open = 0; } /* a storage alone has nothing to put in it: its other page */
             g_panel = NO_WINDOW;
-            page_pick(&inv, !dead && !dlg.open && !game.card_on && !g_win.help && !g_win.dye && !au.vol_open && game.vis_len < 0 &&
-                            (menu_open ? !g_kui.open && confirm_mode != CONFIRM_SAVING : g_win.missions || g_win.warp || !game.map_open),
+            page_pick(&inv, !g_panel && !au.vol_open && game.vis_len < 0 && !(menu_open && (g_kui.open || confirm_mode == CONFIRM_SAVING)),
                       menu_open ? osf_open ? PAGE_OPTIONS : confirm_mode != CONFIRM_NONE ? PAGE_ASK : PAGE_MENU
+                                : dlg.open ? PAGE_TALK : game.card_on ? PAGE_CARD : g_win.help ? PAGE_HELP : g_win.dye ? PAGE_DYE
                                 : g_win.warp ? PAGE_GATE : g_win.missions ? PAGE_MISSIONS : 0);
+            if (game.vis_len >= 0) { /* read from its top to its foot as it stays; the pad's up goes back */
+                const int down = game.vis_tick < game.vis_len ? game.vis_tick * 96 / (game.vis_len + 1) : 96;
+                pad_top(keys_held(KA_MOVE_UP) ? 0 : down);
+            }
 #endif
             render_frame(&s, &world, &items, &pl, &inv, dpx, dpy, pdraw_dir, pchart, pframe,
                          weapon_layer, php, pmax_hp, path, path_n, path_i, cam_x, cam_y,
@@ -5871,6 +5877,9 @@ title_session:
             game.vis_len = -1;
             game.endgame_pending = 0;
             fprintf(stderr, "finale: epilogue %d, then the credits\n", game.endgame_vis_id);
+#ifdef __3DS__
+            pad_away(); /* its pages are the whole picture */
+#endif
             endgame_action eg = play_endgame_run(win, ren, tex, fb, SCREEN_W, SCREEN_H,
                                                  gamedir, &game, &items, &au, &i18n, cfg.target_fps);
             if (eg == ENDGAME_RETURN_TITLE) return_to_title = 1;

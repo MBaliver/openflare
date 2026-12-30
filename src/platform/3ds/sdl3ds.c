@@ -142,13 +142,16 @@ static int g_world, g_act;
 static int g_title = 1, g_aimed;
 
 /* The bottom screen: the whole picture at half size, or a 320 x 240 piece of it as it is, for a window's small letters. */
-static struct { int close, x, y, from_x, from_y, map; } g_view;
+static struct { int close, x, y, from_x, from_y; } g_view;
+static int g_top_y = -1;
+void pad_top(int y) { g_top_y = y; }
+#define NO_ARROW (g_page >= PAGE_TALK)
 static int g_page_wait; /* ticks until the last click has been read and the mouse may go on */
 static int g_page_up;   /* its button, to be let go after the first of them */
 
-int pad_world(int world, int x, int y, int map) {
+int pad_world(int world, int x, int y) {
     if (g_page_wait > 0) g_page_wait--;
-    if (world) {
+    if (world || x < 0) {
         g_view.close = 0;
     } else if (g_world || abs(x - g_view.from_x) > 32 || abs(y - g_view.from_y) > 32) { /* another window: go there */
         g_view.close = 1;
@@ -157,14 +160,13 @@ int pad_world(int world, int x, int y, int map) {
     }
     g_view.from_x = x;
     g_view.from_y = y;
-    g_view.map = map;
     g_title = 0;
     if (world != g_world) g_aimed = 0; /* the arrow was for the windows, or for the world */
     g_world = world;
     return world && (!g_aimed || g_act == PAD_TAKE) ? g_act : 0;
 }
 
-void pad_away(void) { g_world = g_view.close = g_view.map = g_panel = g_page = 0; g_title = 1; }
+void pad_away(void) { g_world = g_view.close = g_panel = g_page = 0; g_title = 1; }
 
 int pad_aimed(void) { return g_aimed; }
 
@@ -214,7 +216,7 @@ static void page_scan(u32 held, u32 down, bool r) {
         g_page_y = t.py;
         if (!tap_.full && !tap_.drag && abs(t.px - tap_.x) + abs(t.py - tap_.y) > 8) {
             tap_.drag = true;
-            if (page_at(tap_.x, tap_.y, &mx, &my) == PAGE_AT_MOUSE && !g_page_wait) { /* pressed until the finger is lifted: a spell is dropped by that */
+            if (!NO_ARROW && page_at(tap_.x, tap_.y, &mx, &my) == PAGE_AT_MOUSE && !g_page_wait) { /* pressed until the finger is lifted: a spell is dropped by that */
                 page_click(mx, my, SDL_BUTTON_LEFT);
                 g_page_up = 0;
                 tap_.pressed = true;
@@ -225,7 +227,7 @@ static void page_scan(u32 held, u32 down, bool r) {
         else if (SDL_GetTicks() > tap_.over + 500) { page_flip(); tap_.over = ~0ull >> 1; }
     } else if (tap_.on) {
         tap_.on = false;
-        tap_.left = tap_.full || tap_.drag || SDL_GetTicks() - tap_.since < 450;
+        tap_.left = tap_.full || tap_.drag || NO_ARROW || SDL_GetTicks() - tap_.since < 450;
         if (!tap_.full && !tap_.drag) { g_page_x = tap_.x; g_page_y = tap_.y; }
     }
     if (g_page_up && g_page_wait < 2) { send_button(g_page_up, false); g_page_up = 0; }
@@ -241,10 +243,11 @@ static void page_scan(u32 held, u32 down, bool r) {
     }
     if (tap_.left) {
         tap_.left = false;
-        if (at == PAGE_AT_MOUSE && (!tap_.drag || g_page_hand)) page_click(mx, my, tap_.drag ? SDL_BUTTON_LEFT : tap_.button);
+        if (at == PAGE_AT_MOUSE && (!tap_.drag || g_page_hand || NO_ARROW)) page_click(mx, my, tap_.drag ? SDL_BUTTON_LEFT : tap_.button);
+        if (NO_ARROW) g_page_x = g_page_y = -1; /* the finger is gone: the D-pad's choice shows again */
         return;
     }
-    if (!(held & KEY_TOUCH)) {
+    if (!(held & KEY_TOUCH) && !NO_ARROW) {
         circlePosition c, c2 = { 0, 0 };
         hidCircleRead(&c);
         if (g_new) hidCstickRead(&c2);
@@ -282,10 +285,11 @@ static void scan(void) {
     hidScanInput();
     u32 held = hidKeysHeld(), down = hidKeysDown();
     const bool r = held & KEY_R;
-    const bool pan = g_view.close && !g_view.map && !g_page; /* the map scrolls by itself */
+    const bool pan = g_view.close && !g_page, choose = g_title || g_page == PAGE_TALK;
+    if (g_title && g_page_wait > 0) g_page_wait--; /* else pad_world does */
     for (size_t i = 0; i < sizeof WALK / sizeof *WALK; i++) {
-        const u32 pad = WALK[i].pad | (g_title ? WALK[i].menu : 0);
-        send_key(WALK[i].key, WALK[i].sc, !pan && !g_page && (held & pad) != 0);
+        const u32 pad = WALK[i].pad | (choose ? WALK[i].menu : 0);
+        send_key(WALK[i].key, WALK[i].sc, !pan && (!g_page || NO_ARROW) && (held & pad) != 0);
         if (down & pad) g_aimed = 0;
     }
     if (pan) {
@@ -296,12 +300,12 @@ static void scan(void) {
         g_view.x = g_view.x < 0 ? 0 : g_view.x > 320 ? 320 : g_view.x;
         g_view.y = g_view.y < 0 ? 0 : g_view.y > 240 ? 240 : g_view.y;
     }
-    if (g_title && down & (KEY_START | (g_aimed ? 0 : KEY_A))) tap(SDLK_RETURN);
+    if (choose && down & ((g_title ? KEY_START : 0) | (g_aimed ? 0 : KEY_A))) tap(SDLK_RETURN);
     for (size_t i = 0; i < sizeof TAPS / sizeof *TAPS && !g_title; i++) {
         SDL_Keycode k = r ? TAPS[i].with_r : TAPS[i].key;
         if (down & TAPS[i].pad && k) tap(k);
     }
-    if (!r && down & KEY_B) tap(g_world ? SDLK_R : SDLK_ESCAPE); /* run or walk; back */
+    if (!r && down & KEY_B && g_page != PAGE_TITLE) tap(g_world ? SDLK_R : SDLK_ESCAPE); /* run or walk; back */
     if (!r && down & KEY_L && g_page) page_flip();
     else if (!r && down & KEY_L && !g_world) g_view.close ^= 1;
     if (!r && down & KEY_L && g_world) { /* the next spell */
@@ -324,6 +328,9 @@ static void scan(void) {
         panel_key = (SDL_Keycode)panel_touch(t.px, t.py);
         if (panel_key) send_key(panel_key, SDL_GetScancodeFromKey(panel_key, NULL), true);
     }
+    static touchPosition was;
+    if (on_panel && held & KEY_TOUCH && !(down & KEY_TOUCH)) panel_drag(t.px - was.px, t.py - was.py);
+    was = t;
     if (on_panel && !(held & KEY_TOUCH)) {
         on_panel = false;
         panel_touch(-1, -1);
@@ -430,15 +437,18 @@ bool SDL_StartTextInput(SDL_Window *w) {
     if (g_text) return true;
     g_text = true;
     buf[0] = 0;
-    swkbdInit(&kb, SWKBD_TYPE_WESTERN, 2, 12);
+    /* a new character's name, or how much gold to take off a pile: typed over what the box has, and answered at once */
+    swkbdInit(&kb, g_title ? SWKBD_TYPE_WESTERN : SWKBD_TYPE_NUMPAD, 2, g_title ? 12 : 5);
     swkbdSetValidation(&kb, SWKBD_NOTEMPTY_NOTBLANK, 0, 0);
     if (swkbdInputText(&kb, buf, sizeof buf) == SWKBD_BUTTON_CONFIRM) {
+        for (int i = 0; i < 12; i++) tap(SDLK_BACKSPACE);
         SDL_Event ev;
         SDL_zero(ev);
         ev.type = SDL_EVENT_TEXT_INPUT;
         ev.text.text = buf;
         SDL_PushEvent(&ev);
-    }
+        tap(SDLK_RETURN);
+    } else tap(SDLK_ESCAPE);
     return true;
 }
 bool SDL_HasClipboardText(void) { return false; }
@@ -506,10 +516,11 @@ bool SDL_RenderPresent(SDL_Renderer *r) {
     /* the player stands at (320, 240): the top screen shows the 640 x 384 around it */
     int n;
     const page_tile *t = page_tiles(&n);
-    gpu_pieces((const short (*)[8])t, n);
+    gpu_pieces((const short (*)[8])t, n, g_page >= PAGE_TITLE);
     if (g_view.close) gpu_bottom(g_view.x, g_view.y, 320, 240);
     else gpu_bottom(0, 0, 640, 480);
-    gpu_present(0, 48, 640, 384, 1);
+    gpu_present(0, g_top_y < 0 ? 48 : g_top_y, 640, 384, g_top_y < 0);
+    g_top_y = -1;
     note_cost();
     sf_upd_trim();
     g_scanned = 0;
