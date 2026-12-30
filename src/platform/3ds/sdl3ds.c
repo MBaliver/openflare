@@ -123,11 +123,11 @@ static const struct { u32 pad; SDL_Keycode key, with_r; } TAPS[] = {
     { KEY_A, 0, SDLK_SPACE },             /* the companion fights or waits */
     { KEY_L, 0, SDLK_F9 },                /* the plain attack in place of a spell */
 };
-static const struct { u32 pad; SDL_Keycode key; SDL_Scancode sc; } WALK[] = {
-    { KEY_CPAD_UP, SDLK_UP, SDL_SCANCODE_UP },
-    { KEY_CPAD_DOWN, SDLK_DOWN, SDL_SCANCODE_DOWN },
-    { KEY_CPAD_LEFT, SDLK_LEFT, SDL_SCANCODE_LEFT },
-    { KEY_CPAD_RIGHT, SDLK_RIGHT, SDL_SCANCODE_RIGHT },
+static const struct { u32 pad, menu; SDL_Keycode key; SDL_Scancode sc; } WALK[] = { /* `menu`: on the title's screens too */
+    { KEY_CPAD_UP, KEY_DUP, SDLK_UP, SDL_SCANCODE_UP },
+    { KEY_CPAD_DOWN, KEY_DDOWN, SDLK_DOWN, SDL_SCANCODE_DOWN },
+    { KEY_CPAD_LEFT, KEY_DLEFT, SDLK_LEFT, SDL_SCANCODE_LEFT },
+    { KEY_CPAD_RIGHT, KEY_DRIGHT, SDLK_RIGHT, SDL_SCANCODE_RIGHT },
 };
 
 static void tap(SDL_Keycode k) {
@@ -138,6 +138,8 @@ static void tap(SDL_Keycode k) {
 
 /* The world takes the pad (pad.h): A acts on the nearest thing, X picks up, Y casts. Otherwise A is a click at the arrow. */
 static int g_world, g_act;
+/* The title's screens: the D-pad chooses and A is Enter, or a click once the C stick has moved the arrow. */
+static int g_title = 1, g_aimed;
 
 /* The bottom screen: the whole picture at half size, or a 320 x 240 piece of it as it is, for a window's small letters. */
 static struct { int close, x, y, from_x, from_y, map; } g_view;
@@ -153,11 +155,12 @@ int pad_world(int world, int x, int y, int map) {
     g_view.from_x = x;
     g_view.from_y = y;
     g_view.map = map;
+    g_title = 0;
     g_world = world;
     return world ? g_act : 0;
 }
 
-void pad_away(void) { g_world = g_view.close = g_view.map = 0; }
+void pad_away(void) { g_world = g_view.close = g_view.map = 0; g_title = 1; }
 
 void pad_click(int x, int y, int button) {
     send_motion((float)x, (float)y);
@@ -187,7 +190,11 @@ static void scan(void) {
     u32 held = hidKeysHeld(), down = hidKeysDown();
     const bool r = held & KEY_R;
     const bool pan = g_view.close && !g_view.map; /* the map scrolls by itself */
-    for (size_t i = 0; i < sizeof WALK / sizeof *WALK; i++) send_key(WALK[i].key, WALK[i].sc, !pan && (held & WALK[i].pad) != 0);
+    for (size_t i = 0; i < sizeof WALK / sizeof *WALK; i++) {
+        const u32 pad = WALK[i].pad | (g_title ? WALK[i].menu : 0);
+        send_key(WALK[i].key, WALK[i].sc, !pan && (held & pad) != 0);
+        if (down & pad) g_aimed = 0;
+    }
     if (pan) {
         circlePosition c;
         hidCircleRead(&c);
@@ -196,7 +203,8 @@ static void scan(void) {
         g_view.x = g_view.x < 0 ? 0 : g_view.x > 320 ? 320 : g_view.x;
         g_view.y = g_view.y < 0 ? 0 : g_view.y > 240 ? 240 : g_view.y;
     }
-    for (size_t i = 0; i < sizeof TAPS / sizeof *TAPS; i++) {
+    if (g_title && down & (KEY_START | (g_aimed ? 0 : KEY_A))) tap(SDLK_RETURN);
+    for (size_t i = 0; i < sizeof TAPS / sizeof *TAPS && !g_title; i++) {
         SDL_Keycode k = r ? TAPS[i].with_r : TAPS[i].key;
         if (down & TAPS[i].pad && k) tap(k);
     }
@@ -232,13 +240,14 @@ static void scan(void) {
         hidCstickRead(&c);
         if (abs(c.dx) > 20 || abs(c.dy) > 20) {
             float x = g_mx + (float)c.dx / 12.0f, y = g_my - (float)c.dy / 12.0f;
+            g_aimed = 1;
             send_motion(x < 0 ? 0 : x > 639 ? 639 : x, y < 0 ? 0 : y > 479 ? 479 : y);
         }
     }
     static u32 spent; /* a button held since the world had it does not click in the window it opened */
     spent = g_world ? held : spent & held;
     if (!g_world) {
-        send_button(SDL_BUTTON_LEFT, !r && (held & ~spent & KEY_A) != 0);
+        send_button(SDL_BUTTON_LEFT, !r && (!g_title || g_aimed) && (held & ~spent & KEY_A) != 0);
         send_button(SDL_BUTTON_RIGHT, !r && (held & ~spent & KEY_Y) != 0);
     }
 }

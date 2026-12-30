@@ -147,8 +147,9 @@ owners; this project is not affiliated with them.
 ## 3DS (in development)
 
 The game itself runs: the same source as on the PC, over a small stand-in for SDL (`src/platform/3ds/sdl3ds.c`), drawn by the GPU
-(`gpu.c`), with the pictures read from the card as they are needed. The target is the first model (268 MHz, 64 MB); a New one
-gets a faster clock and larger caches.
+(`gpu.c`), with the pictures unpacked as they are needed. The target is the first model (268 MHz, 64 MB); a New one gets a faster clock
+and keeps all of a map's files in memory. Measured on a New 2DS XL, in a field of 125 enemies: 59 pictures a second; at the
+first model's clock and memory 24 to 30, with pauses of 30 to 90 ms while a new animation is read from the card.
 
 Needs devkitPro with `3ds-dev`, and the SDL3 headers of the PC:
 
@@ -161,6 +162,8 @@ TOOLS_3DS=DIR sh tools/3ds-cia.sh       # openflare.cia, with makerom and banner
 Copy your game's folder to `sdmc:/3ds/openflare/ShadowFlare`. Sound needs `sdmc:/3ds/dspfirm.cdc`. What a picture costs goes to
 `sdmc:/3ds/openflare/log.txt`. An `args.txt` beside it is a command line for tests; `--first-model` in it gives a New model the
 clock, the memory and the caches of the first one.
+
+On the title's screens the D-pad (or the circle pad) chooses, A or START is Enter, B goes back.
 
 The top screen shows the world. The bottom one shows the whole picture at half size, or, with a window open, 320 x 240 of it at its own size.
 
