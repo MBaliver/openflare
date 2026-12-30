@@ -31,6 +31,7 @@ typedef struct {
     int made;
     uint32_t gen;        /* a piece is good while its page's generation is the one it was put in */
     uint32_t used;       /* the picture that used it last */
+    int drawn;           /* what that picture drew from it */
     shelf shelves[MAX_SHELVES];
     int nshelves, bottom;
     int dirty0, dirty1;  /* rows of tiles written since the last flush */
@@ -44,7 +45,7 @@ typedef struct {
 } piece;
 
 static page g_page[MAX_PAGES];
-static int g_max_pages, g_npages;
+static int g_max_pages, g_npages, g_full;
 static piece g_piece[SLOTS];
 static uint32_t g_gen = 1, g_picture = 1;
 
@@ -130,10 +131,31 @@ static int place(int w, int h, int *x, int *y) {
     int old = -1;
     for (int i = 0; i < g_npages; i++) /* never one this picture has drawn from */
         if (g_page[i].used != g_picture && (old < 0 || g_page[i].used < g_page[old].used)) old = i;
-    if (old < 0) return -1;
+    if (old < 0) { g_full = 1; return -1; }
     page_clear(&g_page[old]);
     g_stats.evictions++;
     return page_place(&g_page[old], w, h, x, y) ? old : -1;
+}
+
+static void page_use(int n) {
+    page *p = &g_page[n];
+    if (p->used != g_picture) p->drawn = 0;
+    p->used = g_picture;
+    p->drawn++;
+    g_cur_page = n;
+}
+
+/* Before a picture: when the last one drew from every page and none has room left, no page could be emptied for a new piece
+ * and it would not be drawn. The page that gave the least is emptied; what is still needed of it goes together again. */
+static void page_spare(void) {
+    int least = 0;
+    for (int i = 0; i < g_npages; i++) {
+        if (!g_full && (g_npages < g_max_pages || g_page[i].used != g_picture || PAGE - g_page[i].bottom >= PAGE / 4)) return;
+        if (g_page[i].drawn < g_page[least].drawn) least = i;
+    }
+    g_full = 0;
+    page_clear(&g_page[least]);
+    g_stats.evictions++;
 }
 
 /* The part's pixels in the page, with a border one pixel wide that repeats its edge (clear for a keyed part's clear
@@ -237,11 +259,12 @@ static void picture_open(void) {
     g_open_picture = 1;
     g_stats.wait = 0;
     g_opened = svcGetSystemTick();
+    page_spare();
     g_picture++;
     g_vcur ^= 1;
     g_nverts = g_nbatch = 0;
     g_shade[0].used = g_shade[1].used = 0;
-    g_stats.quads = g_stats.batches = g_stats.uploads = g_stats.dropped = 0;
+    g_stats.quads = g_stats.batches = g_stats.uploads = 0;
 }
 
 /* The batch the next quad goes to; NULL = the picture is full. */
@@ -292,8 +315,7 @@ static void be_quad(const sf_box *clip, const sf_quad *q) {
     picture_open();
     piece *e = find(q, 0);
     if (!e) { g_stats.dropped++; return; }
-    g_page[e->page].used = g_picture;
-    g_cur_page = e->page;
+    page_use(e->page);
 
     /* A strength up to 1000 darkens (c * t), above it goes towards white (c + (255 - c) * d): both are c * k + plus,
      * here with the opacity multiplied in (the blend is source + screen * (1 - opacity)).
@@ -329,7 +351,7 @@ static void be_fill(const sf_box *clip, int x, int y, int w, int h, uint32_t arg
     uint8_t k[4];
     picture_open();
     colour(argb, alpha, k);
-    g_page[g_cur_page].used = g_picture;
+    page_use(g_cur_page);
     put(clip, &g_page[g_cur_page].tex, BLEND_OVER, 0, k, x, y, w, h, WHITE / 2, WHITE / 2, 0, 0);
 }
 
@@ -339,8 +361,7 @@ static void be_glyph(const sf_box *clip, const sf_part *sheet, int sx, int sy, i
     picture_open();
     piece *e = find(&q, 1);
     if (!e) { g_stats.dropped++; return; }
-    g_page[e->page].used = g_picture;
-    g_cur_page = e->page;
+    page_use(e->page);
     colour(argb, alpha, k);
     put(clip, &g_page[e->page].tex, BLEND_OVER, 0, k, x, y, w, h, e->x + sx, e->y + sy, w, h);
 }
@@ -368,8 +389,7 @@ static void be_image(const sf_box *clip, const uint32_t *px, int w, int h, int x
         g_stats.uploads++;
         *e = (piece){ (const void *)px, KEY_IMAGE | (sum & (KEY_IMAGE - 1)), g_page[n].gen, (uint16_t)n, (uint16_t)(tx + 1), (uint16_t)(ty + 1) };
     }
-    g_page[e->page].used = g_picture;
-    g_cur_page = e->page;
+    page_use(e->page);
     for (int i = 0; i < 4; i++) k[i] = (uint8_t)(white[i] * alpha / 1000);
     put(clip, &g_page[e->page].tex, BLEND_OVER, 0, k, x, y, w, h, e->x, e->y, w, h);
 }

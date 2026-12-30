@@ -641,7 +641,7 @@ int SDL_RunApp(int argc, char **argv, int (*fn)(int, char **), void *reserved) {
     if (!g_new && envGetHeapSize() > 41 * MB && (g_spare = malloc(envGetHeapSize() - 41 * MB))) g_spare_size = envGetHeapSize() - 41 * MB;
     /* the first model gives the program 64 MB in all; where there is more, more of what has been read is kept */
     sf_upd_stream(envGetHeapSize() - g_spare_size > 64 * MB ? 16 * MB : 4 * MB);
-    if (gpu_init(g_new ? 8 : 4, 1)) {
+    if (gpu_init(8, 1)) {
         SDL_ShowSimpleMessageBox(0, "OpenFlare", "The GPU could not be set up.", NULL);
         gfxExit();
         return 1;

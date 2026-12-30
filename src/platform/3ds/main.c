@@ -148,7 +148,7 @@ int main(void) {
     consoleInit(GFX_BOTTOM, NULL);
     /* the first model's application memory is 64 MB in all; a New one keeps more of what it has read */
     sf_upd_stream(is_new ? 16 * 1024 * 1024 : 4 * 1024 * 1024);
-    if (gpu_init(is_new ? 8 : 4, 0)) {
+    if (gpu_init(8, 0)) {
         printf("The GPU could not be set up.\n\nSTART: quit\n");
         while (aptMainLoop() && !(hidScanInput(), hidKeysDown() & KEY_START)) gspWaitForVBlank();
         gfxExit();

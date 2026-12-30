@@ -6,7 +6,7 @@
 typedef struct {
     int quads, batches;     /* of the last picture */
     int uploads;            /* parts turned into texture pieces in it */
-    int dropped;            /* quads it had no room for */
+    int dropped;            /* quads there was no room for, since the start */
     int pages, evictions;   /* pages in memory; pages emptied since the start */
     unsigned long long busy, wait; /* ticks from its first quad to the hand-over, without and only the wait for the GPU */
 } gpu_stats;
