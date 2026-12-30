@@ -27,7 +27,7 @@ AccessControlInfo:
    - DirectSdmc
 
   MemoryType                    : Application
-  SystemMode                    : 64MB
+  SystemMode                    : 80MB
   IdealProcessor                : 0
   AffinityMask                  : 3
   Priority                      : 16

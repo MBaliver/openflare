@@ -147,9 +147,9 @@ owners; this project is not affiliated with them.
 ## 3DS (in development)
 
 The game itself runs: the same source as on the PC, over a small stand-in for SDL (`src/platform/3ds/sdl3ds.c`), drawn by the GPU
-(`gpu.c`), with the pictures unpacked as they are needed. The target is the first model (268 MHz, 64 MB); a New one gets a faster clock
+(`gpu.c`), with the pictures unpacked as they are needed. The target is the first model (268 MHz, 80 MB asked of the system); a New one gets a faster clock
 and keeps all of a map's files in memory. Measured on a New 2DS XL, in a field of 125 enemies: 59 pictures a second; at the
-first model's clock and memory 24 to 30, with pauses of 30 to 90 ms while a new animation is read from the card.
+first model's clock and memory 28 to 30, the worst ones 15 to 37 ms of drawing while a new animation is read from the card.
 
 Needs devkitPro with `3ds-dev`, and the SDL3 headers of the PC:
 

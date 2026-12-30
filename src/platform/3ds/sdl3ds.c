@@ -646,11 +646,11 @@ int SDL_RunApp(int argc, char **argv, int (*fn)(int, char **), void *reserved) {
         av[n++] = GAMEDIR;
     }
     osSetSpeedupEnable(g_new);
-    /* 41 MB: its 64 less the linear memory and the program */
-    if (!g_new && envGetHeapSize() > 41 * MB && (g_spare = malloc(envGetHeapSize() - 41 * MB))) g_spare_size = envGetHeapSize() - 41 * MB;
-    /* the first model gives the program 64 MB in all; where there is more, more of what has been read is kept */
-    const int much = envGetHeapSize() - g_spare_size > 64 * MB;
-    sf_upd_stream(much ? 16 * MB : 3 * MB, much ? 48 * MB : 4 * MB); /* a map's files are 21 to 33 MB */
+    /* 57 MB: its 80 (app.rsf) less the linear memory and the program */
+    if (!g_new && envGetHeapSize() > 57 * MB && (g_spare = malloc(envGetHeapSize() - 57 * MB))) g_spare_size = envGetHeapSize() - 57 * MB;
+    /* The game itself took up to 39 MB; a map's files are 21 to 33, the player's alone 11. */
+    const long heap = (long)(envGetHeapSize() - g_spare_size), keep = heap - 45 * MB;
+    sf_upd_stream(heap > 64 * MB ? 16 * MB : 3 * MB, keep < 2 * MB ? 2 * MB : keep > 48 * MB ? 48 * MB : keep);
     if (gpu_init(8, 1)) {
         SDL_ShowSimpleMessageBox(0, "OpenFlare", "The GPU could not be set up.", NULL);
         gfxExit();
