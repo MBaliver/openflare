@@ -8334,6 +8334,10 @@ void game_levelup_msg(sf_game *g, const sf_pstat *old) {
 void draw_levelup_msg(sf_surface *s, const sf_game *g) {
     if (!g || g->lvmsg_ticks <= 0 || g->lvmsg[0] == 0) return;
     int ox = (SCREEN_W - 640) / 2, x = ox + g->lvmsg_x, y = g->lvmsg_y, w = g->lvmsg_w, h = g->lvmsg_h;
+    if (s->w < 640 && w < s->w && h < s->h) { /* the 3DS's top screen: from its middle to its corner as well */
+        x = g->lvmsg_x * (s->w - w) / (640 - w);
+        y = g->lvmsg_y * (s->h - h) / (416 - h);
+    }
     /* the four lines first, the box's fill over them (their right and bottom ones lie on its last column and row) */
     for (int i = 0; i <= w; i++) {
         blend_px(s, x - 1 + i, y - 1, 0xFFFFFFu, 500);

@@ -7,4 +7,10 @@ enum { PAD_ACT = 1, PAD_TAKE, PAD_CAST };
 int pad_world(int world, int x, int y, int map);
 void pad_away(void); /* no world: the title's screens */
 void pad_click(int x, int y, int button);
+int pad_aimed(void); /* the C stick moved the arrow since the player last walked: A and Y are clicks where it is */
+
+/* The bottom screen's game panel (play_ui.c). g_panel: the next picture has it, and touches are its own. */
+enum { PANEL_TOP_W = 400, PANEL_TOP_Y = 48 }; /* the top screen: 640 x 384 of the picture, from that row on, on 400 x 240 */
+extern int g_panel;
+int panel_touch(int x, int y); /* the key of what is at that point of the bottom screen, 0 = nothing; it looks pressed until (-1, -1) */
 #endif

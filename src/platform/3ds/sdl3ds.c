@@ -1,6 +1,6 @@
 /* The little of SDL3 that the game (src/platform/sdl3) uses, on libctru: the same game source runs on both.
- * The "window" is the game's 640 x 480 picture; the touch screen shows all of it at half size, so a touch at (x, y) is
- * the mouse at (2x, 2y). Drawing does not come through here (gpu.c); presenting does. */
+ * The "window" is the game's 640 x 480 picture. The touch screen shows the game's panel, whose touches are keys, or all of the
+ * picture at half size (a touch at (x, y) is the mouse at (2x, 2y)), or a window's part of it at its own size. Drawing does not come through here (gpu.c); presenting does. */
 #include <3ds.h>
 #include <citro3d.h>
 #include <malloc.h>
@@ -156,13 +156,17 @@ int pad_world(int world, int x, int y, int map) {
     g_view.from_y = y;
     g_view.map = map;
     g_title = 0;
+    if (world != g_world) g_aimed = 0; /* the arrow was for the windows, or for the world */
     g_world = world;
-    return world ? g_act : 0;
+    return world && (!g_aimed || g_act == PAD_TAKE) ? g_act : 0;
 }
 
-void pad_away(void) { g_world = g_view.close = g_view.map = 0; g_title = 1; }
+void pad_away(void) { g_world = g_view.close = g_view.map = g_panel = 0; g_title = 1; }
+
+int pad_aimed(void) { return g_aimed; }
 
 void pad_click(int x, int y, int button) {
+    g_aimed = 0;
     send_motion((float)x, (float)y);
     send_button(button, true);
     send_button(button, false);
@@ -221,9 +225,21 @@ static void scan(void) {
         SDL_PushEvent(&ev);
     }
     g_act = r ? 0 : held & KEY_A ? PAD_ACT : held & KEY_X ? PAD_TAKE : held & KEY_Y ? PAD_CAST : 0;
-    if (held & KEY_TOUCH) {
-        touchPosition t;
-        hidTouchRead(&t);
+    static bool on_panel; /* the finger came down on the panel: it is no mouse until it is lifted */
+    static SDL_Keycode panel_key;
+    touchPosition t;
+    hidTouchRead(&t);
+    if (down & KEY_TOUCH && g_panel) {
+        on_panel = true;
+        panel_key = (SDL_Keycode)panel_touch(t.px, t.py);
+        if (panel_key) send_key(panel_key, SDL_GetScancodeFromKey(panel_key, NULL), true);
+    }
+    if (on_panel && !(held & KEY_TOUCH)) {
+        on_panel = false;
+        panel_touch(-1, -1);
+        if (panel_key) send_key(panel_key, SDL_GetScancodeFromKey(panel_key, NULL), false);
+    }
+    if (held & KEY_TOUCH && !on_panel) {
         if (g_view.close) send_motion((float)(g_view.x + t.px), (float)(g_view.y + t.py));
         else send_motion((float)t.px * 2.0f, (float)t.py * 2.0f);
         if (!touch_btn) touch_btn = r ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
@@ -241,15 +257,15 @@ static void scan(void) {
         if (abs(c.dx) > 20 || abs(c.dy) > 20) {
             float x = g_mx + (float)c.dx / 12.0f, y = g_my - (float)c.dy / 12.0f;
             g_aimed = 1;
-            send_motion(x < 0 ? 0 : x > 639 ? 639 : x, y < 0 ? 0 : y > 479 ? 479 : y);
+            const float y0 = g_panel ? 48 : 0, y1 = g_panel ? 431 : 479; /* what a screen shows of the picture */
+            send_motion(x < 0 ? 0 : x > 639 ? 639 : x, y < y0 ? y0 : y > y1 ? y1 : y);
         }
     }
     static u32 spent; /* a button held since the world had it does not click in the window it opened */
-    spent = g_world ? held : spent & held;
-    if (!g_world) {
-        send_button(SDL_BUTTON_LEFT, !r && (!g_title || g_aimed) && (held & ~spent & KEY_A) != 0);
-        send_button(SDL_BUTTON_RIGHT, !r && (held & ~spent & KEY_Y) != 0);
-    }
+    const bool arrow = !r && (g_world || g_title ? g_aimed : 1);
+    spent = g_world && !g_aimed ? held : spent & held;
+    send_button(SDL_BUTTON_LEFT, arrow && (held & ~spent & KEY_A) != 0);
+    send_button(SDL_BUTTON_RIGHT, arrow && (held & ~spent & KEY_Y) != 0);
 }
 
 void SDL_PumpEvents(void) { scan(); }

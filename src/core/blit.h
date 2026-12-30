@@ -48,7 +48,9 @@ typedef struct {
     void (*layer)(int layer); /* SF_LAYER_*: what is drawn from now on belongs to */
     void (*read)(uint32_t *out, int x, int y, int w, int h); /* the world's pixels so far, at most 400 x 240 */
 } sf_backend;
-enum { SF_LAYER_WORLD = 0, SF_LAYER_UI = 1 };
+/* SF_LAYER_PANEL is for a second screen: (0, 0) 400 x 240 goes over the world on the first one at its own size, (0, 240)
+ * 320 x 240 is all of the second one. A picture without it shows the world and the interface there. */
+enum { SF_LAYER_WORLD = 0, SF_LAYER_UI = 1, SF_LAYER_PANEL = 2 };
 void sf_blit_backend(const sf_backend *b); /* NULL = paint (the default) */
 void sf_blit_screen(const uint32_t *px, int w, int h);
 

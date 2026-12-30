@@ -149,7 +149,8 @@ owners; this project is not affiliated with them.
 The game itself runs: the same source as on the PC, over a small stand-in for SDL (`src/platform/3ds/sdl3ds.c`), drawn by the GPU
 (`gpu.c`), with the pictures unpacked as they are needed. The target is the first model (268 MHz, 80 MB asked of the system); a New one gets a faster clock
 and keeps all of a map's files in memory. Measured on a New 2DS XL, in a field of 125 enemies: 59 pictures a second; at the
-first model's clock and memory 28 to 30, the worst ones 15 to 37 ms of drawing while a new animation is read from the card.
+first model's clock and memory 28 to 30, 10 to 15 ms of drawing each, the worst ones 11 to 50 while a new animation is read
+from the card.
 
 Needs devkitPro with `3ds-dev`, and the SDL3 headers of the PC:
 
@@ -165,21 +166,24 @@ clock, the memory and the caches of the first one.
 
 On the title's screens the D-pad (or the circle pad) chooses, A or START is Enter, B goes back.
 
-The top screen shows the world. The bottom one shows the whole picture at half size, or, with a window open, 320 x 240 of it at its own size.
+The top screen shows the world, with its names and messages. The bottom one is the game's panel: HP, MP and experience, the map
+around the player, the windows' buttons, the companion, the eight spell slots with the plain attack, and the belt. A touch uses
+what it is on; on the map it opens the large one. Increased power and the landmine have a button there when they can be used.
+With a window open the bottom screen shows 320 x 240 of it at its own size, or the whole picture at half size (L).
 
 | | In the world | With a window open |
 |---|---|---|
 | Circle pad | walk | move over the window (the map: scroll it) |
-| A | act on the nearest thing: attack, talk, use, pick up | click at the arrow |
+| A | act on the nearest thing: attack, talk, use, pick up; a click at the arrow once the C stick has moved it | click at the arrow |
 | X | pick up the nearest item | |
-| Y | the chosen spell (or attack) at the nearest enemy | right click at the arrow |
+| Y | the chosen spell (or attack) at the nearest enemy, or at the arrow | right click at the arrow |
 | B | run / walk | back |
 | L | next spell | magnifier on / off |
 | D-pad (R held) | belt 1 to 4 (5 to 8) | the same |
-| Touch (R held) | left (right) click there | the same |
+| Touch (R held) | the panel | left (right) click there |
 | START (R held) | menu (help) | |
 | SELECT (R held) | map (missions) | |
 | R + X, Y, B | items, magic, status | |
 | R + A, L | companion active / inactive, plain attack | |
 | ZL, ZR (R held) | items, status (special items, magic) | |
-| C stick | move the arrow | the same |
+| C stick | show and move the arrow, until the player walks | move the arrow |

@@ -470,17 +470,18 @@ static void state(const batch *b, const batch *was) {
     if (!was || b->plus != was->plus) C3D_TexEnvColor(C3D_GetTexEnv(1), b->plus);
 }
 
-/* The picture's rectangle (x, y, w, h) over a whole screen; layers up to `top_layer`. */
-static void show(C3D_RenderTarget *to, float x, float y, float w, float h, int top_layer) {
+/* The picture's rectangle (x, y, w, h) over a whole screen, the layers `from`..`last` of it; `fresh` clears the screen
+ * first. */
+static void show(C3D_RenderTarget *to, float x, float y, float w, float h, int from, int last, int fresh) {
     C3D_Mtx m;
     const batch *was = NULL;
-    C3D_RenderTargetClear(to, C3D_CLEAR_ALL, 0x000000FF, 0);
+    if (fresh) C3D_RenderTargetClear(to, C3D_CLEAR_ALL, 0x000000FF, 0);
     C3D_FrameDrawOn(to);
     Mtx_OrthoTilt(&m, x, x + w, y + h, y, 0.0f, 1.0f, true);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, g_uproj, &m);
     for (int i = 0; i < g_nbatch; i++) {
         const batch *b = &g_batch[i];
-        if (b->layer > top_layer || !b->count) continue;
+        if (b->layer < from || b->layer > last || !b->count) continue;
         state(b, was);
         C3D_DrawArrays(GPU_TRIANGLES, b->start, b->count);
         g_stats.batches++;
@@ -519,7 +520,7 @@ static void be_read(uint32_t *out, int x, int y, int w, int h) {
     picture_open();
     gpu_wait();
     ready();
-    show(to, (float)x, (float)y, 400.0f, 240.0f, SF_LAYER_WORLD);
+    show(to, (float)x, (float)y, 400.0f, 240.0f, SF_LAYER_WORLD, SF_LAYER_WORLD, 1);
     C3D_FrameEnd(0);
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
     const uint32_t *px = to->frameBuf.colorBuf; /* RGBA in tiles, turned as the screen is */
@@ -540,8 +541,12 @@ void gpu_present(int view_x, int view_y, int view_w, int view_h, int world_seen)
     picture_open();
     gpu_wait();
     ready();
-    show(g_top, (float)view_x, (float)view_y, (float)view_w, (float)view_h, world_seen ? SF_LAYER_WORLD : SF_LAYER_UI);
-    if (g_bottom) show(g_bottom, g_bot[0], g_bot[1], g_bot[2], g_bot[3], SF_LAYER_UI);
+    int panel = 0;
+    for (int i = 0; i < g_nbatch; i++) panel |= g_batch[i].layer == SF_LAYER_PANEL;
+    show(g_top, (float)view_x, (float)view_y, (float)view_w, (float)view_h, SF_LAYER_WORLD, world_seen ? SF_LAYER_WORLD : SF_LAYER_UI, 1);
+    if (panel) show(g_top, 0.0f, 0.0f, 400.0f, 240.0f, SF_LAYER_PANEL, SF_LAYER_PANEL, 0);
+    if (g_bottom && panel) show(g_bottom, 0.0f, 240.0f, 320.0f, 240.0f, SF_LAYER_PANEL, SF_LAYER_PANEL, 1);
+    else if (g_bottom) show(g_bottom, g_bot[0], g_bot[1], g_bot[2], g_bot[3], SF_LAYER_WORLD, SF_LAYER_UI, 1);
     C3D_FrameEnd(0);
     g_open_picture = g_waited = 0;
     g_stats.busy = svcGetSystemTick() - g_opened - g_stats.wait;

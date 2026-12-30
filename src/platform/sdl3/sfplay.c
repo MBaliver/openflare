@@ -124,9 +124,9 @@
 #include "play_replay.h"
 #include "play_endgame.h"
 #include "play_gamedir.h"
+#include "../3ds/pad.h"
 #ifdef __3DS__
 #include "gpu.h"
-#include "pad.h"
 #endif
 
 int SCREEN_W = 640;
@@ -482,6 +482,8 @@ int main(int argc, char **argv) {
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--crop") && i + 1 < argc) {
             crop_mode = 1; crop_out = argv[++i];
+        } else if (!strcmp(argv[i], "--crop-panel") && i + 1 < argc) { /* the 3DS's: over the world at (0, 0), all of the bottom screen at (0, 240) */
+            crop_mode = g_panel = 1; crop_out = argv[++i];
         } else if (!strcmp(argv[i], "--crop-vol") && i + 1 < argc) {
             crop_mode = 1; crop_vol = 1; crop_out = argv[++i];
         } else if (!strcmp(argv[i], "--crop-inv") && i + 1 < argc) {
@@ -3999,12 +4001,14 @@ title_session:
 #ifdef __3DS__
             { /* the pad's buttons act on what is nearest; with a window open they are the arrow's */
                 static int pad_wait;
-                const int world_free = !warp_waiting && !dead && !menu_open && !dlg.open && !inv.shop && !inv.held && !inv.open &&
-                                       !inv.special_open && !inv.sheet_open && !inv.magic_open && !inv.store_open &&
-                                       !inv.gprompt.open && !game.card_on && !game.identify_pick && !game.map_open &&
-                                       !g_win.missions && !g_win.help && !g_win.dye && !g_win.warp && !au.vol_open && game.vis_len < 0;
-                const int lw = inv.sheet_open || inv.magic_open || inv.store_open || inv.shop || game.map_open;
+#define NO_WINDOW (!dead && !menu_open && !dlg.open && !inv.shop && !inv.held && !inv.open && !inv.special_open && \
+                   !inv.sheet_open && !inv.magic_open && !inv.store_open && !inv.gprompt.open && !game.card_on && \
+                   !game.identify_pick && !game.map_open && !g_win.missions && !g_win.help && !g_win.dye && !g_win.warp && \
+                   !au.vol_open && game.vis_len < 0)
+                const int world_free = !warp_waiting && NO_WINDOW;
+                const int lw = inv.sheet_open || inv.magic_open || inv.store_open || inv.shop || game.map_open || g_win.missions || g_win.help;
                 int vx = lw ? 0 : inv.open || inv.special_open ? 320 : 160, vy = lw || inv.open || inv.special_open ? 0 : 60;
+                if (game.map_open) vy = 90; /* the player's spot in the middle */
                 if (menu_open && confirm_mode != CONFIRM_NONE) vy = 100; /* the question in the menu's place */
                 if (dlg.open) {
                     sf_ui_rect box;
@@ -5797,6 +5801,9 @@ title_session:
             }
             g_under = OLD_PICS && SCREEN_W == 640 ? old_pic[old_cur] : NULL;
             g_alt_tags = OSF_X(alt_tags) && keys_held(KA_SHOW_DROPS);
+#ifdef __3DS__
+            g_panel = NO_WINDOW;
+#endif
             render_frame(&s, &world, &items, &pl, &inv, dpx, dpy, pdraw_dir, pchart, pframe,
                          weapon_layer, php, pmax_hp, path, path_n, path_i, cam_x, cam_y,
                          show_objs, show_judge, elapsed, &au, &cfg.ui, &i18n, &dlg,
@@ -5817,8 +5824,11 @@ title_session:
             /* The engine's only word on saving is "Now saving the data" while
              * it writes on the way out: bare text over its shadow, centred at
              * y 170 in (128, 128, 224). Ours goes there; red is OpenFlare's own. */
-            win_text(&s, (SCREEN_W - text_px_width(msg)) / 2, 170, msg,
+            sf_surface on = g_panel ? (sf_surface){ fb, PANEL_TOP_W, 240, SCREEN_W } : s;
+            if (g_panel) sf_blit_layer(SF_LAYER_PANEL);
+            win_text(&on, (on.w - text_px_width(msg)) / 2, g_panel ? 76 : 170, msg,
                      saved_ok ? 0xFF8080E0u : 0xFFE05050u);
+            sf_blit_layer(SF_LAYER_UI);
         }
         if (game.endgame_pending && !dlg.open) {
             /* Campaign finale: capture the final 391x114 world photo, persist
@@ -5826,6 +5836,7 @@ title_session:
              * the Epilogue + Final Photo + Credits sequence. */
             sf_surface fs = { fb, SCREEN_W, SCREEN_H, SCREEN_W };
             g_world_shot_want = 1;
+            g_panel = 0;
             render_frame(&fs, &world, &items, &pl, &inv, px, py, pdir, P_ANIM_IDLE, 0,
                          weapon_layer, php, pmax_hp, NULL, 0, 0, sf_cam_ix(&cam),
                          sf_cam_iy(&cam), show_objs, show_judge, elapsed, &au, &cfg.ui,
@@ -5883,7 +5894,7 @@ title_session:
              * only, 0x11: none); the ESC window and the map do not hide it from the free half */
             int vm = cam_view_mode(&game), bx = (int)cur_mx - (SCREEN_W - 640) / 2, by = (int)cur_my - (SCREEN_H - 480);
             int free_half = vm == SF_VIEW_FULL || (vm == SF_VIEW_LEFT && bx < 320) || (vm == SF_VIEW_RIGHT && bx >= 320);
-            if (g_opt.range_box && g_game_ui && free_half && by < 408 && !au.vol_open && game.vis_len < 0 &&
+            if (g_opt.range_box && g_game_ui && !g_panel && free_half && by < 408 && !au.vol_open && game.vis_len < 0 &&
                 !inv.gprompt.open && !talk_hide) /* a full-screen picture and the gold amount box hide it; drawn with an item in hand, over the dye window too, and while the player lies fallen (original, 2026-12-14) */
                 draw_target_box(&s, (int)cur_mx, (int)cur_my, box_kind);
         }
@@ -5891,6 +5902,14 @@ title_session:
             float wx_m, wy_m, lx, ly;
             SDL_GetMouseState(&wx_m, &wy_m);
             SDL_RenderCoordinatesFromWindow(ren, wx_m, wy_m, &lx, &ly);
+#ifdef __3DS__
+            if (g_panel) { /* on the top screen, while the C stick has it */
+                sf_surface top = { fb, PANEL_TOP_W, 240, SCREEN_W };
+                sf_blit_layer(SF_LAYER_PANEL);
+                if (pad_aimed()) hud_pattern(&top, &items.cursor, 0, (int)lx * PANEL_TOP_W / 640, ((int)ly - PANEL_TOP_Y) * 240 / 384);
+                sf_blit_layer(SF_LAYER_UI);
+            } else
+#endif
             if (lx >= 0 && ly >= 0 && lx < SCREEN_W && ly < SCREEN_H) {
                 hud_pattern(&s, &items.cursor, game.identify_pick && items.cursor.npatterns > 1 ? 1 : 0,
                             (int)lx, (int)ly); /* 0x4088b0: pattern 1 while Identify waits */

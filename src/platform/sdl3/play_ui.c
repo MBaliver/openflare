@@ -1,5 +1,6 @@
 #include "play.h"
 #include "play_net.h"
+#include "../3ds/pad.h"
 #include <stddef.h>
 
 /* ---- Tiny 5x7 bitmap font for HUD and Volume Menu ---- */
@@ -4516,6 +4517,153 @@ static int missile_after(const missile_t *a, const missile_t *b) {
     return a->serial > b->serial;
 }
 
+/* ---- The 3DS's bottom screen while no window is open (3ds/pad.h) ----
+ * 320 x 240 at its own size: the tubes, the map around the player, the windows' buttons, the spell slots and the belt.
+ * A touch is the key of what it is on. */
+enum { PANEL_SPELL = 8, PANEL_MAP = 17, PANEL_BUTTON, PANEL_PARTNER = 22, PANEL_POWER = 24, PANEL_MINE, PANEL_N };
+int g_panel;
+static int g_panel_held = -1;
+
+static sf_ui_rect panel_rect(int i) {
+    if (i < PANEL_SPELL) return (sf_ui_rect){ 7 + 39 * i, 205, 32, 32 };
+    if (i < PANEL_MAP) return (sf_ui_rect){ 4 + 35 * (i - PANEL_SPELL), 169, 32, 32 };
+    if (i == PANEL_MAP) return (sf_ui_rect){ 5, 46, 200, 118 };
+    if (i < PANEL_POWER) return (sf_ui_rect){ 210 + 54 * ((i - PANEL_BUTTON) % 2), 45 + 41 * ((i - PANEL_BUTTON) / 2), 52, 38 };
+    return (sf_ui_rect){ 240 + 38 * (i - PANEL_POWER), 20, 34, 23 };
+}
+
+int panel_touch(int x, int y) {
+    static const int KEY[] = { SDLK_N, SDLK_I, SDLK_M, SDLK_S, SDLK_Q, SDLK_SPACE, SDLK_ESCAPE, SDLK_P, SDLK_B };
+    g_panel_held = -1;
+    for (int i = 0; i < PANEL_N && x >= 0; i++) {
+        const sf_ui_rect r = panel_rect(i);
+        if (!pt_in(x, y, r.x - 2, r.y - 2, r.w + 4, r.h + 4)) continue; /* a finger is wide */
+        g_panel_held = i;
+        return i < PANEL_SPELL ? (int)SDLK_1 + i : i < PANEL_MAP ? (int)SDLK_F1 + i - PANEL_SPELL : KEY[i - PANEL_MAP];
+    }
+    return 0;
+}
+
+/* The map window's picture (draw_automap), as much as there is room for. */
+static void draw_panel_map(sf_surface *s, const sf_game *g, const sf_inv *inv, int32_t px, int32_t py) {
+    const sf_ui_rect r = panel_rect(PANEL_MAP);
+    sf_surface c = { s->px + (long)r.y * s->pitch + r.x, r.w, r.h, s->pitch };
+    int sx, sy;
+    sf_obl_world_to_pixel(px, py, &sx, &sy);
+    const int x0 = r.w / 2 - sx / 10, y0 = r.h / 2 - sy / 10, w = g->mask.w, h = g->mask.h;
+    const int l = x0 > 0 ? x0 : 0, e = x0 + w < r.w ? x0 + w : r.w, end = y0 + h < r.h ? y0 + h : r.h;
+    fill_rect(&c, 0, 0, r.w, r.h, 0xFF000000u);
+    if (g->has_map_pic) sf_draw_pattern_nokey(&c, &g->map_pic, 0, x0, y0, -1, 1000, NULL);
+    for (int y = y0 > 0 ? y0 : 0, n; g->mask.seen && l < e && y < end; y += n) { /* hidden ground: a rectangle for the rows that are equal */
+        const uint8_t *row = g->mask.seen + (long)(y - y0) * w + (l - x0);
+        for (n = 1; y + n < end && !memcmp(row, row + (long)n * w, (size_t)(e - l)); n++) {}
+        for (int x = l, a; x < e; x++) {
+            for (a = x; x < e && !row[x - l]; x++) {}
+            if (x > a) fill_rect(&c, a, y, x - a, n, 0xFF000000u);
+        }
+    }
+    if (g->has_map_icon && inv->tick % 20 < 15)
+        sf_draw_pattern(&c, &g->map_icon, 0, r.w / 2, r.h / 2, -1); /* 1 is the word PLAYER */
+    stroke_rect(s, r.x - 1, r.y - 1, r.w + 2, r.h + 2, 0xFF040100u);
+    stroke_rect(s, r.x - 2, r.y - 2, r.w + 4, r.h + 4, 0xFF665938u);
+}
+
+/* A tube of the bar, `a` to `b` of its 206 pixels, 15 high instead of 12. */
+static void panel_tube(sf_surface *s, const sf_upd *u, int pat, int x, int y, int a, int b) {
+    if (a < 0) a = 0;
+    if (b <= a || pat >= u->npatterns) return;
+    sf_surface c = { s->px + (long)y * s->pitch + x + a, b - a, 15, s->pitch };
+    sf_draw_pattern_ex(&c, u, pat, -a - u->patterns[pat].rect[0], -u->patterns[pat].rect[1] * 1250 / 1000, -1, 1000, NULL,
+                       SF_PAT_NOKEY, 1000, 1250);
+}
+
+static sf_ui_rect panel_cell(sf_surface *s, int i, uint32_t inside, int lit) {
+    const sf_ui_rect r = panel_rect(i);
+    fill_rect(s, r.x, r.y, r.w, r.h, inside);
+    stroke_rect(s, r.x, r.y, r.w, r.h, lit ? 0xFFE0C080u : 0xFF665938u);
+    stroke_rect(s, r.x - 1, r.y - 1, r.w + 2, r.h + 2, 0xFF040100u);
+    return r;
+}
+
+static void panel_button(sf_surface *s, int i, const char *txt, uint32_t col) {
+    const int in = g_panel_held == i;
+    const sf_ui_rect r = panel_cell(s, i, in ? 0xFF4A3820u : 0xFF241C14u, in);
+    draw_shadow_text(s, r.x + (r.w - text_px_width(txt)) / 2 + in, r.y + r.h / 2 - 6 + in, txt, col);
+}
+
+static void draw_panel(sf_surface *s, const sf_item_bank *ib, const sf_inv *inv, const sf_i18n *i18n, int32_t px, int32_t py,
+                       int php, int pmax_hp, const partner_t *pt) {
+    const uint32_t light = 0xFFE0E0E0u, gold = 0xFFE0C080u;
+    char t[32];
+    bar_advance(inv, php, pmax_hp);
+    fill_rect(s, 0, 0, s->w, s->h, 0xFF1C1814u);
+    sf_draw_pattern_ex(s, &ib->status, 6, -18, -44, -1, 1000, NULL, SF_PAT_NOKEY, 1112, 1112); /* the MAGIC window's stone */
+
+    const int hp = bar_target(php, pmax_hp), was = g_bar.hp_d; /* as in draw_hud */
+    fill_rect(s, 23, 3, 208, 17, 0xFF000000u);
+    fill_rect(s, 23, 23, 208, 17, 0xFF000000u);
+    panel_tube(s, &ib->hud, 0, 24, 4, 0, hp < was ? hp : was);
+    panel_tube(s, &ib->hud, was > hp ? 2 : 1, 24, 4, hp < was ? hp : was, hp < was ? was : hp);
+    panel_tube(s, &ib->hud, 3, 24, 24, 0, g_bar.mp_d);
+    draw_shadow_text(s, 6, 5, "HP", light);
+    draw_shadow_text(s, 6, 25, "MP", light);
+    snprintf(t, sizeof t, "%d/%d", php, pmax_hp);
+    draw_shadow_text(s, 127 - text_px_width(t) / 2, 5, t, light);
+    snprintf(t, sizeof t, "%d/%d", inv->eff ? (int)inv->eff[SF_PS_MP] : 0, inv->eff ? (int)inv->eff[SF_PS_MP_MAX] : 0);
+    draw_shadow_text(s, 127 - text_px_width(t) / 2, 25, t, light);
+    snprintf(t, sizeof t, sf_tr(i18n, "ui.b_level", "Level %d"), inv->level > 0 ? inv->level : 1);
+    draw_shadow_text(s, 238, 1, t, gold);
+    fill_rect(s, 238, 15, 78, 4, 0xFF000000u);
+    fill_rect(s, 239, 16, 76 * inv->exp_pm / 1000, 2, gold);
+
+    if (g_hud) draw_panel_map(s, g_hud, inv, px, py);
+    if (ib->has_status_icon) { /* the bar's alerts */
+        int x = 184;
+        if (inv_low_durability(inv, 10)) {
+            if (inv_low_durability(inv, 0) || inv->tick % 20 < 10) sf_draw_pattern(s, &ib->status_icon, 2, x, 48, -1);
+            x -= 24;
+        }
+        if (g_hud && hud_has_active_quest(g_hud)) sf_draw_pattern(s, &ib->status_icon, 0, x, 48, -1);
+    }
+
+    static const struct { const char *key, *def; } LABEL[6] = {
+        { "ui.b_item", "Items" }, { "ui.b_magic", "Magic" }, { "ui.b_status", "Status" },
+        { "ui.b_missions", "Quests" }, { "ui.b_partner", "Ally" }, { "ui.b_menu", "Menu" },
+    };
+    for (int i = PANEL_BUTTON; i < PANEL_POWER; i++) {
+        const int ally = i == PANEL_PARTNER;
+        panel_button(s, i, sf_tr(i18n, LABEL[i - PANEL_BUTTON].key, LABEL[i - PANEL_BUTTON].def),
+                     ally && !(pt && pt->present) ? 0xFF605850u : light);
+        if (!ally || !pt || !pt->present) continue;
+        const sf_ui_rect r = panel_rect(i);
+        sf_surface in = { s->px + (long)r.y * s->pitch + r.x + 1, r.w - 2, r.h, s->pitch };
+        hud_pattern(&in, &ib->hud, pt->passive ? 32 : 31, -3, 3); /* the bar's ACTIVE and INACTIVE */
+        fill_rect(s, r.x + 4, r.y + r.h - 7, r.w - 8, 4, 0xFF000000u);
+        if (pt->active && pt->hp > 0 && pt->st.hp_max > 0)
+            fill_rect(s, r.x + 5, r.y + r.h - 6, (int)((int64_t)pt->hp * (r.w - 10) / pt->st.hp_max), 2, 0xFFD82828u);
+    }
+    if (inv->power_ready && (inv->tick & 3) < 2) hud_pattern(s, &ib->hud, 12, panel_rect(PANEL_POWER).x, panel_rect(PANEL_POWER).y);
+    else if (inv->power_ready || inv->power_flash) hud_pattern(s, &ib->hud, 13, panel_rect(PANEL_POWER).x, panel_rect(PANEL_POWER).y);
+    if (inv->ps && inv->ps->mines > 0) panel_button(s, PANEL_MINE, sf_tr(i18n, "ui.b_mine", "Mine"), gold);
+
+    for (int i = 0; i < PANEL_MAP; i++) {
+        const int q = i - PANEL_SPELL, sp = q < 0 || q == 8 ? -1 : inv->ps ? inv->ps->quick[q] : -1;
+        const int has = q == 8 || (sp >= 0 && sp < SF_PSTAT_NSPELLS && inv->ps->spell_flags[sp] == 3);
+        const int on = q >= 0 && has && (q == 8 ? inv->sel_spell < 0 && !inv->mag_none : sp == inv->sel_spell);
+        const sf_ui_rect r = panel_cell(s, i, on ? 0xFF802018u : 0xFF100C08u, on || g_panel_held == i);
+        if (q >= 0) {
+            if (has) magic_icon(s, ib, sp < 0 ? 0 : sp + 2, r.x + 3, r.y + 3, 1000);
+            continue;
+        }
+        const int n = belt_item(inv, i);
+        if (inv->belt_press[i] > 0)
+            draw_icon_pressed(s, ib, n >= 0 ? inv->bag[n] : inv->belt_press_it[i], NULL, r.x, r.y, r.w, r.h);
+        else if (n >= 0) draw_icon_ex(s, ib, inv->bag[n], &inv->bag_st[n], r.x, r.y, r.w, r.h, 1000, inv->tick);
+        if (n >= 0 && OSF_X(hud_belt_count)) hudx_belt_count(s, inv, i, r.x + 2, r.y + 1);
+        else if (n >= 0) stack_count_draw(s, &inv->bag_st[n], r.x + 2, r.y + 1);
+    }
+}
+
 void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
                          const char_assets *pl, const sf_inv *inv,
                          int32_t px, int32_t py, int pdir, int panim, int pframe,
@@ -4931,8 +5079,17 @@ void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
             fill_rect(ws, wx - wcx - 2, wy - wcy - 2, 5, 5, 0xFF40FF60u);
         }
     }
-    sf_blit_layer(SF_LAYER_UI);
+    sf_blit_layer(g_panel ? SF_LAYER_PANEL : SF_LAYER_UI);
     if (ws->px != s->px) zoom_blit(s, ws); /* the HUD from here on is 1:1 on the screen */
+    const zoom_view world_zv = g_zv;
+    sf_surface top = { s->px, PANEL_TOP_W, 240, s->pitch }, bottom = { s->px + 240L * s->pitch, 320, 240, s->pitch };
+    if (g_panel) { /* the top screen has the 640 x 384 from y 48 on, reduced: what stands over the world is put there at its own size */
+        s = &top;
+        g_zv = (zoom_view){ PANEL_TOP_W, 240, 640, 384, 0, 0 };
+        wcy += PANEL_TOP_Y;
+        mx = zoom_sx(mx);
+        my = zoom_sy(my - PANEL_TOP_Y);
+    }
 
     /* No bar over damaged enemies: the original only shows its HP in the hover tag
      * (FUN_0040ee70, drawn below). */
@@ -4949,7 +5106,7 @@ void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
         const label_t *l = &w->labels[i];
         int lx, ly;
         sf_obl_world_to_pixel(l->x, l->y, &lx, &ly);
-        int sx = zoom_sx(lx - wcx + g_shake_x) + l->ox, sy = zoom_sy(ly - wcy + g_shake_y) + l->oy;
+        int sx = zoom_sx(lx - wcx + g_shake_x) + l->ox, sy = zoom_sy(ly - wcy + g_shake_y) + (g_panel ? zoom_sy(l->oy) : l->oy);
         uint32_t col = 0xFF000000u | l->rgb;
         if (l->value) {
             int x0 = sx - ((int)strlen(l->text) * 6 >> 1);
@@ -5128,6 +5285,7 @@ void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
             int blanks = (int)strspn(raw_name, " "), tail = (int)strlen(raw_name) - blanks - (int)strlen(bare);
             snprintf(gold_buf, sizeof gold_buf, "%*s%s%*s", blanks, "", sf_tr(i18n, key, bare), tail > 0 ? tail : 0, "");
         }
+        if (g_panel) y_lift = zoom_sy(y_lift);
         if (disp[0]) {
             int sx, sy;
             sf_obl_world_to_pixel(hx, hy, &sx, &sy);
@@ -5168,6 +5326,25 @@ void render_frame(sf_surface *s, const sf_world *w, const sf_item_bank *ib,
     /* The compass is layer 16: over the world and the hover tag (17), under the
      * bar (13), the windows (14) and the menu (12); layers compose from 20 to 0. */
     if (g_game_ui) draw_compass(s, ib, aname);
+
+    if (g_panel) { /* no window is open: the bottom screen has the panel in the bar's place */
+        char name[96];
+        if (g_hud) {
+            hudx_draw(s, g_hud, inv, i18n, php, pmax_hp, pt);
+            if (quest_banner_name(g_hud, ib, i18n, name, sizeof name))
+                draw_shadow_text(s, s->w - 4 - text_px_width(name), s->h - 16, name, 0xFFE0E0E0u);
+            draw_levelup_msg(s, g_hud);
+        }
+        if (g_prehud) g_prehud(s, g_prehud_arg); /* the map is uncovered there */
+        draw_panel(&bottom, ib, inv, i18n, px, py, php, pmax_hp, pt);
+        g_tip.hit = NULL;
+        g_tip.sheet = 0;
+        g_zv = world_zv;
+        g_cam_x = wcx - g_shake_x;
+        g_cam_y = wcy - PANEL_TOP_Y - g_shake_y;
+        sf_blit_layer(SF_LAYER_UI);
+        return;
+    }
 
     /* The bar is layer 13 and the windows 14, composed from 20 to 0: the bar, its EXP and MENU tabs included,
      * is drawn OVER the windows (0x4039f0 packets layer 5 against the windows' 4, where the larger is later),
@@ -5607,7 +5784,7 @@ static void hudx_warnings(sf_surface *s, const sf_inv *inv, const sf_i18n *i18n,
     if (g_hud_bag_full && inv->tick - (g_hud_bag_full - 1) < 90 && inv->tick >= g_hud_bag_full - 1)
         msg[n++] = sf_tr(i18n, "ui.hx_bag_full", "No room in the bag");
     for (int i = 0; i < n; i++) {
-        int w = text_px_width(msg[i]), y = s->h - HUD_H - 52 - 14 * (n - 1 - i);
+        int w = text_px_width(msg[i]), y = s->h - (g_panel ? 32 : HUD_H + 52) - 14 * (n - 1 - i);
         draw_shadow_text(s, (s->w - w) / 2, y, msg[i], (inv->tick & 15) < 8 ? 0xFFFF7060u : 0xFFFFC0A0u);
     }
 }
@@ -5622,7 +5799,7 @@ static void hudx_draw(sf_surface *s, const sf_game *g, const sf_inv *inv, const 
         if (left > 0) snprintf(t, sizeof t, sf_tr(i18n, "ui.p_hud", "In Town %d:%02d"), (left + 29) / 30 / 60, (left + 29) / 30 % 60);
         else if (g->pet.note_t > 0) snprintf(t, sizeof t, sf_tr(i18n, "ui.p_back", "+%d Gold"), (int)g->pet.note_gold);
         else if (g->pet.gold > 0) snprintf(t, sizeof t, sf_tr(i18n, "ui.p_full", "%d Gold: No Room"), (int)g->pet.gold);
-        if (t[0]) draw_shadow_text(s, (s->w - 640) / 2 + 4, s->h - 480 + 380, t, 0xFFE0C080u);
+        if (t[0]) draw_shadow_text(s, g_panel ? 4 : (s->w - 640) / 2 + 4, g_panel ? s->h - 16 : s->h - 480 + 380, t, 0xFFE0C080u);
     }
     if (OSF_X(hud_quest) && !inv->open && !inv->special_open && !inv->shop && !inv->full_window && !inv->map_open)
         hudx_quest(s, g, i18n);
@@ -6309,7 +6486,7 @@ void extras_load(void) {
     fclose(f);
 }
 
-/* --test-extras: every switch on, written, cleared, read back; what a network session reads of each class. */
+/* --test-extras: every switch on, written, cleared, read back; what a network session reads of each class; the 3DS's panel. */
 int extras_selftest(void) {
     int fail = 0, n = osf_x_count();
     extras_load();
@@ -6335,6 +6512,11 @@ int extras_selftest(void) {
     fail += OSF_X(alt_tags) != 1 || osf_x_find("alt_tags") < 0 || osf_x_find("no_such") != -1;
     g_x = keep;
     extras_store();
+    for (int i = 0; i < PANEL_N; i++) { /* the 3DS's panel: every part on its screen, and a touch in its middle is its own */
+        const sf_ui_rect r = panel_rect(i);
+        fail += r.x < 1 || r.y < 1 || r.x + r.w > 319 || r.y + r.h > 239 || !panel_touch(r.x + r.w / 2, r.y + r.h / 2) || g_panel_held != i;
+    }
+    fail += panel_touch(-1, -1) != 0 || g_panel_held != -1;
     fprintf(stderr, "extras: %d switches, %s\n", n, fail ? "FAIL" : "ok");
     return fail != 0;
 }
