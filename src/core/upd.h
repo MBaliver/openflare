@@ -58,6 +58,7 @@ typedef struct {
 void sf_upd_stream(long budget);
 int sf_upd_streaming(void);
 void sf_upd_trim(void);
+void sf_upd_close(void); /* closes the files kept open; the next read opens its own again */
 
 typedef struct { long bytes, peak; long reads, read_bytes, errors; int parts; } sf_upd_stats;
 void sf_upd_stream_stats(sf_upd_stats *out);

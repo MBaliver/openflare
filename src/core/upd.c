@@ -72,7 +72,8 @@ struct sf_upd_src {
     char *path;
 };
 
-enum { MAX_OPEN = 24 }; /* on the 3DS opening a file again costs as much as reading a part */
+/* On the 3DS opening a file again costs as much as reading a part, and a part little less than AHEAD bytes: an animation's lie together. */
+enum { MAX_OPEN = 8, AHEAD = 16 * 1024 };
 static struct { struct sf_upd_src *src; FILE *f; uint32_t used; } g_open[MAX_OPEN];
 static uint32_t g_open_clock;
 
@@ -95,10 +96,15 @@ static void src_close(int i) {
     memset(&g_open[i], 0, sizeof g_open[i]);
 }
 
-/* Unbuffered: whole parts are read, and a C library's buffer would cut that up (the 3DS's into 1 KB, each a trip to the card). */
-static FILE *open_plain(const char *path) {
+void sf_upd_close(void) {
+    for (int i = 0; i < MAX_OPEN; i++) src_close(i);
+}
+
+/* `ahead`: how much a read takes in, 0 = what is asked for. A C library's own choice may be tiny (the 3DS's is 1 KB, each a trip to
+ * the card). */
+static FILE *open_ahead(const char *path, size_t ahead) {
     FILE *f = fopen(path, "rb");
-    if (f) setvbuf(f, NULL, _IONBF, 0);
+    if (f) setvbuf(f, NULL, ahead ? _IOFBF : _IONBF, ahead);
     return f;
 }
 
@@ -112,10 +118,10 @@ static FILE *src_file(struct sf_upd_src *src) {
         if (g_open[i].used < g_open[slot].used) slot = i;
     }
     src_close(slot);
-    FILE *f = open_plain(src->path);
+    FILE *f = open_ahead(src->path, AHEAD);
     if (!f) { /* the system may have no handle left (the 3DS): give back all of ours */
-        for (int i = 0; i < MAX_OPEN; i++) src_close(i);
-        f = open_plain(src->path);
+        sf_upd_close();
+        f = open_ahead(src->path, AHEAD);
         if (!f) return NULL;
     }
     g_open[slot].src = src;
@@ -328,7 +334,7 @@ int sf_upd_parse(sf_upd *u, const uint8_t *data, long len) {
 static int load_streamed(sf_upd *u, const char *path) {
     int rc = -1;
     memset(u, 0, sizeof *u);
-    FILE *f = open_plain(path);
+    FILE *f = open_ahead(path, 0);
     if (!f) return -1;
     uint8_t *win = malloc(WINDOW);
     struct sf_upd_src *src = calloc(1, sizeof *src);

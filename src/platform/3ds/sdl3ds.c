@@ -165,6 +165,11 @@ void pad_click(int x, int y, int button) {
     send_button(button, false);
 }
 
+/* The HOME Menu crashed once on opening over a game that held 24 files (why is not known); it finds none held now. */
+static void on_apt(APT_HookType hook, void *arg) {
+    if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONEXIT) sf_upd_close();
+}
+
 /* A touch is the left button, with R held the right one; the C stick moves the arrow. */
 static void scan(void) {
     static int touch_btn;
@@ -615,6 +620,8 @@ int SDL_RunApp(int argc, char **argv, int (*fn)(int, char **), void *reserved) {
     freopen(ROOT "/log.txt", "w", stderr);
     setvbuf(stderr, NULL, _IOLBF, 1024);
     RecursiveLock_Init(&g_alock);
+    static aptHookCookie cookie;
+    aptHook(&cookie, on_apt, NULL);
     FILE *f = fopen(ROOT "/args.txt", "r"); /* for tests: the command line's words, after the program's name */
     if (f) {
         g_args[fread(g_args, 1, sizeof g_args - 1, f)] = 0;
